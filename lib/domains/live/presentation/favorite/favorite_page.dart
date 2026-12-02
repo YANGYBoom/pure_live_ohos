@@ -23,20 +23,26 @@ class FavoritePage extends GetView<FavoriteController> {
 
           return Scaffold(
             appBar: AppBar(
-              centerTitle: true,
+              centerTitle: false,
               leading: showAction && MenuButton.hasItems ? const MenuButton() : null,
               actions: showAction ? [CommonAppBarActions()] : null,
-              title: ScrollableTabBar(
-                key: const ValueKey('favorite-status-tabs'),
-                controller: controller.tabController,
-                isScrollable: false,
-                tabAlignment: TabAlignment.center,
-                physics: const PureLiveBoundedScrollPhysics(),
-                tabs: [
-                  Tab(text: i18n("online_room_title")),
-                  Tab(text: i18n("recording_room_title")),
-                  Tab(text: i18n("offline_room_title")),
-                ],
+              title: Text(i18n('favorites_title')),
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(48),
+                child: ScrollableTabBar(
+                  key: const ValueKey('favorite-status-tabs'),
+                  controller: controller.tabController,
+                  isScrollable: false,
+                  tabAlignment: TabAlignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  physics: const PureLiveBoundedScrollPhysics(),
+                  tabs: [
+                    Tab(text: i18n("online_room_title")),
+                    Tab(text: i18n("recording_room_title")),
+                    Tab(text: i18n("offline_room_title")),
+                  ],
+                ),
               ),
             ),
             body: _FavoriteSiteTabs(key: siteKey, controller: controller, availableSitesList: availableSitesList),

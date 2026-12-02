@@ -1459,6 +1459,8 @@
   "max_concurrent_refresh_hint": "This controls concurrent network requests, not CPU threads. Default: 4; 3–6 is recommended. Higher values may trigger rate limits and use more power.",
   "concurrent_tasks": "tasks",
   "recommended": "Recommended",
+  "featured_today": "Featured today",
+  "popular_live_streams": "Popular live streams",
   "minute": "min",
   "hour": "h",
   "day": "d",

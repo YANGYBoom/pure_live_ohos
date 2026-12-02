@@ -64,7 +64,7 @@ class RoomCard extends StatelessWidget {
     final coverUrl = normalizeNetworkImageUrl(room.cover);
 
     if (coverUrl.isEmpty) {
-      return _coverFallback(context, isDark);
+      return _coverFallback(context);
     }
 
     // 封面宽度直接沿用 build() 里那一层 LayoutBuilder 已经量到的卡片宽度，
@@ -96,14 +96,14 @@ class RoomCard extends StatelessWidget {
         fadeOutDuration: Duration.zero,
         useOldImageOnUrlChange: true,
         placeholder: (context, _) => _coverPlaceholder(context, isDark),
-        errorWidget: (context, _, _) => _coverFallback(context, isDark),
+        errorWidget: (context, _, _) => _coverFallback(context),
       );
     });
   }
 
   Widget _coverPlaceholder(BuildContext context, bool isDark) {
     return Container(
-      color: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
       child: Center(
         // Do not create one infinite AnimationController per loading card. A
         // page of failed/slow covers used to repaint the complete grid at the
@@ -113,9 +113,9 @@ class RoomCard extends StatelessWidget {
     );
   }
 
-  Widget _coverFallback(BuildContext context, bool isDark) {
+  Widget _coverFallback(BuildContext context) {
     return Container(
-      color: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
       child: AppStatusView(type: AppStatusType.error, title: "", subtitle: "", isMini: true),
     );
   }
@@ -1072,7 +1072,7 @@ class RoomCard extends StatelessWidget {
             margin: EdgeInsets.zero,
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
-            color: isDark ? Colors.grey[900] : Colors.white,
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
             child: InkWell(
               borderRadius: BorderRadius.circular(radius),
               onTap: () => onTap(context),
@@ -1188,7 +1188,7 @@ class RoomCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: (dense ? AppTextStyles.t13 : AppTextStyles.t15).copyWith(
                               fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : Colors.black87,
+                              color: Theme.of(context).colorScheme.onSurface,
                             ),
                           ),
                           subtitle: config.showAnchorName
@@ -1199,7 +1199,7 @@ class RoomCard extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: (dense ? AppTextStyles.t12 : AppTextStyles.t13).copyWith(
                                     fontWeight: FontWeight.w500,
-                                    color: isDark ? Colors.grey[400] : Colors.grey[700],
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                                   ),
                                 )
                               : null,
@@ -1208,14 +1208,14 @@ class RoomCard extends StatelessWidget {
                                   key: const ValueKey('room-card-platform-badge'),
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: isDark ? Colors.grey[800] : Colors.grey[100],
+                                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
                                     room.platform?.toUpperCase() ?? '',
                                     style: AppTextStyles.t11.copyWith(
                                       fontWeight: FontWeight.w600,
-                                      color: isDark ? Colors.grey[300] : Colors.grey[800],
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                 )

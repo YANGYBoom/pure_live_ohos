@@ -190,7 +190,13 @@ class _HomeMobileViewState extends State<HomeMobileView> {
       final bool visible = _visible && items.length > 1;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        GlassNavBar.configure(items: items, selectedIndex: selected, visible: visible);
+        GlassNavBar.configure(
+          items: items,
+          selectedIndex: selected,
+          visible: visible,
+          isDarkTheme: Theme.of(context).brightness == Brightness.dark,
+          primaryColor: Theme.of(context).colorScheme.primary,
+        );
       });
 
       // 不做整体让位：内容要能滚到胶囊底下，玻璃才有东西可折射。

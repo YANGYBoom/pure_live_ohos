@@ -10,6 +10,7 @@ import 'package:ffmpeg_kit_extended_flutter/ffmpeg_kit_extended_flutter.dart' hi
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:pure_live/core/logging/app_log.dart';
+import 'package:pure_live/core/platform/platform_utils.dart';
 import 'package:pure_live/core/stream/hls_source_query_policy.dart';
 import 'package:pure_live/core/utils/i18n.dart';
 import 'package:pure_live/domains/recorder/data/ffmpeg/ffmpeg_event.dart';
@@ -696,6 +697,9 @@ class FFmpegService {
   }
 
   Future<void> _ensureInitialized() async {
+    if (PlatformUtils.isOhos) {
+      throw UnsupportedError('FFmpeg recording and remuxing are not supported on HarmonyOS yet.');
+    }
     if (_initialized) return;
     final inFlight = _initializing;
     if (inFlight != null) return inFlight;

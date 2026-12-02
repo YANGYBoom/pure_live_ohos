@@ -14,31 +14,41 @@ import 'package:pure_live/domains/live/presentation/playback/widgets/layout/live
 import 'package:pure_live/domains/live/domain/global_player_service.dart';
 
 class LiveRouteObserver extends RouteObserver<PageRoute<dynamic>> {
-  /// 是否处于沉浸式播放页（全屏视频）。
+  /// 首页根路由上方是否还有二级页面。
   ///
   /// 鸿蒙原生底栏是画在 Flutter 画面之上的一层 ArkTS，它看不到 Flutter 的路由，
-  /// 必须由这里告诉它。只有真正的全屏播放入口才让底栏让位 —— 普通页面（含四个
-  /// 页签之间的切换）一律常驻，不能因为压了任何一条路由就收起。
+  /// 必须由这里告诉它。底栏只属于首页的一级栏目；压入二级页面时收起，回到首页时恢复。
   static final ValueNotifier<bool> homeCovered = ValueNotifier<bool>(false);
 
-  static const Set<String> _immersiveRoutes = <String>{
-    RoutePath.kLivePlay,
-    RoutePath.kMultiview,
-    RoutePath.kLocalVideoPlayer,
-  };
+  /// Navigator 的 PageRoute 栈。首页是第一项；其上存在页面时原生底栏需要隐藏。
+  static final List<PageRoute<dynamic>> _pageRouteStack = <PageRoute<dynamic>>[];
 
-  static void _setImmersiveRoute(bool immersive) {
-    if (homeCovered.value != immersive) {
-      plTrace('[nav] immersive=$immersive');
-      homeCovered.value = immersive;
+  static void _syncHomeCovered() {
+    final bool covered = _pageRouteStack.length > 1;
+    if (homeCovered.value != covered) {
+      plTrace('[nav] homeCovered=$covered depth=${_pageRouteStack.length}');
+      homeCovered.value = covered;
     }
+  }
+
+  static void _trackPush(Route<dynamic> route) {
+    if (route is! PageRoute<dynamic>) return;
+    _pageRouteStack.remove(route);
+    _pageRouteStack.add(route);
+    _syncHomeCovered();
+  }
+
+  static void _trackRemoval(Route<dynamic> route) {
+    if (route is! PageRoute<dynamic>) return;
+    _pageRouteStack.remove(route);
+    _syncHomeCovered();
   }
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPush(route, previousRoute);
     plTrace('[nav] push ${route.settings.name} (prev=${previousRoute?.settings.name})');
-    if (_immersiveRoutes.contains(route.settings.name)) _setImmersiveRoute(true);
+    _trackPush(route);
     switch (route.settings.name) {
       case RoutePath.kLivePlay:
         _onLivePlayEnter();
@@ -57,7 +67,7 @@ class LiveRouteObserver extends RouteObserver<PageRoute<dynamic>> {
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     super.didPop(route, previousRoute);
     plTrace('[nav] pop ${route.settings.name} (prev=${previousRoute?.settings.name})');
-    if (_immersiveRoutes.contains(route.settings.name)) _setImmersiveRoute(false);
+    _trackRemoval(route);
     switch (route.settings.name) {
       case RoutePath.kLivePlay:
         _onLivePlayExit(route);
@@ -66,6 +76,37 @@ class LiveRouteObserver extends RouteObserver<PageRoute<dynamic>> {
         _restoreVideoLayerAfterRouteExit(route);
         break;
     }
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didRemove(route, previousRoute);
+    plTrace('[nav] remove ${route.settings.name} (prev=${previousRoute?.settings.name})');
+    _trackRemoval(route);
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
+    plTrace('[nav] replace ${oldRoute?.settings.name} -> ${newRoute?.settings.name}');
+
+    final PageRoute<dynamic>? oldPage = oldRoute is PageRoute<dynamic> ? oldRoute : null;
+    final PageRoute<dynamic>? newPage = newRoute is PageRoute<dynamic> ? newRoute : null;
+    if (oldPage != null) {
+      final int oldIndex = _pageRouteStack.indexOf(oldPage);
+      if (oldIndex >= 0) {
+        if (newPage == null) {
+          _pageRouteStack.removeAt(oldIndex);
+        } else {
+          _pageRouteStack[oldIndex] = newPage;
+        }
+      } else if (newPage != null) {
+        _pageRouteStack.add(newPage);
+      }
+    } else if (newPage != null) {
+      _pageRouteStack.add(newPage);
+    }
+    _syncHomeCovered();
   }
 
   void _onLivePlayEnter() {

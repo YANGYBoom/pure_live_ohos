@@ -16,6 +16,8 @@ const CHANNEL_NAME: string = 'pure_live/glass_nav';
 export const GLASS_NAV_ITEMS_KEY: string = 'glassNavItems';
 export const GLASS_NAV_SELECTED_KEY: string = 'glassNavSelected';
 export const GLASS_NAV_VISIBLE_KEY: string = 'glassNavVisible';
+export const GLASS_NAV_DARK_KEY: string = 'glassNavDark';
+export const GLASS_NAV_PRIMARY_COLOR_KEY: string = 'glassNavPrimaryColor';
 
 export interface GlassNavItem {
   key: string;
@@ -26,6 +28,8 @@ interface ConfigurePayload {
   items: GlassNavItem[];
   selected: number;
   visible: boolean;
+  isDarkTheme: boolean;
+  primaryColor: string;
 }
 
 interface SelectedPayload {
@@ -90,6 +94,10 @@ export class GlassNavBridge {
       AppStorage.setOrCreate<GlassNavItem[]>(GLASS_NAV_ITEMS_KEY, items);
       AppStorage.setOrCreate<number>(GLASS_NAV_SELECTED_KEY, payload.selected);
       AppStorage.setOrCreate<boolean>(GLASS_NAV_VISIBLE_KEY, payload.visible);
+      AppStorage.setOrCreate<boolean>(GLASS_NAV_DARK_KEY, payload.isDarkTheme);
+      const primaryColor: string = payload.primaryColor === undefined || payload.primaryColor === null
+        ? '#FF3478A8' : payload.primaryColor;
+      AppStorage.setOrCreate<string>(GLASS_NAV_PRIMARY_COLOR_KEY, primaryColor);
       hilog.info(DOMAIN, TAG, 'configure items=%{public}d selected=%{public}d visible=%{public}s', items.length,
         payload.selected, payload.visible ? 'on' : 'off');
     } catch (error) {

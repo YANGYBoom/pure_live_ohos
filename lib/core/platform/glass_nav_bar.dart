@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -19,8 +20,8 @@ class GlassNavItem {
 
 /// 鸿蒙原生沉浸光感底栏（ArkTS，`uiMaterial.ImmersiveMaterial`）的 Dart 端。
 ///
-/// 底栏本身由 ArkTS 绘制并浮在 Flutter 画面之上，所以这里只负责三件事：
-/// 下推栏目清单、下推选中项、接收点击回调。非鸿蒙平台 [isSupported] 为 false，
+/// 底栏本身由 ArkTS 绘制并浮在 Flutter 画面之上，所以这里只负责下推栏目、
+/// 选中项与主题外观参数，并接收点击回调。非鸿蒙平台 [isSupported] 为 false，
 /// 调用方应回退到 Flutter 自绘的 NavigationBar。
 class GlassNavBar {
   GlassNavBar._();
@@ -66,11 +67,13 @@ class GlassNavBar {
     });
   }
 
-  /// 下推栏目清单与选中项。内容没变时不发消息，避免每帧过通道。
+  /// 下推栏目、选中项和主题样式。内容没变时不发消息，避免每帧过通道。
   static Future<void> configure({
     required List<GlassNavItem> items,
     required int selectedIndex,
     bool visible = true,
+    bool isDarkTheme = false,
+    Color primaryColor = const Color(0xFF3478A8),
   }) async {
     if (!isSupported) return;
     await _ensureHandler();
@@ -78,6 +81,8 @@ class GlassNavBar {
       'items': items.map((GlassNavItem item) => item.toJson()).toList(),
       'selected': selectedIndex,
       'visible': visible,
+      'isDarkTheme': isDarkTheme,
+      'primaryColor': '#${primaryColor.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase()}',
     });
     if (payload == _lastPayload) return;
     _lastPayload = payload;
@@ -111,7 +116,7 @@ class GlassNavBar {
     }
   }
 
-  /// 显隐。离开首页（例如进入直播间）时必须收起，否则会压在播放页上。
+  /// 显隐。进入二级页面或离开首页时收起，返回首页后再恢复。
   static Future<void> setVisible(bool visible) async {
     if (!isSupported) return;
     await _ensureHandler();

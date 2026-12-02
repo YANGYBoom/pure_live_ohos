@@ -22,6 +22,8 @@ struct Index {
   @StorageLink('glassNavItems') navItems: GlassNavItem[] = [];
   @StorageLink('glassNavSelected') navSelected: number = 0;
   @StorageLink('glassNavVisible') navVisible: boolean = false;
+  @StorageLink('glassNavDark') navDark: boolean = false;
+  @StorageLink('glassNavPrimaryColor') navPrimaryColor: string = '#FF3478A8';
 
   /** 启动覆盖层：是否挂载 / 淡出透明度。 */
   @State launchMounted: boolean = true;
@@ -87,6 +89,8 @@ struct Index {
         GlassNavBar({
           items: this.navItems,
           selectedIndex: this.navSelected,
+          isDarkTheme: this.navDark,
+          primaryColor: this.navPrimaryColor,
           onSelect: (index: number): void => {
             GlassNavBridge.getInstance().select(index);
           }

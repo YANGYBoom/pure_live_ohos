@@ -74,6 +74,8 @@ hdc shell aa start -b com.purelive.pure_live -a EntryAbility
 ## 已知限制
 
 - **RTMP** 直播流不受支持（AVPlayer 限制）；如需 RTMP 需另接 libmpv 后端。
+- **FFmpeg 录制与转码**暂不可用：FFmpegKit 没有鸿蒙原生运行库；构建钩子会跳过其 Linux 二进制，鸿蒙启动时也不会预热 FFmpeg。
+- **IPTV/EPG 本地数据库**暂不可用：鸿蒙启动时跳过 Drift/SQLite 初始化，避免把 Linux SQLite 库错误打进 HAP。
 - 部分 `connectivity_plus` 等插件在鸿蒙端缺少原生实现，当前用超时兜底，链路不阻塞但日志可能有提示。
 - 诊断用的 `nativeTrace` 日志调用保留在代码中，稳定后可统一移除。
 

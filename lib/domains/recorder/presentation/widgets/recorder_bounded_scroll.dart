@@ -43,7 +43,7 @@ class RecorderStatusSelector extends StatelessWidget {
                       return Material(
                         color: selected
                             ? theme.colorScheme.primaryContainer
-                            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.46),
+                            : theme.colorScheme.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(11),
                         clipBehavior: Clip.hardEdge,
                         child: InkWell(
@@ -76,7 +76,7 @@ class RecorderStatusSelector extends StatelessWidget {
           rows.add(Row(children: children));
         }
         return ColoredBox(
-          color: theme.colorScheme.surface,
+          color: theme.scaffoldBackgroundColor,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
             child: Column(mainAxisSize: MainAxisSize.min, children: rows),

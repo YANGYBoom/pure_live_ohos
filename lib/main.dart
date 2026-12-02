@@ -258,11 +258,11 @@ class _MyAppState extends State<MyApp> with DesktopWindowMixin {
             debugShowCheckedModeBanner: false,
             themeMode: SettingsService.to.theme.themeMode,
             theme: lightTheme.copyWith(
-              appBarTheme: const AppBarTheme(surfaceTintColor: Colors.transparent),
+              appBarTheme: lightTheme.appBarTheme.copyWith(surfaceTintColor: Colors.transparent),
               pageTransitionsTheme: appPageTransitionsTheme,
             ),
             darkTheme: darkTheme.copyWith(
-              appBarTheme: const AppBarTheme(surfaceTintColor: Colors.transparent),
+              appBarTheme: darkTheme.appBarTheme.copyWith(surfaceTintColor: Colors.transparent),
               pageTransitionsTheme: appPageTransitionsTheme,
             ),
             locale: context.locale,

@@ -12,8 +12,8 @@ extension AppLayoutFactory on BuildContext {
         text,
         style: AppTextStyles.t12.copyWith(
           fontWeight: FontWeight.bold,
-          color: theme.colorScheme.primary.withValues(alpha: 0.65),
-          letterSpacing: 0.5,
+          color: theme.colorScheme.primary,
+          letterSpacing: 0.25,
         ),
       ),
     );
@@ -84,14 +84,12 @@ extension AppLayoutFactory on BuildContext {
 
     return Material(
       clipBehavior: Clip.antiAlias,
-      // The theme's card colour when it has one: while a wallpaper owns the
-      // canvas the card colour is washed to stay readable, and the settings list
-      // must look exactly like the background list. Without a wallpaper this
-      // falls back to the light wash this card has always used.
-      color: theme.cardTheme.color ?? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
+      // The shared surface token keeps settings groups consistent with room
+      // and area cards, including when a wallpaper owns the canvas.
+      color: theme.cardTheme.color ?? theme.colorScheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: theme.dividerColor.withValues(alpha: 0.05), width: 0.5),
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55), width: 0.7),
       ),
       child: Column(children: autoShapedChildren),
     );
@@ -113,13 +111,18 @@ extension AppLayoutFactory on BuildContext {
     return Obx(
       () => SwitchListTile(
         secondary: icon != null ? Icon(icon, color: iconColor ?? theme.colorScheme.primary, size: 22) : null,
-        title: Text(title, style: AppTextStyles.t15.copyWith(fontWeight: FontWeight.w600)),
+        title: Text(
+          title,
+          style: AppTextStyles.t15.copyWith(fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+        ),
         subtitle: subtitle != null && subtitle.isNotEmpty
             ? Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
                   subtitle,
-                  style: AppTextStyles.t12.copyWith(color: subtitleColor ?? theme.hintColor.withValues(alpha: 0.75)),
+                  style: AppTextStyles.t12.copyWith(
+                    color: subtitleColor ?? theme.colorScheme.onSurfaceVariant,
+                  ),
                   maxLines: isLong ? null : 1,
                   overflow: isLong ? TextOverflow.visible : TextOverflow.ellipsis,
                 ),
@@ -180,13 +183,18 @@ extension AppLayoutFactory on BuildContext {
       );
     }
 
-    final titleWidget = Text(title, style: AppTextStyles.t15.copyWith(fontWeight: FontWeight.w600));
+    final titleWidget = Text(
+      title,
+      style: AppTextStyles.t15.copyWith(fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface),
+    );
     final subtitleWidget = subtitle != null && subtitle.isNotEmpty
         ? Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Text(
               subtitle,
-              style: AppTextStyles.t12.copyWith(color: subtitleColor ?? theme.hintColor.withValues(alpha: 0.75)),
+              style: AppTextStyles.t12.copyWith(
+                color: subtitleColor ?? theme.colorScheme.onSurfaceVariant,
+              ),
               maxLines: isLong ? null : 1,
               overflow: isLong ? TextOverflow.visible : TextOverflow.ellipsis,
             ),

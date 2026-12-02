@@ -23,15 +23,21 @@ class AreasPage extends GetView<AreasController> {
 
           return Scaffold(
             appBar: AppBar(
-              centerTitle: true,
+              centerTitle: false,
               leading: showAction && MenuButton.hasItems ? const MenuButton() : null,
               actions: showAction ? [CommonAppBarActions()] : null,
-              title: ScrollableTabBar(
-                key: const ValueKey('areas-platform-tabs'),
-                controller: controller.tabController,
-                isScrollable: true,
-                physics: const PureLiveBoundedScrollPhysics(),
-                tabs: availableSitesList.map((e) => PlatformTab(site: e)).toList(),
+              title: Text(i18n('areas_title')),
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(52),
+                child: ScrollableTabBar(
+                  key: const ValueKey('areas-platform-tabs'),
+                  controller: controller.tabController,
+                  isScrollable: true,
+                  physics: const PureLiveBoundedScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  tabs: availableSitesList.map((e) => PlatformTab(site: e)).toList(),
+                ),
               ),
             ),
             body: TabBarView(

@@ -94,15 +94,31 @@ class MyTheme {
       scheme = scheme.copyWith(error: const Color(0xFFFF6347));
     }
 
-    final baseTextTheme = isDark ? ThemeData.dark().textTheme : ThemeData.light().textTheme;
-    final textTheme = _buildTextTheme(base: baseTextTheme, fontFamily: fontFamily);
+    final ColorScheme generatedScheme =
+        scheme ?? ColorScheme.fromSeed(seedColor: primaryColor ?? const Color(0xFF3478A8), brightness: brightness);
+    final ColorScheme tunedScheme = generatedScheme.copyWith(
+      surface: isDark ? const Color(0xFF171C22) : const Color(0xFFFFFFFF),
+      surfaceDim: isDark ? const Color(0xFF101418) : const Color(0xFFE8EDF3),
+      surfaceBright: isDark ? const Color(0xFF343C45) : const Color(0xFFFFFFFF),
+      surfaceContainerLowest: isDark ? const Color(0xFF11161B) : const Color(0xFFFFFFFF),
+      surfaceContainerLow: isDark ? const Color(0xFF1B2128) : const Color(0xFFFFFFFF),
+      surfaceContainer: isDark ? const Color(0xFF20272F) : const Color(0xFFE9EEF4),
+      surfaceContainerHigh: isDark ? const Color(0xFF272F38) : const Color(0xFFE2E9F0),
+      surfaceContainerHighest: isDark ? const Color(0xFF303943) : const Color(0xFFD8E1EA),
+      outline: isDark ? const Color(0xFF85919D) : const Color(0xFF748394),
+      outlineVariant: isDark ? const Color(0xFF3A444E) : const Color(0xFFD5DEE7),
+    );
+    final textTheme = _buildTextTheme(
+      base: isDark ? ThemeData.dark().textTheme : ThemeData.light().textTheme,
+      fontFamily: fontFamily,
+    );
 
     final baseTheme = ThemeData(
       useMaterial3: true,
       brightness: brightness,
       fontFamily: fontFamily,
-      colorSchemeSeed: primaryColor,
-      colorScheme: scheme,
+      colorScheme: tunedScheme,
+      scaffoldBackgroundColor: isDark ? const Color(0xFF101418) : const Color(0xFFF5F7FA),
       textTheme: textTheme,
       primaryTextTheme: textTheme,
     );
@@ -110,26 +126,32 @@ class MyTheme {
     return baseTheme.copyWith(
       splashFactory: NoSplash.splashFactory,
       appBarTheme: AppBarTheme(
+        backgroundColor: tunedScheme.surface,
         elevation: 0.0,
         scrolledUnderElevation: 0.0,
         surfaceTintColor: Colors.transparent,
-        centerTitle: true,
+        centerTitle: false,
         titleTextStyle: textTheme.titleLarge?.copyWith(fontWeight: semiBold),
       ),
       tabBarTheme: TabBarThemeData(
         dividerColor: Colors.transparent,
-        indicatorSize: TabBarIndicatorSize.label,
+        indicatorSize: TabBarIndicatorSize.tab,
+        indicator: BoxDecoration(
+          color: tunedScheme.primaryContainer,
+          borderRadius: BorderRadius.circular(14),
+        ),
         tabAlignment: TabAlignment.center,
         labelStyle: textTheme.titleMedium?.copyWith(fontWeight: semiBold),
         unselectedLabelStyle: textTheme.titleMedium?.copyWith(fontWeight: regular),
-        labelColor: baseTheme.colorScheme.primary,
-        unselectedLabelColor: baseTheme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+        labelColor: tunedScheme.onPrimaryContainer,
+        unselectedLabelColor: tunedScheme.onSurfaceVariant,
       ),
       cardTheme: CardThemeData(
+        color: tunedScheme.surfaceContainerLow,
         elevation: 0,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(

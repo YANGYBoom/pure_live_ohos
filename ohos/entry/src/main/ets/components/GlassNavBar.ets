@@ -11,12 +11,9 @@ import { GlassNavItem } from '../common/GlassNavBridge';
 /**
  * 沉浸光感悬浮底栏（官方 HDS 版本）。
  *
- * 走 `@kit.UIDesignKit` 的 `HdsTabs` + `barFloatingStyle.systemMaterialEffect`，
- * 这是官方「沉浸光感」体系里唯一能拿到**材质流光 / 按压弹性形变 / 按压点光源 /
- * 智能反色**的入口（文档入口：最佳实践「沉浸光感」/ UI Design Kit「沉浸光感」）。
- * 手调 `backgroundEffect` 只能得到一层静态模糊，出不来流光。
- *
- * 档位拉到最高：`MaterialType.IMMERSIVE`（沉浸风格）+ `MaterialLevel.EXQUISITE`（最强强度）。
+ * `HdsTabs` 提供官方悬浮页签几何与交互；浅色主题使用官方沉浸材质，
+ * 深色主题改用 App 显式深色表面，保证底栏跟随 App 外观而非设备外观。
+ * 浅色模式档位拉到最高：`MaterialType.IMMERSIVE` + `MaterialLevel.EXQUISITE`。
  * 按官方要求先 `getSystemMaterialTypes()` 探测设备能力，不支持 IMMERSIVE 时降级到
  * SMOOTH，否则会出现卡顿与发热。
  *
@@ -31,12 +28,7 @@ const BAR_SIDE_MARGIN: number = 16;
 /** 页签栏与屏幕底边的距离。 */
 const BAR_BOTTOM_MARGIN: number = 16;
 
-/** 选中态：纯白。 */
-const COLOR_ACTIVE: string = '#FFFFFFFF';
-/** 未选中态：62% 白。 */
-const COLOR_INACTIVE: string = '#9EFFFFFF';
-/** 官方 lightColor 深色默认值：让材质流光有一层冷白底色。 */
-const LIGHT_COLOR: string = '#33E5E5E5';
+/** Material highlight tint follows the app theme. */
 
 /**
  * HdsTabs 容器高度。
@@ -47,17 +39,16 @@ const LIGHT_COLOR: string = '#33E5E5E5';
  */
 const TABS_HEIGHT: number = BAR_HEIGHT + BAR_BOTTOM_MARGIN + 4;
 
-/**
- * 页签栏宽度。官方 4 项时上限 328vp，会把四个栏目摊得很散
- * （本项目只有四个短标签，留白太多显空），收到 252vp：
- * 每项 63vp，图标与文字都放得下，胶囊依然是官方 HDS 的圆角规格。
- */
-const BAR_WIDTH: number = 252;
+/** Compact width for short labels; long labels get extra room below. */
+const BAR_WIDTH: number = 232;
+const BAR_WIDTH_WITH_LONG_LABELS: number = 252;
 
 @Component
 export struct GlassNavBar {
   @Prop items: GlassNavItem[] = [];
   @Prop selectedIndex: number = 0;
+  @Prop isDarkTheme: boolean = false;
+  @Prop primaryColor: string = '#FF3478A8';
   onSelect: (index: number) => void = (index: number): void => {
   };
 
@@ -93,33 +84,43 @@ export struct GlassNavBar {
     return $r('sys.symbol.dot_grid_2x2');
   }
 
-  /**
-   * 胶囊宽度。官方 4 项按 328vp 均分，本项目收窄到 252vp（每项 63vp）；
-   * 加上固定的「设置」变成 5 项后等比放宽到 300vp，单项仍是 60vp，
-   * 图标与两字标签都放得下，不会挤成一条。
-   */
+  /** Keeps the compact capsule for short Chinese labels without clipping longer labels. */
   private barWidth(): number {
-    return this.items.length >= 5 ? 300 : BAR_WIDTH;
+    if (this.items.length >= 5) return 300;
+    return this.items.some((item: GlassNavItem) => item.label.length > 2)
+      ? BAR_WIDTH_WITH_LONG_LABELS
+      : BAR_WIDTH;
   }
 
-  /**
-   * 页签样式。文字配色只认 `BottomTabBarStyle.labelStyle()`——
-   * 不写就永远是系统蓝 #FF007DFF，主题 token 改不动它。
-   * 图标走 `TabBarSymbol`，两者各管一段。
-   */
+  /** 主题主色统一驱动图标、文字与沉浸材质高光。 */
+  private activeColor(): string {
+    return this.primaryColor;
+  }
+
+  private inactiveColor(): string {
+    return this.isDarkTheme ? '#FFB7C1CC' : '#FF536273';
+  }
+
+  private glowColor(): string {
+    if (this.primaryColor.length === 9 && this.primaryColor.startsWith('#')) {
+      return '#33' + this.primaryColor.substring(3);
+    }
+    return this.isDarkTheme ? '#336FAEFF' : '#334A90E2';
+  }
+
   private tabStyle(item: GlassNavItem): BottomTabBarStyle {
     const symbol: TabBarSymbol = {
       normal: new SymbolGlyphModifier(this.symbolFor(item.key, false))
-        .fontColor([COLOR_INACTIVE])
+        .fontColor([this.inactiveColor()])
         .fontSize(22),
       selected: new SymbolGlyphModifier(this.symbolFor(item.key, true))
-        .fontColor([COLOR_ACTIVE])
+        .fontColor([this.activeColor()])
         .fontSize(22)
     };
     const style: BottomTabBarStyle = new BottomTabBarStyle(symbol, item.label);
     const label: LabelStyle = {
-      selectedColor: COLOR_ACTIVE,
-      unselectedColor: COLOR_INACTIVE
+      selectedColor: this.activeColor(),
+      unselectedColor: this.inactiveColor()
     };
     style.labelStyle(label);
     return style;
@@ -130,18 +131,25 @@ export struct GlassNavBar {
     return { maskColor: '#00000000' };
   }
 
-  /** 官方最高档：沉浸风格 + 最强强度。 */
+  /** 深色主题使用显式深色底，避免系统外观覆盖 App 自己的主题。 */
   private floatingStyle(): HdsTabsFloatingStyle {
-    return {
+    const style: HdsTabsFloatingStyle = {
       barSideMargin: BAR_SIDE_MARGIN,
       barBottomMargin: BAR_BOTTOM_MARGIN,
       adaptToHandedness: true,
-      lightColor: LIGHT_COLOR,
-      systemMaterialEffect: {
+      gradientMask: {
+        maskColor: this.isDarkTheme ? '#99000000' : '#CCF1F3F5',
+        maskHeight: 92,
+      },
+      lightColor: this.glowColor(),
+    };
+    if (!this.isDarkTheme) {
+      style.systemMaterialEffect = {
         materialType: hdsMaterial.MaterialType.IMMERSIVE,
         materialLevel: this.materialLevel
-      }
-    };
+      };
+    }
+    return style;
   }
 
   build() {
@@ -166,7 +174,8 @@ export struct GlassNavBar {
     .scrollable(false)
     // 官方前置条件：不开就没有背后模糊与叠加，材质完全不出现。
     .barOverlap(true)
-    .barBackgroundColor(Color.Transparent)
+    .barBackgroundColor(this.isDarkTheme ? '#F01A222B' : '#E6F8FAFC')
+    .barBackgroundBlurStyle(this.isDarkTheme ? BlurStyle.NONE : BlurStyle.COMPONENT_THICK)
     .barBackgroundStyle(this.maskStyle())
     .barFloatingStyle(this.floatingStyle())
     .onTabBarClick((index: number) => {

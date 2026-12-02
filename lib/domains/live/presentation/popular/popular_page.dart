@@ -13,31 +13,55 @@ class PopularPage extends GetView<PopularController> {
     return LayoutBuilder(
       builder: (context, constraint) {
         return Obx(() {
-          bool showAction = Get.width <= 680;
-
+          final bool showAction = Get.width <= 680;
           final sites = controller.sites;
 
           if (sites.isEmpty) {
             return const Scaffold();
           }
 
+          final colors = Theme.of(context).colorScheme;
           return Scaffold(
             appBar: AppBar(
-              centerTitle: true,
-              leading: showAction && MenuButton.hasItems ? const MenuButton() : null,
-              actions: showAction ? [CommonAppBarActions()] : null,
-              title: ScrollableTabBar(
-                key: const ValueKey('popular-platform-tabs'),
-                controller: controller.tabController,
-                isScrollable: true,
-                physics: const PureLiveBoundedScrollPhysics(),
-                tabs: sites.map((e) => PlatformTab(site: e)).toList(),
+              centerTitle: false,
+              scrolledUnderElevation: 0,
+              surfaceTintColor: Colors.transparent,
+              leading: showAction && MenuButton.hasItems
+                  ? const MenuButton()
+                  : null,
+              title: Text(i18n('live_now')),
+              actions: showAction ? [const CommonAppBarActions()] : null,
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(52),
+                child: ScrollableTabBar(
+                  key: const ValueKey('popular-platform-tabs'),
+                  controller: controller.tabController,
+                  isScrollable: true,
+                  physics: const PureLiveBoundedScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  indicatorSize: TabBarIndicatorSize.label,
+                  indicatorPadding: EdgeInsets.zero,
+                  indicator: UnderlineTabIndicator(
+                    borderSide: BorderSide(color: colors.primary, width: 3),
+                    borderRadius: BorderRadius.circular(2),
+                    insets: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  dividerColor: Colors.transparent,
+                  labelColor: colors.primary,
+                  unselectedLabelColor: colors.onSurfaceVariant,
+                  labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+                  unselectedLabelStyle: const TextStyle(
+                    fontWeight: FontWeight.w500,
+                  ),
+                  tabs: sites.map((site) => PlatformTab(site: site)).toList(),
+                ),
               ),
             ),
             body: TabBarView(
               controller: controller.tabController,
               physics: const PureLiveBoundedScrollPhysics(),
-              children: sites.map((e) => PopularGridView(e.id)).toList(),
+              children: sites.map((site) => PopularGridView(site.id)).toList(),
             ),
           );
         });

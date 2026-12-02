@@ -5,6 +5,7 @@ import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/release/release_history_source.dart';
 import 'package:pure_live/core/platform/multi_instance_settings_source.dart';
 import 'package:pure_live/core/platform/desktop_exit_port.dart';
+import 'package:pure_live/core/platform/platform_utils.dart';
 import 'package:pure_live/core/navigation/official_category_policy.dart';
 import 'package:pure_live/core/player/presentation/danmaku/danmaku_surface_settings.dart';
 import 'package:pure_live/core/player/presentation/compact_source_orientation.dart';
@@ -125,9 +126,12 @@ class InitialServices {
   }
 
   static Future<void> initDb() async {
-    final db = DbService();
-    await db.init();
-    Get.put<DbService>(db, permanent: true);
+    if (!PlatformUtils.isOhos) {
+      final db = DbService();
+      await db.init();
+      Get.put<DbService>(db, permanent: true);
+    }
+    // Wallpaper/background state does not depend on the optional IPTV database.
     Get.lazyPut(() => BackgroundController(), fenix: true);
   }
 

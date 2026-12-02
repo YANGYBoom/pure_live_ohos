@@ -57,7 +57,7 @@ class ScrollableTabBar extends StatefulWidget {
     this.indicatorWeight = 2.0,
     this.indicatorSize,
     this.indicator,
-    this.indicatorPadding = EdgeInsets.zero,
+    this.indicatorPadding = const EdgeInsets.fromLTRB(3, 4, 3, 4),
     this.labelColor,
     this.unselectedLabelColor,
     this.labelStyle,

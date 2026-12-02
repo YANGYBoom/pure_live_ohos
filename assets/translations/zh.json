@@ -1459,6 +1459,8 @@
   "max_concurrent_refresh_hint": "这是网络请求并发数，不是增加 CPU 线程。默认 4；建议 3–6，过高可能触发平台限流并增加耗电。",
   "concurrent_tasks": "个任务",
   "recommended": "推荐",
+  "featured_today": "今日精选",
+  "popular_live_streams": "热门直播",
   "minute": "分钟",
   "hour": "小时",
   "day": "天",

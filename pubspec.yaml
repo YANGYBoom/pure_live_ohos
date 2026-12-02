@@ -261,6 +261,23 @@ dependency_overrides:
   # 鸿蒙目标不需要 Android 实现，且该覆盖只为 Android ProGuard 兼容。
   share_handler_android:
     path: plugins/built_in_kotlin/share_handler_android # share_handler Android本地兼容补丁
+  # Use the OHOS-aware Flutter framework Cupertino implementation.
+  cupertino_ui:
+    path: vendor/cupertino_ui
+  # Use the OHOS-aware Flutter framework Material implementation.
+  material_ui:
+    path: vendor/material_ui
+  # Add TargetPlatform.ohos as Android-like for these platform switches.
+  flex_color_picker:
+    path: vendor/flex_color_picker
+  syncfusion_flutter_sliders:
+    path: vendor/syncfusion_flutter_sliders
+  # Never package a Linux SQLite binary in the Harmony HAP.
+  sqlite3:
+    path: vendor/sqlite3
+  # HarmonyOS-only fork: FFmpegKit has no OHOS binary/runtime.
+  ffmpeg_kit_extended_flutter:
+    path: vendor/ffmpeg_kit_extended_flutter
   hooks: ^2.2.0 # Native Assets 构建 hooks 兼容
   code_assets: ^2.1.0 # media_kit Native Assets 2 and FFmpeg hook compatibility
   xml: ^7.0.1 # webdav_client xml7兼容盖

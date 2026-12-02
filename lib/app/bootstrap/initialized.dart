@@ -105,12 +105,16 @@ class AppInitializer {
     // The ingest pipelines remux a source FFmpeg understands better than the
     // player does; they run on the recorder's FFmpegKit build instead of linking
     // a second runtime.
-    configureIngestFfmpegStarter(ffmpegKitIngestStarter);
+    if (!PlatformUtils.isOhos) {
+      configureIngestFfmpegStarter(ffmpegKitIngestStarter);
+    }
     // The player hands its candidate sources to this interceptor before opening
     // them, so a line the engine cannot parse is remuxed over loopback instead of
     // failing. Registered here rather than in the domain: the domain only knows
     // the abstraction, and the FFmpeg runtime above is what makes it work.
-    GlobalPlayerService.sourceInterceptorFactory = IngestSourceInterceptor.new;
+    if (!PlatformUtils.isOhos) {
+      GlobalPlayerService.sourceInterceptorFactory = IngestSourceInterceptor.new;
+    }
     configureLiveInputPlaybackBinder(bindSiteInputForPlayback);
     configureWebSocketProxyRouting((_) {
       final proxy = SettingsService.to.proxy;
@@ -134,7 +138,10 @@ class AppInitializer {
     // startup. Deferring it until after the first frame reintroduced the
     // upstream-recorded I/O failure on the first recording attempt. Keep this
     // non-blocking; FFmpegService awaits the same idempotent future at use.
-    if (shouldStartRecorderPrewarmImmediately(mobile: PlatformUtils.isMobile)) _startFFmpegPrewarm();
+    if (!PlatformUtils.isOhos &&
+        shouldStartRecorderPrewarmImmediately(mobile: PlatformUtils.isMobile)) {
+      _startFFmpegPrewarm();
+    }
     _initSmartDialog();
     initRefresh();
 
