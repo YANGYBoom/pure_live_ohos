@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:remixicon/remixicon.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:pure_live/core/index.dart';
@@ -88,12 +86,8 @@ class PopularGridView extends StatelessWidget {
             onButtonPressed: () => controller.refreshData(),
           ),
           contentBuilder: (context, list, scrollController) {
-            final spacing = math
-                .max(12, SettingsService.to.theme.crossAxisSpacing.v)
-                .toDouble();
-            final mainAxisSpacing = math
-                .max(16, SettingsService.to.theme.mainAxisSpacing.v)
-                .toDouble();
+            final spacing = SettingsService.to.theme.liveGridCrossAxisSpacing;
+            final mainAxisSpacing = SettingsService.to.theme.liveGridMainAxisSpacing;
             final int featuredCount = list.isEmpty ? 0 : 1;
             final int gridRoomCount = list.length - featuredCount;
             final int rows =

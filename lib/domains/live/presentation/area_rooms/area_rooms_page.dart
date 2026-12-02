@@ -54,8 +54,9 @@ class _AreasRoomPageState extends State<AreasRoomPage> {
                 builder: (context, constraint) {
                   final width = constraint.maxWidth;
                   final crossAxisCount = width > 1280 ? 5 : (width > 960 ? 4 : (width > 640 ? 3 : 2));
-                  final spacing = SettingsService.to.theme.crossAxisSpacing.v;
-                  final itemWidth = (width - 12 - spacing * (crossAxisCount - 1)) / crossAxisCount;
+                  final spacing = SettingsService.to.theme.liveGridCrossAxisSpacing;
+                  final mainAxisSpacing = SettingsService.to.theme.liveGridMainAxisSpacing;
+                  final itemWidth = (width - 24 - spacing * (crossAxisCount - 1)) / crossAxisCount;
                   return GridView.builder(
                     scrollCacheExtent: ScrollCacheExtent.pixels(width > 680 ? 480 : 320),
                     addAutomaticKeepAlives: false,
@@ -64,7 +65,7 @@ class _AreasRoomPageState extends State<AreasRoomPage> {
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: crossAxisCount,
                       crossAxisSpacing: spacing,
-                      mainAxisSpacing: SettingsService.to.theme.mainAxisSpacing.v,
+                      mainAxisSpacing: mainAxisSpacing,
                       mainAxisExtent: RoomCardLayoutMetrics.gridMainAxisExtent(
                         itemWidth: itemWidth,
                         appearance: roomCardAppearance,
@@ -72,7 +73,7 @@ class _AreasRoomPageState extends State<AreasRoomPage> {
                         textScaler: MediaQuery.textScalerOf(context),
                       ),
                     ),
-                    padding: const EdgeInsets.fromLTRB(6, 6, 6, 80),
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 80),
                     controller: scrollController,
                     itemCount: list.length,
                     itemBuilder: (context, index) {

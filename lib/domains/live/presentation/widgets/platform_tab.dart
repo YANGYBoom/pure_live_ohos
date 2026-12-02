@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
+import 'package:path/path.dart' as p;
 
 /// Logo size inside a platform tab or chip.
 const double kPlatformLogoSize = 18;
@@ -18,15 +21,24 @@ class PlatformLogoAsset extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (asset.isEmpty) return Icon(Icons.live_tv_rounded, size: size);
+    final bool isFilePath = p.isAbsolute(asset);
     return ClipRRect(
       borderRadius: BorderRadius.circular(4),
-      child: Image.asset(
-        asset,
-        width: size,
-        height: size,
-        filterQuality: FilterQuality.low,
-        errorBuilder: (context, error, stackTrace) => Icon(Icons.live_tv_rounded, size: size),
-      ),
+      child: isFilePath
+          ? Image.file(
+              File(asset),
+              width: size,
+              height: size,
+              filterQuality: FilterQuality.low,
+              errorBuilder: (context, error, stackTrace) => Icon(Icons.live_tv_rounded, size: size),
+            )
+          : Image.asset(
+              asset,
+              width: size,
+              height: size,
+              filterQuality: FilterQuality.low,
+              errorBuilder: (context, error, stackTrace) => Icon(Icons.live_tv_rounded, size: size),
+            ),
     );
   }
 }

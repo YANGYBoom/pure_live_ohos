@@ -35,8 +35,8 @@ class RoomGridView extends GetView<FavoriteController> {
         final width = constraint.maxWidth;
         return Obx(() {
           final dense = SettingsService.to.app.enableDenseFavorites.v;
-          final spacing = SettingsService.to.theme.crossAxisSpacing.v;
-          final mainAxisSpacing = SettingsService.to.theme.mainAxisSpacing.v;
+          final spacing = SettingsService.to.theme.liveGridCrossAxisSpacing;
+          final mainAxisSpacing = SettingsService.to.theme.liveGridMainAxisSpacing;
           final roomCardAppearance = SettingsService.to.roomCard.resolve();
           final isVerifyingFavorites = controller.isVerifyingFavorites.value;
           var crossAxisCount = width > 1280 ? 4 : (width > 960 ? 3 : (width > 640 ? 2 : 1));

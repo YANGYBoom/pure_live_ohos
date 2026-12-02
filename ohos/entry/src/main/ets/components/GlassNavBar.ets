@@ -9,16 +9,13 @@ import {
 import { GlassNavItem } from '../common/GlassNavBridge';
 
 /**
- * 沉浸光感悬浮底栏（官方 HDS 版本）。
+ * 原生悬浮底栏：浅色模式使用 HDS 沉浸材质，深色模式使用 ArkUI 自绘深色胶囊。
  *
- * `HdsTabs` 提供官方悬浮页签几何与交互；浅色主题使用官方沉浸材质，
- * 深色主题改用 App 显式深色表面，保证底栏跟随 App 外观而非设备外观。
- * 浅色模式档位拉到最高：`MaterialType.IMMERSIVE` + `MaterialLevel.EXQUISITE`。
- * 按官方要求先 `getSystemMaterialTypes()` 探测设备能力，不支持 IMMERSIVE 时降级到
- * SMOOTH，否则会出现卡顿与发热。
+ * HDS 沉浸材质会根据系统外观绘制背景，无法可靠跟随 Flutter 内部切换的 App 主题；
+ * 深色分支因此完全绕过 HDS 材质层，确保胶囊背景始终使用应用的深色表面。
+ * 浅色模式按官方要求探测材质能力，不支持 IMMERSIVE 时降级到 SMOOTH。
  *
- * 几何全部用官方 HDS 悬浮页签栏默认值，不自己写尺寸：barHeight 56vp、
- * 4 页签时最大宽 328vp、barSideMargin 16vp。
+ * 两种样式共用栏目、图标、主题主色和底栏尺寸。
  */
 
 /** 悬浮页签栏高度（官方默认，设置悬浮样式时为 56vp）。 */
@@ -152,35 +149,70 @@ export struct GlassNavBar {
     return style;
   }
 
-  build() {
-    HdsTabs({ index: this.selectedIndex, controller: this.controller }) {
-      ForEach(this.items, (item: GlassNavItem) => {
-        // 内容层永远是空的：画面由下层 Flutter 提供，这里只要页签栏。
-        // None 让这块空区域不参与命中测试，触摸继续落到 Flutter 上。
-        TabContent() {
-          Stack()
-            .width('100%')
-            .height('100%')
-            .hitTestBehavior(HitTestMode.None)
+  @Builder
+  private darkThemeBar() {
+    Row() {
+      ForEach(this.items, (item: GlassNavItem, index: number) => {
+        Column({ space: 4 }) {
+          SymbolGlyph(this.symbolFor(item.key, index === this.selectedIndex))
+            .fontColor([index === this.selectedIndex ? this.activeColor() : this.inactiveColor()])
+            .fontSize(22)
+          Text(item.label)
+            .fontColor(index === this.selectedIndex ? this.activeColor() : this.inactiveColor())
+            .fontSize(12)
         }
-        .tabBar(this.tabStyle(item))
+        .layoutWeight(1)
+        .height(BAR_HEIGHT)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .onClick((): void => {
+          this.onSelect(index);
+        })
       }, (item: GlassNavItem) => item.key)
     }
-    .barPosition(BarPosition.End)
-    .vertical(false)
-    // 收紧胶囊：官方默认把四个栏目按 328vp 均分，留白太大。
-    .barWidth(this.barWidth())
-    // 空内容区不需要横滑，关掉后也不会跟 Flutter 的列表手势抢事件。
-    .scrollable(false)
-    // 官方前置条件：不开就没有背后模糊与叠加，材质完全不出现。
-    .barOverlap(true)
-    .barBackgroundColor(this.isDarkTheme ? '#F01A222B' : '#E6F8FAFC')
-    .barBackgroundBlurStyle(this.isDarkTheme ? BlurStyle.NONE : BlurStyle.COMPONENT_THICK)
-    .barBackgroundStyle(this.maskStyle())
-    .barFloatingStyle(this.floatingStyle())
-    .onTabBarClick((index: number) => {
-      this.onSelect(index);
-    })
+    .width(this.barWidth())
+    .height(BAR_HEIGHT)
+    .padding({ left: 8, right: 8 })
+    .backgroundColor('#FF1B222A')
+    .borderRadius(BAR_HEIGHT / 2)
+    .border({ width: 1, color: '#FF303943' })
+    .margin({ bottom: BAR_BOTTOM_MARGIN })
+  }
+
+  build() {
+    Stack({ alignContent: Alignment.Bottom }) {
+      if (this.isDarkTheme) {
+        this.darkThemeBar()
+      } else {
+        HdsTabs({ index: this.selectedIndex, controller: this.controller }) {
+          ForEach(this.items, (item: GlassNavItem) => {
+            // 内容层永远是空的：画面由下层 Flutter 提供，这里只要页签栏。
+            // None 让这块空区域不参与命中测试，触摸继续落到 Flutter 上。
+            TabContent() {
+              Stack()
+                .width('100%')
+                .height('100%')
+                .hitTestBehavior(HitTestMode.None)
+            }
+            .tabBar(this.tabStyle(item))
+          }, (item: GlassNavItem) => item.key)
+        }
+        .barPosition(BarPosition.End)
+        .vertical(false)
+        .barWidth(this.barWidth())
+        .scrollable(false)
+        .barOverlap(true)
+        .barBackgroundColor('#E6F8FAFC')
+        .barBackgroundBlurStyle(BlurStyle.COMPONENT_THICK)
+        .barBackgroundStyle(this.maskStyle())
+        .barFloatingStyle(this.floatingStyle())
+        .onTabBarClick((index: number) => {
+          this.onSelect(index);
+        })
+        .width('100%')
+        .height(TABS_HEIGHT)
+      }
+    }
     .width('100%')
     .height(TABS_HEIGHT)
   }

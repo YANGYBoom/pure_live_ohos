@@ -1,0 +1,96 @@
+import 'package:pure_live/core/utils/i18n.dart';
+import 'package:pure_live/shared/platforms/live_site.dart';
+
+// 模块内部相对导入。
+import '../model/loaded_plugin.dart';
+import 'plugin_live_site.dart';
+
+/// 已经装好、可以出现在平台列表里的一个插件。
+///
+/// 只持有会话入口和站点实例，不关心 JS 引擎来自哪里。引擎装配在外层完成，
+/// 这样 `Sites` 和界面层都不需要知道 QuickJS。
+class AngelPluginSiteHandle {
+  AngelPluginSiteHandle({required this.plugin, required this.invoker, this.transactionCookies, this.enabled = true});
+
+  final LoadedPlugin plugin;
+  final AngelPluginInvoker invoker;
+
+  /// 停用后平台列表不再展示，但插件仍装着、登录态保留。
+  bool enabled;
+
+  /// 读取一次登录事务里抓到的 Cookie（扫码登录成功后落盘用），可为空。
+  final Future<String> Function(String transactionId, List<String> domains)? transactionCookies;
+
+  String get siteId => plugin.siteId;
+  String get displayName => plugin.manifest.displayTitle;
+
+  /// 平台列表里的名字。插件平台常和内置平台重名（都是「哔哩哔哩」），加后缀
+  /// 让用户能分清「这个页签来自插件」。
+  String get siteDisplayName => '$displayName · ${i18nOr('angel_plugin_site_suffix', '插件')}';
+
+  bool get _declaresHomeFeed {
+    final Object? capabilities = plugin.manifest.raw['capabilities'];
+    if (capabilities is! Map) {
+      return false;
+    }
+    final Object? homeFeed = capabilities['homeFeed'];
+    if (homeFeed is! Map) {
+      return false;
+    }
+    return '${homeFeed['status'] ?? ''}'.toLowerCase() == 'available';
+  }
+
+  /// 插件包里自带图标（assets/live_card_*.png 等）。`PlatformLogoAsset` 同时
+  /// 支持 assets 与绝对文件路径，所以这里直接给文件路径；缺图标时退回内置占位图。
+  String get logoAsset => plugin.iconPath() ?? 'assets/images/logo.png';
+
+  /// 一个插件只保留一个站点实例，让播放信息缓存和会话状态不被界面重绘清掉。
+  late final AngelPluginLiveSite liveSite = AngelPluginLiveSite(
+    siteId: siteId,
+    displayName: displayName,
+    invoker: invoker,
+    supportsHomeFeed: _declaresHomeFeed,
+  );
+}
+
+/// 插件站点注册表。
+///
+/// 默认是空的：没有装插件时，`Sites` 的行为和改造前完全一致。装配层扫描完
+/// 本地插件目录后调用 [replaceAll] 一次性替换。
+class AngelPluginCatalog {
+  AngelPluginCatalog._();
+
+  static final AngelPluginCatalog instance = AngelPluginCatalog._();
+
+  final Map<String, AngelPluginSiteHandle> _handles = <String, AngelPluginSiteHandle>{};
+
+  List<AngelPluginSiteHandle> get handles => List<AngelPluginSiteHandle>.unmodifiable(_handles.values);
+
+  AngelPluginSiteHandle? handleFor(String id) => _handles[id.trim().toLowerCase()];
+
+  bool contains(String id) => _handles.containsKey(id.trim().toLowerCase());
+
+  bool isEnabled(String id) => handleFor(id)?.enabled ?? false;
+
+  /// 切换启用状态；返回是否命中插件。平台列表由调用方刷新。
+  bool setEnabled(String id, bool enabled) {
+    final AngelPluginSiteHandle? handle = handleFor(id);
+    if (handle == null) {
+      return false;
+    }
+    handle.enabled = enabled;
+    return true;
+  }
+
+  void replaceAll(Iterable<AngelPluginSiteHandle> handles) {
+    _handles.clear();
+    for (final AngelPluginSiteHandle handle in handles) {
+      _handles[handle.siteId.toLowerCase()] = handle;
+    }
+  }
+
+  void clear() => _handles.clear();
+
+  /// 只在测试和离线工具里用，避免跨用例残留。
+  LiveSite? liveSiteFor(String id) => handleFor(id)?.liveSite;
+}

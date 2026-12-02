@@ -31,6 +31,10 @@ class ThemeSettingsController extends GetxController {
   Locale get language => AppConsts.languages[resolvedLanguageName]!;
   double get resolvedCrossAxisSpacing => normalizeSpacing(crossAxisSpacing.v);
   double get resolvedMainAxisSpacing => normalizeSpacing(mainAxisSpacing.v);
+  // Keep live-card grids as open as the redesigned Popular page while still
+  // honoring any larger spacing the user configured in Theme settings.
+  double get liveGridCrossAxisSpacing => resolvedCrossAxisSpacing < 12 ? 12 : resolvedCrossAxisSpacing;
+  double get liveGridMainAxisSpacing => resolvedMainAxisSpacing < 16 ? 16 : resolvedMainAxisSpacing;
   String get resolvedLoadingStyle => normalizeLoadingStyle(loadingStyle.v);
   String get resolvedLoadingStyleColorHex => normalizeLoadingStyleColor(loadingStyleColorSwitch.v);
   Color? get loadingStyleColor {

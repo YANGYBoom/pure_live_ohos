@@ -381,7 +381,7 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
 
   final Battery _battery;
   final SettingsService _settingsService;
-  final DbService _dbService;
+  final DbService? _dbService;
   final LivePlayerFacade _playerManager;
   final LivePlayController _livePlayController;
   final EpgProgrammeLoader? _loadEpgProgrammes;
@@ -515,7 +515,11 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
        _injectedVolumeController = systemVolumeController,
        _playerManager = playerManager ?? GlobalPlayerService.instance.player,
        _settingsService = settingsService ?? SettingsService.to,
-       _dbService = dbService ?? Get.find<DbService>(),
+       _dbService =
+           dbService ??
+           (Get.isRegistered<DbService>()
+               ? Get.find<DbService>()
+               : null),
        _livePlayController = livePlayController ?? Get.find<LivePlayController>(),
        _loadEpgProgrammes = epgProgrammeLoader {
     currentVolume.value = room.getSavedVolume();
@@ -1163,7 +1167,8 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
     required DateTime start,
     required DateTime end,
   }) async {
-    final db = _dbService.db;
+    final db = _dbService?.db;
+    if (db == null) return [];
     final resolved = await db.resolveEpgChannelId(sourceId, epgId);
     if (resolved == null) return [];
     return db.getProgrammes(epgChannelId: resolved, start: start, end: end);

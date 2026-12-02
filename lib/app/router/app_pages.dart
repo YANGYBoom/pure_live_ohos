@@ -19,6 +19,7 @@ import 'package:pure_live/features/about/version_history.dart';
 import 'package:pure_live/domains/live/presentation/search/web_search_page.dart';
 import 'package:pure_live/domains/live/presentation/favorite/favorite_page.dart';
 import 'package:pure_live/features/settings/settings_page.dart';
+import 'package:pure_live/plugins/angel/presentation/angel_plugin_page.dart';
 import 'package:pure_live/domains/live/presentation/tags/tag_management_page.dart';
 import 'package:pure_live/domains/live/presentation/hot_areas/hot_areas_page.dart';
 import 'package:pure_live/domains/live/presentation/shield/danmu_shield_page.dart';
@@ -107,6 +108,8 @@ class AppPages {
       page: _smoothPage(() => const HotAreasPage()),
       bindings: [HotAreasBinding()],
     ),
+
+    GetPage(name: RoutePath.kAngelPlugins, page: _smoothPage(() => const AngelPluginPage())),
 
     GetPage(name: RoutePath.kVersionHistory, page: _smoothPage(() => const VersionHistoryPage())),
 

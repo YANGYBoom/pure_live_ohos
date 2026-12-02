@@ -278,12 +278,13 @@ class _AreaGridViewState extends State<AreaGridView> with TickerProviderStateMix
       builder: (context, constraint) {
         final width = constraint.maxWidth;
         final crossAxisCount = width > 1280 ? 9 : (width > 960 ? 7 : (width > 640 ? 5 : 3));
-        final spacing = SettingsService.to.theme.crossAxisSpacing.v;
-        final itemWidth = (width - 12 - spacing * (crossAxisCount - 1)) / crossAxisCount;
+        final spacing = SettingsService.to.theme.liveGridCrossAxisSpacing;
+        final mainAxisSpacing = SettingsService.to.theme.liveGridMainAxisSpacing;
+        final itemWidth = (width - 24 - spacing * (crossAxisCount - 1)) / crossAxisCount;
 
         return GridView.builder(
           key: scrollKey,
-          padding: EdgeInsets.fromLTRB(6, 6, 6, 80 + GlassNavBar.contentInset),
+          padding: EdgeInsets.fromLTRB(12, 6, 12, 80 + GlassNavBar.contentInset),
           controller: scrollController,
           scrollCacheExtent: ScrollCacheExtent.pixels(width > 680 ? 480 : 320),
           addAutomaticKeepAlives: false,
@@ -291,7 +292,7 @@ class _AreaGridViewState extends State<AreaGridView> with TickerProviderStateMix
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,
             crossAxisSpacing: spacing,
-            mainAxisSpacing: SettingsService.to.theme.mainAxisSpacing.v,
+            mainAxisSpacing: mainAxisSpacing,
             mainAxisExtent: areaCardGridMainAxisExtent(context, itemWidth),
           ),
           itemCount: childrenList.length,

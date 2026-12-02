@@ -50,6 +50,13 @@ class PlatformSettingsPage extends GetView<SettingsService> {
               ),
             ),
             context.buildTile(
+              icon: Remix.puzzle_line,
+              title: i18n('angel_plugin_settings'),
+              subtitle: i18n('angel_plugin_settings_subtitle'),
+              isLong: true,
+              onTap: () => Get.toNamed(RoutePath.kAngelPlugins),
+            ),
+            context.buildTile(
               icon: Remix.accessibility_line,
               title: i18n('third_party_auth'),
               subtitle: i18n('third_party_auth_subtitle'),

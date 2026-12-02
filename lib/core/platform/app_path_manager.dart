@@ -28,6 +28,7 @@ class AppPathManager {
   static const String dirRecords = 'RECORDS';
   static const String dirEmojiCache = 'EMOJI_CACHE';
   static const String dirMigrationBackup = 'MIGRATION_BACKUP';
+  static const String dirAngelPlugins = 'ANGEL_PLUGINS';
 
   /// Clips applied as a video background. They run to tens of megabytes, so
   /// they live as files instead of being rewritten into the settings box.
@@ -374,6 +375,7 @@ class AppPathManager {
   Future<Directory> get emojiCacheDir => getDir(dirEmojiCache);
   Future<Directory> get wallpaperDir => getDir(dirWallpaper);
   Future<Directory> get migrationWorkingDir => getDir(p.join(dirMigrationBackup, 'working'));
+  Future<Directory> get angelPluginsDir => getDir(dirAngelPlugins);
 
   String get basePath => _basePath ?? (throw StateError('AppPathManager 尚未初始化'));
 

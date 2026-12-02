@@ -338,6 +338,7 @@ flutter:
     - assets/webdav/
     - assets/version.json
     - assets/releases.json
+    - lib/plugins/angel/runtime/bootstrap.js
     - assets/emo/images/huya/
     - assets/emo/images/douyu/
     - assets/emo/images/douyin/

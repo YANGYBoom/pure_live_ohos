@@ -30,6 +30,7 @@ import 'package:pure_live/shared/platforms/kugoulive/kugou_live_site.dart';
 import 'package:pure_live/shared/platforms/baidulive/baidu_live_site.dart';
 
 import 'package:pure_live/core/index.dart';
+import 'package:pure_live/plugins/angel/site/plugin_site_catalog.dart';
 
 import 'package:pure_live/shared/platforms/xiaohongshu/xiaohongshu_site.dart';
 import 'package:pure_live/shared/platforms/twitcasting/twitcasting_site.dart';
@@ -199,7 +200,9 @@ class Sites {
     tiktokSite: '$_assetRoot/tiktok.png',
   };
 
-  static bool isSupported(String id) => supportedSiteIds.contains(id.trim().toLowerCase());
+  /// 内置站点，或已安装的 Angel Live 插件站点。
+  static bool isSupported(String id) =>
+      supportedSiteIds.contains(id.trim().toLowerCase()) || AngelPluginCatalog.instance.contains(id);
 
   /// Platforms removed in 3.2.8 (hard to maintain, niche or no longer usable)
   /// and 3.2.11 (Kick: Cloudflare blocks it outside Android/Windows TLS).
@@ -255,6 +258,8 @@ class Sites {
     final normalizedId = id.trim().toLowerCase();
     // Retired platforms keep a neutral badge so saved follows still render.
     if (retiredSiteIds.contains(normalizedId)) return '$_assetRoot/logo.png';
+    final AngelPluginSiteHandle? pluginHandle = AngelPluginCatalog.instance.handleFor(normalizedId);
+    if (pluginHandle != null) return pluginHandle.logoAsset;
     if (!supportedSiteIds.contains(normalizedId)) throw StateError('Unsupported live site: $normalizedId');
     return _logos[normalizedId] ?? '$_assetRoot/logo.png';
   }
@@ -461,10 +466,26 @@ class Sites {
       _createSite(id),
   ]);
 
-  static List<Site> get supportSites => _supportedSites;
+  /// Built-in sites plus enabled plugin sites. Plugin registrations are dynamic,
+  /// so they cannot be cached in [_supportedSites].
+  static List<Site> get supportSites => <Site>[
+    ..._supportedSites,
+    for (final AngelPluginSiteHandle handle in AngelPluginCatalog.instance.handles)
+      if (handle.enabled)
+        Site(id: handle.siteId, name: handle.siteDisplayName, logo: handle.logoAsset, liveSite: handle.liveSite),
+  ];
 
   static Site of(String id) {
     final normalizedId = id.trim().toLowerCase();
+    final AngelPluginSiteHandle? pluginHandle = AngelPluginCatalog.instance.handleFor(normalizedId);
+    if (pluginHandle != null) {
+      return Site(
+        id: pluginHandle.siteId,
+        name: pluginHandle.siteDisplayName,
+        logo: pluginHandle.logoAsset,
+        liveSite: pluginHandle.liveSite,
+      );
+    }
     // Do not construct every platform adapter for a single lookup. Favourite
     // verification performs this operation for every saved room; the previous
     // list scan allocated nine adapters per card and also discarded platform

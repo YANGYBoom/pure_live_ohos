@@ -1,0 +1,266 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:ui' show Size;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
+import 'plugin_session.dart';
+
+/// Runs Angel plugin JavaScript in the app's existing headless WebView.
+///
+/// The reference app uses `flutter_js` (QuickJS/JavaScriptCore), which has no
+/// HarmonyOS implementation. The vendored InAppWebView has a HarmonyOS
+/// headless implementation, so the Angel bridge can use the system WebView JS
+/// engine without adding an unsupported native plugin to the HAP.
+class AngelWebViewJsEngine implements AngelJsEngine {
+  AngelWebViewJsEngine({this.callTimeout = const Duration(seconds: 60)});
+
+  final Duration callTimeout;
+
+  HeadlessInAppWebView? _webView;
+  InAppWebViewController? _controller;
+  Future<void>? _startFuture;
+  Future<void> Function(String id, String method, String argsJson)? _hostCallHandler;
+  final Map<String, Completer<String>> _pendingCalls = <String, Completer<String>>{};
+  int _tokenSeq = 0;
+  bool _disposed = false;
+
+  @override
+  void setHostCallHandler(Future<void> Function(String id, String method, String argsJson) handler) {
+    _hostCallHandler = handler;
+  }
+
+  Future<void> _ensureStarted() => _startFuture ??= _start();
+
+  Future<void> _start() async {
+    _ensureAlive();
+    final Completer<void> ready = Completer<void>();
+    final HeadlessInAppWebView webView = HeadlessInAppWebView(
+      initialSize: const Size(1, 1),
+      initialData: InAppWebViewInitialData(
+        data: '<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>',
+      ),
+      initialSettings: InAppWebViewSettings(
+        javaScriptEnabled: true,
+        javaScriptCanOpenWindowsAutomatically: false,
+      ),
+      onWebViewCreated: (InAppWebViewController controller) {
+        _controller = controller;
+        controller.addJavaScriptHandler(
+          handlerName: 'angelRuntimeMessage',
+          callback: _onBridgeMessage,
+        );
+      },
+      onLoadStop: (InAppWebViewController controller, WebUri? url) {
+        if (!ready.isCompleted) ready.complete();
+      },
+      onReceivedError: (
+        InAppWebViewController controller,
+        WebResourceRequest request,
+        WebResourceError error,
+      ) {
+        if (!ready.isCompleted) {
+          ready.completeError(StateError('Angel JS WebView failed to load: ${error.description}'));
+        }
+      },
+      onConsoleMessage: (InAppWebViewController controller, ConsoleMessage message) {
+        if (kDebugMode) debugPrint('[Angel JS] ${message.message}');
+      },
+    );
+    _webView = webView;
+    try {
+      await webView.run();
+      await ready.future.timeout(const Duration(seconds: 15));
+      await _eval(_sendMessageBridge);
+      await _eval(_prologue);
+    } on Object {
+      await webView.dispose();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> execute(String source, {String sourceName = '<angel-plugin>'}) async {
+    _ensureAlive();
+    await _ensureStarted();
+    final String safeSourceName = sourceName.replaceAll(RegExp(r'[\r\n]'), '_');
+    final String sourceWithUrl = '$source\n//# sourceURL=$safeSourceName';
+    final Object? result = await _eval('''(() => {
+      try {
+        globalThis.eval(${jsonEncode(sourceWithUrl)});
+        return '';
+      } catch (error) {
+        return '__ANGEL_EVAL_ERROR__' + String(error && error.stack ? error.stack : error);
+      }
+    })()''');
+    if (result is String && result.startsWith('__ANGEL_EVAL_ERROR__')) {
+      throw AngelPluginException(
+        code: 'JS_ERROR',
+        message: '脚本执行失败（$sourceName）：${result.substring('__ANGEL_EVAL_ERROR__'.length)}',
+      );
+    }
+  }
+
+  @override
+  Future<Object?> evaluate(String expression) async {
+    _ensureAlive();
+    await _ensureStarted();
+    return _eval(expression);
+  }
+
+  @override
+  Future<String> callPlugin(String function, String payloadJson) async {
+    _ensureAlive();
+    await _ensureStarted();
+    _tokenSeq += 1;
+    final String token = 'call_$_tokenSeq';
+    final Completer<String> completer = Completer<String>();
+    _pendingCalls[token] = completer;
+    try {
+      final Object? result = await _eval(
+        '__lpInvokePlugin(${jsonEncode(function)}, ${jsonEncode(payloadJson)}, ${jsonEncode(token)})',
+      );
+      if (result is String && result.startsWith('__ANGEL_EVAL_ERROR__')) {
+        throw AngelPluginException(code: 'JS_ERROR', message: result);
+      }
+      return await completer.future.timeout(
+        callTimeout,
+        onTimeout: () => throw AngelPluginException(
+          code: 'TIMEOUT',
+          message: '插件调用超时（${callTimeout.inSeconds}s）：$function',
+        ),
+      );
+    } finally {
+      _pendingCalls.remove(token);
+    }
+  }
+
+  @override
+  Future<void> settle(String callId, {required bool ok, String? payloadJson}) async {
+    if (_disposed) return;
+    await _ensureStarted();
+    await _eval(
+      '__lpSettle(${jsonEncode(callId)}, ${ok ? 'true' : 'false'}, ${jsonEncode(payloadJson ?? 'null')})',
+    );
+  }
+
+  @override
+  Future<void> pushWsEvent(String handle, String eventJson) async {
+    if (_disposed) return;
+    await _ensureStarted();
+    await _eval('__lpWsEvent(${jsonEncode(handle)}, ${jsonEncode(eventJson)})');
+  }
+
+  @override
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    for (final Completer<String> completer in _pendingCalls.values) {
+      if (!completer.isCompleted) {
+        completer.completeError(AngelPluginException(code: 'DISPOSED', message: '插件会话已关闭'));
+      }
+    }
+    _pendingCalls.clear();
+    final HeadlessInAppWebView? webView = _webView;
+    if (webView != null) {
+      try {
+        await webView.dispose();
+      } on Object catch (error) {
+        debugPrint('Angel WebView 引擎释放失败: $error');
+      }
+    }
+    _controller = null;
+  }
+
+  Object? _onBridgeMessage(List<dynamic> args) {
+    if (_disposed || args.length < 2) return null;
+    final String channel = '${args[0]}';
+    Object? decoded;
+    try {
+      decoded = jsonDecode('${args[1]}');
+    } on FormatException {
+      return null;
+    }
+    if (decoded is! List) return null;
+
+    if (channel == 'angelHostCall' && decoded.length >= 3) {
+      final Future<void> Function(String, String, String)? handler = _hostCallHandler;
+      if (handler == null) return null;
+      final String id = '${decoded[0]}';
+      final String method = '${decoded[1]}';
+      final String argsJson = '${decoded[2]}';
+      Future<void>.microtask(() async {
+        try {
+          await handler(id, method, argsJson);
+        } on Object catch (error, stackTrace) {
+          debugPrint('Angel 插件宿主调用失败 $method: $error\n$stackTrace');
+        }
+      });
+    } else if (channel == 'angelEngineResolve' && decoded.length >= 3) {
+      final Completer<String>? completer = _pendingCalls['${decoded[0]}'];
+      if (completer == null) return null;
+      final bool ok = decoded[1] == true;
+      final String payload = '${decoded[2]}';
+      Future<void>.microtask(() {
+        if (completer.isCompleted) return;
+        if (ok) {
+          completer.complete(payload);
+        } else {
+          completer.completeError(_errorFromPayload(payload));
+        }
+      });
+    }
+    return null;
+  }
+
+  Future<Object?> _eval(String script) async {
+    final InAppWebViewController? controller = _controller;
+    if (controller == null) throw StateError('Angel JS WebView is not ready');
+    return controller.evaluateJavascript(source: script);
+  }
+
+  void _ensureAlive() {
+    if (_disposed) throw AngelPluginException(code: 'DISPOSED', message: '插件会话已关闭');
+  }
+
+  AngelPluginException _errorFromPayload(String payload) {
+    try {
+      final Object? decoded = jsonDecode(payload);
+      if (decoded is Map<String, dynamic>) {
+        return AngelPluginException(
+          code: '${decoded['code'] ?? 'PLUGIN_ERROR'}',
+          message: '${decoded['message'] ?? ''}',
+          context: decoded['context'] is Map<String, dynamic>
+              ? decoded['context'] as Map<String, dynamic>
+              : const <String, Object?>{},
+        );
+      }
+    } on FormatException {
+      // Fall through and retain the plugin's original message.
+    }
+    return AngelPluginException(code: 'PLUGIN_ERROR', message: payload);
+  }
+
+  static const String _sendMessageBridge = '''
+    if (!globalThis.flutter_inappwebview || typeof globalThis.flutter_inappwebview.callHandler !== 'function') {
+      throw new Error('Angel WebView message bridge missing');
+    }
+    globalThis.sendMessage = function (channel, message) {
+      globalThis.flutter_inappwebview.callHandler('angelRuntimeMessage', String(channel), String(message));
+    };
+  ''';
+
+  static const String _prologue = '''
+    function post(channel, payload) {
+      sendMessage(channel, JSON.stringify(payload));
+    }
+    globalThis.__lpHostCall = function (id, method, argsJson) {
+      post('angelHostCall', [String(id), String(method), String(argsJson == null ? '{}' : argsJson)]);
+    };
+    globalThis.__lpEngineResolve = function (token, ok, payloadJson) {
+      post('angelEngineResolve', [String(token), ok === true, String(payloadJson == null ? 'null' : payloadJson)]);
+    };
+    globalThis.__lpBridgeReady = true;
+  ''';
+}

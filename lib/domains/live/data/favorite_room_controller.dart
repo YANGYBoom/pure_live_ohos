@@ -121,14 +121,16 @@ class FavoriteRoomController extends GetxController {
   }
 
   void _normalizeSiteCatalogIds() {
-    final supported = Sites.supportedSiteIds;
     final seen = <String>{};
     final normalized = <String>[];
 
     for (final rawId in hotAreasList) {
       final id = rawId.trim().toLowerCase();
 
-      if (supported.contains(id) && seen.add(id)) {
+      // 插件站点是运行时注册的，不在静态 supportedSiteIds 里。
+      // 插件目录在应用控制器初始化后才扫描，启动阶段先保留已保存的插件 ID，
+      // 避免清掉用户设置的平台顺序；插件扫描后再补齐可用站点。
+      if ((Sites.isSupported(id) || id.startsWith('angel_')) && seen.add(id)) {
         normalized.add(id);
       }
     }
@@ -139,7 +141,24 @@ class FavoriteRoomController extends GetxController {
 
     final preferred = preferPlatform.v.trim().toLowerCase();
 
-    preferPlatform.v = supported.contains(preferred) ? preferred : Sites.bilibiliSite;
+    preferPlatform.v =
+        Sites.isSupported(preferred) || preferred.startsWith('angel_') ? preferred : Sites.bilibiliSite;
+  }
+
+  /// 补入启动后扫描到的插件平台，保留已保存的平台顺序和隐藏状态。
+  void addRuntimeSites(Iterable<String> ids) {
+    final List<String> updated = List<String>.from(hotAreasList);
+    final Set<String> seen = updated.toSet();
+    bool changed = false;
+    for (final String rawId in ids) {
+      final String id = rawId.trim().toLowerCase();
+      if (id.isEmpty || !Sites.isSupported(id)) continue;
+      if (seen.add(id)) {
+        updated.add(id);
+        changed = true;
+      }
+    }
+    if (changed) hotAreasList.assignAll(updated);
   }
 
   void _normalizePreferredPlatform() {

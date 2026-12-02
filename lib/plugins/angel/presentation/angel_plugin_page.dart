@@ -1,0 +1,457 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:pure_live/core/index.dart';
+import 'package:pure_live/core/platform/app_path_manager.dart';
+import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
+import 'package:pure_live/plugins/angel/install/plugin_credentials.dart';
+import 'package:pure_live/plugins/angel/install/plugin_settings.dart';
+import 'package:pure_live/plugins/angel/model/plugin_manifest.dart';
+import 'package:pure_live/plugins/angel/install/plugin_store.dart';
+import 'package:pure_live/plugins/angel/model/loaded_plugin.dart';
+import 'package:pure_live/plugins/angel/runtime/angel_plugin_runtime.dart';
+import 'package:pure_live/plugins/angel/presentation/angel_login_page.dart';
+import 'package:pure_live/plugins/angel/presentation/angel_qr_login_page.dart';
+import 'package:pure_live/plugins/angel/presentation/angel_source_page.dart';
+import 'package:pure_live/plugins/angel/site/plugin_site_catalog.dart';
+
+/// Angel Live 插件的安装与管理页。
+///
+/// 列表、安装（本地 ZIP / 直链 ZIP）、启用开关、登录入口、删除、加载失败原因。
+/// 版本回滚留到后面：现在一次只保留一个版本。
+class AngelPluginPage extends StatefulWidget {
+  const AngelPluginPage({super.key});
+
+  @override
+  State<AngelPluginPage> createState() => _AngelPluginPageState();
+}
+
+class _AngelPluginPageState extends State<AngelPluginPage> {
+  bool _busy = true;
+  bool _installing = false;
+  String? _error;
+  List<AngelPluginSiteHandle> _handles = const <AngelPluginSiteHandle>[];
+  List<PluginLoadFailure> _failures = const <PluginLoadFailure>[];
+  Map<String, List<String>> _versions = <String, List<String>>{};
+  String _pluginRoot = '';
+
+  @override
+  void initState() {
+    super.initState();
+    // 打开页面只读注册表，不重扫：重扫会重建全部会话，正在播放的插件平台会断。
+    _reload(rescan: false);
+  }
+
+  Future<void> _reload({bool rescan = true}) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final Directory root = await AppPathManager().angelPluginsDir;
+      if (rescan) {
+        final PluginScanResult result = await AngelPluginRuntime.instance.bootstrap(root);
+        _failures = result.failures;
+      }
+      if (!mounted) {
+        return;
+      }
+      final PluginStore store = PluginStore(root);
+      setState(() {
+        _pluginRoot = root.path;
+        _handles = AngelPluginCatalog.instance.handles;
+        _versions = <String, List<String>>{
+          for (final AngelPluginSiteHandle handle in _handles)
+            handle.plugin.pluginId: store.installedVersions(handle.plugin.pluginId),
+        };
+        _busy = false;
+      });
+    } on Object catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = '$error';
+        _busy = false;
+      });
+    }
+  }
+
+  Future<void> _installFromZip() async {
+    if (_installing) {
+      return;
+    }
+    // file_picker 13 的静态 API：pickFile 返回单个 PlatformFile。
+    final PlatformFile? picked = await FilePicker.pickFile(
+      dialogTitle: i18n('angel_plugin_install'),
+      type: FileType.custom,
+      allowedExtensions: const <String>['zip'],
+    );
+    final String? path = picked?.path;
+    if (path == null) {
+      return;
+    }
+    setState(() => _installing = true);
+    try {
+      final LoadedPlugin installed = await AngelPluginRuntime.instance.installZip(File(path));
+      if (!mounted) {
+        return;
+      }
+      SnackBarUtil.success('${installed.manifest.displayTitle} ${installed.version}');
+      // 新装的插件站点要补进热区列表，否则「装完看不见」，得重启才出现。
+      FavoriteRoomController.to.addRuntimeSites(<String>[installed.siteId]);
+      await _reload(rescan: false);
+    } on Object catch (error) {
+      if (!mounted) {
+        return;
+      }
+      SnackBarUtil.error('$error');
+    } finally {
+      if (mounted) {
+        setState(() => _installing = false);
+      }
+    }
+  }
+
+  Future<void> _installFromUrl() async {
+    if (_installing) {
+      return;
+    }
+    final TextEditingController controller = TextEditingController();
+    final String? url = await showDialog<String>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(i18n('angel_plugin_install_url')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          decoration: InputDecoration(hintText: i18n('angel_plugin_install_url_hint')),
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(i18n('cancel'))),
+          FilledButton(onPressed: () => Navigator.of(context).pop(controller.text.trim()), child: Text(i18n('confirm'))),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (url == null || url.isEmpty) {
+      return;
+    }
+    setState(() => _installing = true);
+    try {
+      final LoadedPlugin installed = await AngelPluginRuntime.instance.installZipUrl(url);
+      if (!mounted) {
+        return;
+      }
+      SnackBarUtil.success('${installed.manifest.displayTitle} ${installed.version}');
+      // 新装的插件站点要补进热区列表，否则「装完看不见」，得重启才出现。
+      FavoriteRoomController.to.addRuntimeSites(<String>[installed.siteId]);
+      await _reload(rescan: false);
+    } on Object catch (error) {
+      if (!mounted) {
+        return;
+      }
+      SnackBarUtil.error('$error');
+    } finally {
+      if (mounted) {
+        setState(() => _installing = false);
+      }
+    }
+  }
+
+  Future<void> _remove(AngelPluginSiteHandle handle) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(handle.displayName),
+        content: Text('${i18n('angel_plugin_remove_confirm')}\n${handle.plugin.root.path}'),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(i18n('cancel'))),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(i18n('delete'))),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+    try {
+      await AngelPluginRuntime.instance.uninstall(handle.plugin.pluginId);
+      if (!mounted) {
+        return;
+      }
+      SnackBarUtil.success(i18n('angel_plugin_removed'));
+      await _reload(rescan: false);
+    } on Object catch (error) {
+      if (!mounted) {
+        return;
+      }
+      SnackBarUtil.error('$error');
+    }
+  }
+
+  Future<void> _showVersionActions(AngelPluginSiteHandle handle) async {
+    final List<String> versions = _versions[handle.plugin.pluginId] ?? const <String>[];
+    if (versions.length <= 1) {
+      return;
+    }
+    final String? selected = await showModalBottomSheet<String>(
+      context: context,
+      builder: (BuildContext context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            for (final String version in versions)
+              ListTile(
+                leading: Icon(
+                  version == handle.plugin.version ? Icons.check_circle_rounded : Icons.circle_outlined,
+                  color: version == handle.plugin.version ? Theme.of(context).colorScheme.primary : null,
+                ),
+                title: Text(version),
+                subtitle: version == versions.first ? Text(i18n('angel_plugin_version_latest')) : null,
+                onTap: () => Navigator.of(context).pop(version == versions.first ? '' : version),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (selected == null || !mounted) {
+      return;
+    }
+    final String? pin = selected.isEmpty ? null : selected;
+    await AngelPluginSettings.setPinnedVersion(handle.plugin.pluginId, pin);
+    await AngelPluginRuntime.instance.bootstrap(Directory(_pluginRoot));
+    if (!mounted) {
+      return;
+    }
+    SnackBarUtil.success(i18n('angel_plugin_version_switched'));
+    await _reload(rescan: false);
+  }
+
+  Future<void> _toggle(AngelPluginSiteHandle handle, bool enabled) async {
+    await AngelPluginSettings.setEnabled(handle.plugin.pluginId, enabled);
+    AngelPluginCatalog.instance.setEnabled(handle.siteId, enabled);
+    if (mounted) {
+      setState(() {});
+    }
+    // 平台页只监听 hotAreasList；换一份等值列表把它叫醒，不增删用户的排序。
+    final FavoriteRoomController favorites = FavoriteRoomController.to;
+    favorites.hotAreasList.assignAll(List<String>.from(favorites.hotAreasList));
+  }
+
+  Future<void> _login(AngelPluginSiteHandle handle) async {
+    final AngelPluginManifest manifest = handle.plugin.manifest;
+    final bool hasQr = manifest.loginChallenge != null;
+    final bool hasWeb = manifest.loginFlow != null;
+    if (hasQr && hasWeb) {
+      final int? choice = await showModalBottomSheet<int>(
+        context: context,
+        builder: (BuildContext context) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              ListTile(
+                leading: const Icon(Icons.qr_code_rounded),
+                title: Text(i18nOr('angel_plugin_qr_login', '扫码登录')),
+                onTap: () => Navigator.of(context).pop(1),
+              ),
+              ListTile(
+                leading: const Icon(Icons.language_rounded),
+                title: Text(i18nOr('angel_plugin_web_login', '网页登录')),
+                onTap: () => Navigator.of(context).pop(2),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || choice == null) {
+        return;
+      }
+      if (choice == 1) {
+        await Get.to<bool>(() => AngelQrLoginPage(handle: handle));
+      } else {
+        await Get.to<bool>(() => AngelLoginPage(manifest: manifest));
+      }
+    } else if (hasQr) {
+      await Get.to<bool>(() => AngelQrLoginPage(handle: handle));
+    } else if (hasWeb) {
+      await Get.to<bool>(() => AngelLoginPage(manifest: manifest));
+    }
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(i18n('angel_plugin_settings')),
+        actions: <Widget>[
+          IconButton(
+            tooltip: i18n('refresh'),
+            onPressed: _busy || _installing ? null : () => _reload(),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: ListView(
+        physics: const PureLiveScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        children: <Widget>[
+          if (_busy) const Padding(
+            padding: EdgeInsets.symmetric(vertical: 48),
+            child: Center(child: CircularProgressIndicator()),
+          ) else ...<Widget>[
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              ),
+            context.buildGroupTitle(i18n('angel_plugin_settings')),
+            context.buildModernCard(<Widget>[
+              ListTile(
+                leading: const Icon(Icons.add_box_outlined),
+                title: Text(i18n('angel_plugin_install')),
+                subtitle: Text(i18n('angel_plugin_install_subtitle')),
+                trailing: _installing
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.chevron_right_rounded),
+                onTap: _installing ? null : _installFromZip,
+              ),
+              ListTile(
+                leading: const Icon(Icons.cloud_download_outlined),
+                title: Text(i18n('angel_plugin_source')),
+                subtitle: Text(i18n('angel_plugin_source_subtitle')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Get.to<void>(() => const AngelSourcePage()),
+              ),
+              ListTile(
+                leading: const Icon(Icons.link_rounded),
+                title: Text(i18n('angel_plugin_install_url')),
+                subtitle: Text(i18n('angel_plugin_install_url_subtitle')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: _installing ? null : _installFromUrl,
+              ),
+            ]),
+            const SizedBox(height: 20),
+            if (_handles.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 18),
+                child: Text(i18n('angel_plugins_empty'), style: TextStyle(color: Theme.of(context).hintColor)),
+              )
+            else
+              context.buildModernCard(<Widget>[
+                for (final AngelPluginSiteHandle handle in _handles)
+                  _PluginTile(
+                    handle: handle,
+                    onRemove: () => _remove(handle),
+                    onLogin: () => _login(handle),
+                    onToggle: (bool value) => _toggle(handle, value),
+                    onVersions: (_versions[handle.plugin.pluginId]?.length ?? 0) > 1
+                        ? () => _showVersionActions(handle)
+                        : null,
+                  ),
+              ]),
+            if (_failures.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 20),
+              context.buildGroupTitle(i18n('angel_plugins_failed')),
+              context.buildModernCard(<Widget>[
+                for (final PluginLoadFailure failure in _failures)
+                  ListTile(
+                    leading: Icon(Icons.error_outline_rounded, color: Theme.of(context).colorScheme.error),
+                    title: Text(failure.path, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(failure.reason, maxLines: 3),
+                  ),
+              ]),
+            ],
+            if (_pluginRoot.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 20),
+              context.buildGroupTitle(i18n('angel_plugins_directory')),
+              context.buildModernCard(<Widget>[
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: SelectableText(
+                    _pluginRoot,
+                    style: AppTextStyles.t13.copyWith(color: Theme.of(context).hintColor),
+                  ),
+                ),
+              ]),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PluginTile extends StatelessWidget {
+  const _PluginTile({
+    required this.handle,
+    required this.onRemove,
+    required this.onLogin,
+    required this.onToggle,
+    this.onVersions,
+  });
+
+  final AngelPluginSiteHandle handle;
+  final VoidCallback onRemove;
+  final VoidCallback onLogin;
+  final ValueChanged<bool> onToggle;
+  final VoidCallback? onVersions;
+
+  @override
+  Widget build(BuildContext context) {
+    final String icon = handle.logoAsset;
+    final bool fromFile = icon.startsWith('/') || icon.startsWith('file:');
+    final Widget leading = fromFile
+        ? Image.file(
+            File(icon.startsWith('file:') ? Uri.parse(icon).toFilePath() : icon),
+            width: 40,
+            height: 40,
+            filterQuality: FilterQuality.low,
+            errorBuilder: (BuildContext context, Object error, StackTrace? stackTrace) =>
+                const Icon(Icons.live_tv_rounded),
+          )
+        : const Icon(Icons.live_tv_rounded);
+    final bool canLogin = handle.plugin.manifest.loginFlow != null || handle.plugin.manifest.loginChallenge != null;
+    final bool loggedIn = AngelPluginCredentialStore.cookieFor(handle.plugin.pluginId).isNotEmpty;
+    final bool pinned = AngelPluginSettings.pinnedVersion(handle.plugin.pluginId) != null;
+    final List<String> notes = <String>[
+      if (handle.plugin.missingPreloadScripts.isNotEmpty)
+        '${i18n('angel_plugin_missing_preloads')}: ${handle.plugin.missingPreloadScripts.join('、')}',
+    ];
+    return ListTile(
+      leading: ClipRRect(borderRadius: BorderRadius.circular(6), child: SizedBox(width: 40, height: 40, child: leading)),
+      title: Text(handle.displayName),
+      subtitle: Text(
+        'v${handle.plugin.version} · ${handle.siteId}'
+        '${handle.plugin.manifest.auth?.required == true ? ' · ${i18n('angel_plugin_login_required')}' : ''}'
+        '${pinned ? ' · ${i18n('angel_plugin_version_pinned')}' : ''}'
+        '${handle.enabled ? '' : ' · ${i18n('angel_plugin_disabled')}'}'
+        '${canLogin && loggedIn ? ' · ${i18n('angel_plugin_logged_in')}' : ''}'
+        '${notes.isEmpty ? '' : '\n${notes.join('\n')}'}',
+        maxLines: 3,
+      ),
+      isThreeLine: notes.isNotEmpty,
+      onTap: onVersions,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Switch(value: handle.enabled, onChanged: onToggle),
+          if (canLogin)
+            IconButton(
+              tooltip: i18n('angel_plugin_login'),
+              onPressed: onLogin,
+              icon: const Icon(Icons.login_rounded),
+            ),
+          IconButton(
+            tooltip: i18n('delete'),
+            onPressed: onRemove,
+            icon: Icon(Icons.delete_outline_rounded, color: Theme.of(context).colorScheme.error),
+          ),
+        ],
+      ),
+    );
+  }
+}

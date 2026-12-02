@@ -44,6 +44,8 @@ class RoutePath {
 
   static const kSettingsHotAreas = "/hot_areas";
 
+  static const kAngelPlugins = "/angel_plugins";
+
   /// kBiliBiliQRLogin
   static const kSettingsAccount = "/settings_account";
 

@@ -31,6 +31,9 @@ import 'package:pure_live/core/player/kernel/player_kernel_service.dart';
 import 'package:pure_live/core/platform/windows_multi_instance_launcher.dart';
 import 'package:pure_live/core/platform/initial_room_handoff.dart';
 import 'package:pure_live/core/config/migrations/settings_upgrade_migration.dart';
+import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
+import 'package:pure_live/plugins/angel/runtime/angel_plugin_runtime.dart';
+import 'package:pure_live/plugins/angel/site/plugin_site_catalog.dart';
 
 /// Keep decoded cover/avatar memory bounded independently from the encoded
 /// HTTP/disk cache. A 960x540 RGBA cover is roughly 2 MiB after decoding, so
@@ -85,6 +88,7 @@ class AppInitializer {
     // SettingsService was registered, then work on a later launch only because
     // the database/cache files had already been created.
     await InitialServices.init();
+    await _startAngelPlugins();
     unawaited(PlayerKernelService.ensureInitialized());
     // A window opened by WindowsMultiInstanceLauncher starts from the opening
     // window's settings (proxy, cookies, follows) instead of an empty profile.
@@ -156,6 +160,19 @@ class AppInitializer {
     }
 
     _isInitialized = true;
+  }
+
+  Future<void> _startAngelPlugins() async {
+    try {
+      final Directory pluginRoot = await AppPathManager().angelPluginsDir;
+      await AngelPluginRuntime.instance.bootstrap(pluginRoot);
+      final List<String> siteIds = AngelPluginCatalog.instance.handles
+          .map((AngelPluginSiteHandle handle) => handle.siteId)
+          .toList(growable: false);
+      if (siteIds.isNotEmpty) FavoriteRoomController.to.addRuntimeSites(siteIds);
+    } on Object catch (error, stackTrace) {
+      log('Angel 插件加载失败: $error', stackTrace: stackTrace);
+    }
   }
 
   void _startFFmpegPrewarm() {
