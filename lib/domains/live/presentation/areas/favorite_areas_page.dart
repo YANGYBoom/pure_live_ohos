@@ -4,7 +4,7 @@ import 'package:waterfall_flow/waterfall_flow.dart';
 import 'package:pure_live/domains/live/presentation/areas/area_card.dart';
 import 'package:pure_live/domains/live/presentation/areas/favorite_areas_controller.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
-import 'package:pure_live/domains/live/presentation/widgets/platform_tab.dart';
+import 'package:pure_live/domains/live/presentation/widgets/platform_dropdown_selector.dart';
 
 class FavoriteAreasPage extends GetView<FavoriteAreasController> {
   const FavoriteAreasPage({super.key});
@@ -14,11 +14,15 @@ class FavoriteAreasPage extends GetView<FavoriteAreasController> {
     return LayoutBuilder(
       builder: (context, constraint) {
         final width = constraint.maxWidth;
-        final crossAxisCount = width > 1280 ? 9 : (width > 960 ? 7 : (width > 640 ? 5 : 3));
+        final crossAxisCount = width > 1280
+            ? 9
+            : (width > 960 ? 7 : (width > 640 ? 5 : 3));
         return Scaffold(
           appBar: AppBar(title: Text(i18n("favorite_areas"))),
           body: Obx(() {
-            final sites = Sites().availableSites(containsAll: true).toList(growable: false);
+            final sites = Sites()
+                .availableSites(containsAll: true)
+                .toList(growable: false);
             return _FavoriteAreaSiteTabs(
               key: ValueKey(sites.map((site) => site.id).join('|')),
               controller: controller,
@@ -40,11 +44,18 @@ int resolveFavoriteAreaSiteIndex({
 }) {
   if (siteIds.isEmpty) return 0;
   final selected = siteIds.indexOf(selectedSiteId);
-  return selected >= 0 ? selected : fallback.clamp(0, siteIds.length - 1).toInt();
+  return selected >= 0
+      ? selected
+      : fallback.clamp(0, siteIds.length - 1).toInt();
 }
 
 class _FavoriteAreaSiteTabs extends StatefulWidget {
-  const _FavoriteAreaSiteTabs({super.key, required this.controller, required this.sites, required this.crossAxisCount});
+  const _FavoriteAreaSiteTabs({
+    super.key,
+    required this.controller,
+    required this.sites,
+    required this.crossAxisCount,
+  });
 
   final FavoriteAreasController controller;
   final List<Site> sites;
@@ -54,7 +65,8 @@ class _FavoriteAreaSiteTabs extends StatefulWidget {
   State<_FavoriteAreaSiteTabs> createState() => _FavoriteAreaSiteTabsState();
 }
 
-class _FavoriteAreaSiteTabsState extends State<_FavoriteAreaSiteTabs> with SingleTickerProviderStateMixin {
+class _FavoriteAreaSiteTabsState extends State<_FavoriteAreaSiteTabs>
+    with SingleTickerProviderStateMixin {
   late final TabController _tabController;
 
   @override
@@ -72,13 +84,18 @@ class _FavoriteAreaSiteTabsState extends State<_FavoriteAreaSiteTabs> with Singl
       animationDuration: pureLiveTabTransitionDuration,
     )..addListener(_handleTabChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.controller.selectSite(initialIndex, widget.sites[initialIndex].id);
+      if (mounted)
+        widget.controller.selectSite(
+          initialIndex,
+          widget.sites[initialIndex].id,
+        );
     });
   }
 
   void _handleTabChanged() {
     if (_tabController.indexIsChanging) return;
-    final animationValue = _tabController.animation?.value ?? _tabController.index.toDouble();
+    final animationValue =
+        _tabController.animation?.value ?? _tabController.index.toDouble();
     if ((animationValue - _tabController.index).abs() > 0.001) return;
     final index = _tabController.index;
     widget.controller.selectSite(index, widget.sites[index].id);
@@ -95,20 +112,23 @@ class _FavoriteAreaSiteTabsState extends State<_FavoriteAreaSiteTabs> with Singl
   Widget build(BuildContext context) {
     return Column(
       children: [
-        ScrollableTabBar(
-          key: const ValueKey('favorite-areas-platform-tabs'),
+        PlatformDropdownSelector(
+          sites: widget.sites,
           controller: _tabController,
-          onTap: (index) => widget.controller.selectSite(index, widget.sites[index].id),
-          isScrollable: true,
-          physics: const PureLiveBoundedScrollPhysics(),
-          tabs: widget.sites.map<Widget>((site) => PlatformTab(site: site)).toList(growable: false),
         ),
         Expanded(
           child: TabBarView(
             controller: _tabController,
             physics: const PureLiveBoundedScrollPhysics(),
             children: widget.sites
-                .map((site) => _buildTabView(context, widget.controller, widget.crossAxisCount, site.id))
+                .map(
+                  (site) => _buildTabView(
+                    context,
+                    widget.controller,
+                    widget.crossAxisCount,
+                    site.id,
+                  ),
+                )
                 .toList(growable: false),
           ),
         ),
@@ -116,11 +136,18 @@ class _FavoriteAreaSiteTabsState extends State<_FavoriteAreaSiteTabs> with Singl
     );
   }
 
-  Widget _buildTabView(BuildContext context, FavoriteAreasController controller, int crossAxisCount, String siteId) {
+  Widget _buildTabView(
+    BuildContext context,
+    FavoriteAreasController controller,
+    int crossAxisCount,
+    String siteId,
+  ) {
     return Obx(() {
       final areas = siteId == Sites.allSite
           ? controller.favoriteAreas.toList(growable: false)
-          : controller.favoriteAreas.where((area) => area.platform == siteId).toList(growable: false);
+          : controller.favoriteAreas
+                .where((area) => area.platform == siteId)
+                .toList(growable: false);
       return areas.isNotEmpty
           ? WaterfallFlow.builder(
               key: PageStorageKey('favorite_areas_$siteId'),
@@ -135,10 +162,17 @@ class _FavoriteAreaSiteTabsState extends State<_FavoriteAreaSiteTabs> with Singl
               itemCount: areas.length,
               itemBuilder: (context, index) {
                 final area = areas[index];
-                return AreaCard(key: ValueKey(area.identityKey ?? '$siteId:$index'), category: area);
+                return AreaCard(
+                  key: ValueKey(area.identityKey ?? '$siteId:$index'),
+                  category: area,
+                );
               },
             )
-          : EmptyView(icon: Remix.apps_2_line, title: i18n("empty_areas_title"), subtitle: '');
+          : EmptyView(
+              icon: Remix.apps_2_line,
+              title: i18n("empty_areas_title"),
+              subtitle: '',
+            );
     });
   }
 }

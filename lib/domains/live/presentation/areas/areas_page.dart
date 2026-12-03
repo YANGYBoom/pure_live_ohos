@@ -6,7 +6,7 @@ import 'package:pure_live/core/platform/glass_nav_bar.dart';
 import 'package:pure_live/core/widgets/common_appbar_actions.dart';
 import 'package:pure_live/domains/live/presentation/areas/areas_controller.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
-import 'package:pure_live/domains/live/presentation/widgets/platform_tab.dart';
+import 'package:pure_live/domains/live/presentation/widgets/platform_dropdown_selector.dart';
 
 class AreasPage extends GetView<AreasController> {
   const AreasPage({super.key});
@@ -24,45 +24,58 @@ class AreasPage extends GetView<AreasController> {
           return Scaffold(
             appBar: AppBar(
               centerTitle: false,
-              leading: showAction && MenuButton.hasItems ? const MenuButton() : null,
+              leading: showAction && MenuButton.hasItems
+                  ? const MenuButton()
+                  : null,
               actions: showAction ? [CommonAppBarActions()] : null,
               title: Text(i18n('areas_title')),
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(52),
-                child: ScrollableTabBar(
-                  key: const ValueKey('areas-platform-tabs'),
-                  controller: controller.tabController,
-                  isScrollable: true,
-                  physics: const PureLiveBoundedScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 8),
-                  tabs: availableSitesList.map((e) => PlatformTab(site: e)).toList(),
-                ),
-              ),
             ),
-            body: TabBarView(
-              controller: controller.tabController,
-              // This route already contains a horizontal category PageView.
-              // Let the top platform tabs switch the outer page explicitly so
-              // two same-axis gesture recognizers never fight over one drag.
-              physics: const NeverScrollableScrollPhysics(),
-              children: availableSitesList.map((e) => AreaGridView(e.id)).toList(),
+            body: Column(
+              children: <Widget>[
+                PlatformDropdownSelector(
+                  sites: availableSitesList,
+                  controller: controller.tabController,
+                ),
+                Expanded(
+                  child: TabBarView(
+                    controller: controller.tabController,
+                    // Platform changes are handled by the dropdown. Keep the
+                    // outer page stationary so category grids keep their own
+                    // horizontal gesture handling.
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: availableSitesList
+                        .map((e) => AreaGridView(e.id))
+                        .toList(),
+                  ),
+                ),
+              ],
             ),
             floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
             floatingActionButton: Padding(
               // 鸿蒙走原生悬浮底栏：这颗「关注分区」按钮必须抬到胶囊之上，
               // 否则会和玻璃叠在一起，压住导航文字。
               padding: EdgeInsets.only(
-                bottom: Get.width > 680 ? 24 : (GlassNavBar.isSupported ? GlassNavBar.contentInset : 0),
+                bottom: Get.width > 680
+                    ? 24
+                    : (GlassNavBar.isSupported ? GlassNavBar.contentInset : 0),
                 right: 0,
               ),
               child: Container(
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.95),
+                  color: Theme.of(context).colorScheme.surface
+                      .withValues(alpha: 0.95),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15), width: 1),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.primary
+                        .withValues(alpha: 0.15),
+                    width: 1,
+                  ),
                   boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4)),
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
                   ],
                 ),
                 child: ClipRRect(
@@ -71,13 +84,22 @@ class AreasPage extends GetView<AreasController> {
                     borderRadius: BorderRadius.circular(16),
                     onTap: () => Get.toNamed(RoutePath.kFavoriteAreas),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+                      constraints: const BoxConstraints(
+                        minHeight: kMinInteractiveDimension,
+                      ),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Remix.heart_add_2_line, size: 16, color: Theme.of(context).colorScheme.primary),
+                            Icon(
+                              Remix.heart_add_2_line,
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
                             const SizedBox(width: 8),
                             Text(
                               i18n("favorite_areas"),

@@ -7,7 +7,7 @@ import 'package:pure_live/domains/live/presentation/tags/tag_management_controll
 import 'package:pure_live/domains/live/presentation/favorite/favorite_controller.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
-import 'package:pure_live/domains/live/presentation/widgets/platform_tab.dart';
+import 'package:pure_live/domains/live/presentation/widgets/platform_dropdown_selector.dart';
 
 class FavoritePage extends GetView<FavoriteController> {
   const FavoritePage({super.key});
@@ -19,12 +19,16 @@ class FavoritePage extends GetView<FavoriteController> {
         return Obx(() {
           bool showAction = Get.width <= 680;
           final availableSitesList = controller.availableFavoriteSites;
-          final siteKey = ValueKey(availableSitesList.map((e) => e.id).join('|'));
+          final siteKey = ValueKey(
+            availableSitesList.map((e) => e.id).join('|'),
+          );
 
           return Scaffold(
             appBar: AppBar(
               centerTitle: false,
-              leading: showAction && MenuButton.hasItems ? const MenuButton() : null,
+              leading: showAction && MenuButton.hasItems
+                  ? const MenuButton()
+                  : null,
               actions: showAction ? [CommonAppBarActions()] : null,
               title: Text(i18n('favorites_title')),
               bottom: PreferredSize(
@@ -37,6 +41,21 @@ class FavoritePage extends GetView<FavoriteController> {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                   physics: const PureLiveBoundedScrollPhysics(),
+                  dividerColor: Colors.transparent,
+                  dividerHeight: 0,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  indicatorPadding: const EdgeInsets.symmetric(
+                    horizontal: 3,
+                    vertical: 4,
+                  ),
+                  indicator: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  labelColor: Theme.of(context).colorScheme.onPrimaryContainer,
+                  unselectedLabelColor: Theme.of(context)
+                      .colorScheme
+                      .onSurfaceVariant,
                   tabs: [
                     Tab(text: i18n("online_room_title")),
                     Tab(text: i18n("recording_room_title")),
@@ -45,7 +64,11 @@ class FavoritePage extends GetView<FavoriteController> {
                 ),
               ),
             ),
-            body: _FavoriteSiteTabs(key: siteKey, controller: controller, availableSitesList: availableSitesList),
+            body: _FavoriteSiteTabs(
+              key: siteKey,
+              controller: controller,
+              availableSitesList: availableSitesList,
+            ),
           );
         });
       },
@@ -54,10 +77,16 @@ class FavoritePage extends GetView<FavoriteController> {
 }
 
 @visibleForTesting
-int resolveFavoriteSiteIndex({required List<String> siteIds, required String selectedSiteId, required int fallback}) {
+int resolveFavoriteSiteIndex({
+  required List<String> siteIds,
+  required String selectedSiteId,
+  required int fallback,
+}) {
   if (siteIds.isEmpty) return 0;
   final selectedIndex = siteIds.indexOf(selectedSiteId);
-  return selectedIndex >= 0 ? selectedIndex : fallback.clamp(0, siteIds.length - 1).toInt();
+  return selectedIndex >= 0
+      ? selectedIndex
+      : fallback.clamp(0, siteIds.length - 1).toInt();
 }
 
 /// Owns one stable site [TabController] across reactive data publications.
@@ -66,7 +95,11 @@ int resolveFavoriteSiteIndex({required List<String> siteIds, required String sel
 /// order changes, instead of resetting the visual controller to index zero
 /// while the data controller still points at an older numeric index.
 class _FavoriteSiteTabs extends StatefulWidget {
-  const _FavoriteSiteTabs({super.key, required this.controller, required this.availableSitesList});
+  const _FavoriteSiteTabs({
+    super.key,
+    required this.controller,
+    required this.availableSitesList,
+  });
 
   final FavoriteController controller;
   final List<Site> availableSitesList;
@@ -75,18 +108,21 @@ class _FavoriteSiteTabs extends StatefulWidget {
   State<_FavoriteSiteTabs> createState() => _FavoriteSiteTabsState();
 }
 
-class _FavoriteSiteTabsState extends State<_FavoriteSiteTabs> with SingleTickerProviderStateMixin {
+class _FavoriteSiteTabsState extends State<_FavoriteSiteTabs>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final Map<String, ScrollController> _siteScrollControllers = {};
 
-  ScrollController _scrollControllerFor(String siteId) =>
-      _siteScrollControllers.putIfAbsent(siteId, () => createPureLiveScrollController());
+  ScrollController _scrollControllerFor(String siteId) => _siteScrollControllers
+      .putIfAbsent(siteId, () => createPureLiveScrollController());
 
   @override
   void initState() {
     super.initState();
     final initialIndex = resolveFavoriteSiteIndex(
-      siteIds: widget.availableSitesList.map((site) => site.id).toList(growable: false),
+      siteIds: widget.availableSitesList
+          .map((site) => site.id)
+          .toList(growable: false),
       selectedSiteId: widget.controller.selectedPlatformId,
       fallback: widget.controller.tabSiteIndex.value,
     );
@@ -96,7 +132,9 @@ class _FavoriteSiteTabsState extends State<_FavoriteSiteTabs> with SingleTickerP
       vsync: this,
       animationDuration: pureLiveTabTransitionDuration,
     )..addListener(_handleTabChanged);
-    widget.controller.bindActiveScrollController(_scrollControllerFor(widget.availableSitesList[initialIndex].id));
+    widget.controller.bindActiveScrollController(
+      _scrollControllerFor(widget.availableSitesList[initialIndex].id),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.controller.selectSiteIndex(initialIndex);
     });
@@ -105,11 +143,16 @@ class _FavoriteSiteTabsState extends State<_FavoriteSiteTabs> with SingleTickerP
   void _handleTabChanged() {
     final tabController = _tabController;
     if (tabController.indexIsChanging) return;
-    final animationValue = tabController.animation?.value ?? tabController.index.toDouble();
+    final animationValue =
+        tabController.animation?.value ?? tabController.index.toDouble();
     if ((animationValue - tabController.index).abs() > 0.001) return;
     final controller = widget.controller;
-    if (tabController.index < 0 || tabController.index >= widget.availableSitesList.length) return;
-    controller.bindActiveScrollController(_scrollControllerFor(widget.availableSitesList[tabController.index].id));
+    if (tabController.index < 0 ||
+        tabController.index >= widget.availableSitesList.length)
+      return;
+    controller.bindActiveScrollController(
+      _scrollControllerFor(widget.availableSitesList[tabController.index].id),
+    );
     controller.selectSiteIndex(tabController.index);
   }
 
@@ -131,12 +174,9 @@ class _FavoriteSiteTabsState extends State<_FavoriteSiteTabs> with SingleTickerP
     final availableSitesList = widget.availableSitesList;
     return Column(
       children: [
-        ScrollableTabBar(
-          key: const ValueKey('favorite-platform-tabs'),
+        PlatformDropdownSelector(
+          sites: availableSitesList,
           controller: _tabController,
-          isScrollable: true,
-          physics: const PureLiveBoundedScrollPhysics(),
-          tabs: availableSitesList.map((e) => PlatformTab(site: e)).toList(),
         ),
         FavoriteTagStrip(
           tags: controller.visibleTags,
@@ -152,7 +192,8 @@ class _FavoriteSiteTabsState extends State<_FavoriteSiteTabs> with SingleTickerP
             wrapMobileRefresh: false,
             preserveContentWhenEmpty: true,
             showScrollToTopBtn: SettingsService.to.page.showScrollToTopBtn.v,
-            showPageSizeSelector: SettingsService.to.page.showPageSizeSelector.v,
+            showPageSizeSelector:
+                SettingsService.to.page.showPageSizeSelector.v,
             pageSizeOptions: SettingsService.to.page.pageSizeOptions,
             contentBuilder: (context, list, _) {
               final activeSiteIndex = controller.tabSiteIndex.value;
@@ -169,12 +210,17 @@ class _FavoriteSiteTabsState extends State<_FavoriteSiteTabs> with SingleTickerP
                       // that point rather than doing both for every platform
                       // on each reactive rebuild.
                       final isCurrentSite = entry.key == activeSiteIndex;
-                      final pageList = isCurrentSite ? list : controller.filteredSyncedRoomsForSite(site.id);
+                      final pageList = isCurrentSite
+                          ? list
+                          : controller.filteredSyncedRoomsForSite(site.id);
                       return RoomGridView(
                         siteId: site.id,
                         scrollController: _scrollControllerFor(site.id),
                         displayList: pageList,
-                        emptyBuilder: (context) => _FavoriteEmptyState(controller: controller, siteId: site.id),
+                        emptyBuilder: (context) => _FavoriteEmptyState(
+                          controller: controller,
+                          siteId: site.id,
+                        ),
                       );
                     },
                   );
@@ -214,11 +260,15 @@ class FavoriteTagStrip extends StatelessWidget {
       final visibleTags = tags.toList(growable: false);
       final activeTagId = selectedTagId.value;
       if (visibleTags.isEmpty) return const SizedBox.shrink();
-      final effectiveLabelStyle = DefaultTextStyle.of(context).style.merge(labelStyle ?? AppTextStyles.t12);
+      final effectiveLabelStyle = DefaultTextStyle.of(context).style
+          .merge(labelStyle ?? AppTextStyles.t12);
       final textScaler = MediaQuery.textScalerOf(context);
       final textDirection = Directionality.of(context);
       var tallestLabel = 0.0;
-      for (final label in <String>[allLabel, ...visibleTags.map((tag) => tag.name)]) {
+      for (final label in <String>[
+        allLabel,
+        ...visibleTags.map((tag) => tag.name),
+      ]) {
         final painter = TextPainter(
           text: TextSpan(text: label, style: effectiveLabelStyle),
           textScaler: textScaler,
@@ -256,17 +306,24 @@ class FavoriteTagStrip extends StatelessWidget {
                   tag?.name ?? allLabel,
                   maxLines: 1,
                   style: effectiveLabelStyle.copyWith(
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    color: isSelected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurfaceVariant,
+                    fontWeight: isSelected
+                        ? FontWeight.bold
+                        : FontWeight.normal,
+                    color: isSelected
+                        ? theme.colorScheme.onPrimary
+                        : theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
                 selected: isSelected,
                 selectedColor: theme.colorScheme.primary,
-                backgroundColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
+                backgroundColor: theme.colorScheme.surfaceContainerHighest
+                    .withValues(alpha: 0.15),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                   side: BorderSide(
-                    color: isSelected ? Colors.transparent : theme.dividerColor.withValues(alpha: 0.04),
+                    color: isSelected
+                        ? Colors.transparent
+                        : theme.dividerColor.withValues(alpha: 0.04),
                     width: 0.5,
                   ),
                 ),
@@ -292,7 +349,10 @@ class _FavoriteEmptyState extends StatelessWidget {
       final statusIndex = controller.tabOnlineIndex.value;
       final totalForSite = controller.favoriteCountForSite(siteId);
       final globalTotal = FavoriteRoomController.to.favoriteRooms.v.length;
-      final offlineForSite = controller.favoriteCountForSite(siteId, statusIndex: 2);
+      final offlineForSite = controller.favoriteCountForSite(
+        siteId,
+        statusIndex: 2,
+      );
 
       if (globalTotal == 0) {
         return AppStatusView(
@@ -310,8 +370,11 @@ class _FavoriteEmptyState extends StatelessWidget {
         2 => i18n('favorite_empty_offline_title'),
         _ => i18n('favorite_empty_online_title'),
       };
-      final subtitleKey = totalForSite == 0 ? 'favorite_empty_platform_subtitle' : 'favorite_empty_filter_subtitle';
-      final subtitle = i18n(subtitleKey).replaceAll('{count}', totalForSite.toString());
+      final subtitleKey = totalForSite == 0
+          ? 'favorite_empty_platform_subtitle'
+          : 'favorite_empty_filter_subtitle';
+      final subtitle = i18n(subtitleKey)
+          .replaceAll('{count}', totalForSite.toString());
       final canShowOffline = statusIndex != 2 && offlineForSite > 0;
 
       return AppStatusView(
@@ -319,8 +382,12 @@ class _FavoriteEmptyState extends StatelessWidget {
         icon: Remix.heart_3_fill,
         title: title,
         subtitle: subtitle,
-        buttonText: canShowOffline ? i18n('favorite_show_offline') : i18n('retry'),
-        onButtonPressed: canShowOffline ? () => controller.animateToStatusIndex(2) : controller.refreshData,
+        buttonText: canShowOffline
+            ? i18n('favorite_show_offline')
+            : i18n('retry'),
+        onButtonPressed: canShowOffline
+            ? () => controller.animateToStatusIndex(2)
+            : controller.refreshData,
       );
     });
   }
