@@ -20,7 +20,7 @@ double areaCardGridMainAxisExtent(BuildContext context, double itemWidth) {
   final subtitleStyle = AppTextStyles.t11;
   final titleHeight = scaler.scale(titleStyle.fontSize ?? 12) * (titleStyle.height ?? 1.25);
   final subtitleHeight = scaler.scale(subtitleStyle.fontSize ?? 11) * (subtitleStyle.height ?? 1.25);
-  final detailsHeight = math.max(72.0, titleHeight + subtitleHeight + 32);
+  final detailsHeight = math.max(56.0, titleHeight + subtitleHeight + 24);
   return itemWidth + detailsHeight;
 }
 
@@ -87,6 +87,10 @@ class _AreaCardState extends State<AreaCard> {
 
     return Card(
       margin: EdgeInsets.zero,
+      color: Colors.transparent,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15.0)),
       child: InkWell(
         borderRadius: BorderRadius.circular(15.0),
@@ -124,22 +128,33 @@ class _AreaCardState extends State<AreaCard> {
                 ),
               ),
             ),
-            ListTile(
-              dense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-              title: Text(
-                displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.t12.copyWith(fontWeight: FontWeight.w600),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(2, 10, 2, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.t12.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      if (officialEntry) const Icon(Icons.open_in_new_rounded, size: 14),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    officialEntry ? i18n('open_in_system_browser') : displayTypeName,
+                    style: AppTextStyles.t11.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
-              subtitle: Text(
-                officialEntry ? i18n('open_in_system_browser') : displayTypeName,
-                style: AppTextStyles.t11.copyWith(fontWeight: FontWeight.w500),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: officialEntry ? const Icon(Icons.open_in_new_rounded, size: 16) : null,
             ),
           ],
         ),

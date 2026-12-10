@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:remixicon/remixicon.dart';
+import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
+import 'package:pure_live/domains/live/presentation/favorite/favorite_page.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/platform/external_url.dart';
 import 'package:pure_live/core/release/update_check_ui.dart';
@@ -29,6 +31,141 @@ const String kTelegramGroupUrl = 'https://t.me/+_w9VDuO78-s5MmQ1';
 const String kQqGroupUrl = 'https://qm.qq.com/q/EXgMpPuJhe';
 const String kQqGroupQrAsset = 'assets/images/community/qq_group.jpg';
 const String kRewardQrAsset = 'assets/images/community/reward_qr.jpg';
+
+/// Personal library and utility entry points; settings stay one route away.
+class MyPage extends StatelessWidget {
+  const MyPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(i18n('nav_my')),
+        actions: [
+          IconButton(
+            tooltip: i18n('settings_title'),
+            onPressed: () => Get.to(() => const SettingsPage()),
+            icon: const Icon(Remix.settings_4_line),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: ListView(
+        physics: const PureLiveScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(20, 20, 20, 24 + GlassNavBar.contentInset),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(24)),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: colors.primary,
+                  child: Icon(Remix.play_fill, color: colors.onPrimary, size: 30),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pure Live',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: colors.onPrimaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        i18n('my_library_subtitle'),
+                        style: theme.textTheme.bodySmall?.copyWith(color: colors.onPrimaryContainer),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+          context.buildGroupTitle(i18n('my_library')),
+          context.buildModernCard([
+            if (Get.isRegistered<FavoriteRoomController>())
+              Obx(
+                () => context.buildTile(
+                  icon: Remix.heart_3_line,
+                  title: i18n('favorites_title'),
+                  subtitle: i18n(
+                    'my_favorites_count',
+                    args: {'count': FavoriteRoomController.to.favoriteRooms.v.length.toString()},
+                  ),
+                  onTap: () => Get.to(() => const FavoritePage()),
+                ),
+              ),
+            if (!Get.isRegistered<FavoriteRoomController>())
+              context.buildTile(
+                icon: Remix.heart_3_line,
+                title: i18n('favorites_title'),
+                subtitle: i18n('my_library_subtitle'),
+                onTap: () => Get.to(() => const FavoritePage()),
+              ),
+            context.buildTile(
+              icon: Remix.history_line,
+              title: i18n('history'),
+              subtitle: i18n('watch_history_desc'),
+              onTap: () => Get.to(() => const HistoryPage()),
+            ),
+            context.buildTile(
+              icon: Remix.download_2_line,
+              title: i18n('record_center'),
+              subtitle: i18n('my_recordings_subtitle'),
+              onTap: () => Get.toNamed(RoutePath.kRecordPage),
+            ),
+          ]),
+          const SizedBox(height: 24),
+          context.buildGroupTitle(i18n('my_tools')),
+          context.buildModernCard([
+            context.buildTile(
+              icon: Remix.link,
+              title: i18n('open_link'),
+              subtitle: i18n('my_open_link_subtitle'),
+              onTap: () => Get.toNamed(RoutePath.kToolbox),
+            ),
+            context.buildTile(
+              icon: Remix.tv_line,
+              title: i18n('iptv_settings'),
+              subtitle: i18n('manage_iptv_sources'),
+              onTap: () => Get.to(() => const IptvPage()),
+            ),
+            context.buildTile(
+              icon: Remix.cloud_line,
+              title: i18n('backup_recover'),
+              subtitle: i18n('backup_recover_desc'),
+              onTap: () => Get.to(() => const BackupPage()),
+            ),
+          ]),
+          const SizedBox(height: 24),
+          context.buildModernCard([
+            context.buildTile(
+              icon: Remix.settings_4_line,
+              title: i18n('settings_title'),
+              subtitle: i18n('my_settings_subtitle'),
+              onTap: () => Get.to(() => const SettingsPage()),
+            ),
+            context.buildTile(
+              icon: Remix.information_line,
+              title: i18n('about'),
+              subtitle: 'Pure Live · v${VersionUtil.version}',
+              onTap: () => Get.to(() => const AboutPage()),
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+}
 
 class SettingsPage extends GetView<SettingsService> {
   const SettingsPage({super.key});
@@ -66,14 +203,7 @@ class SettingsPage extends GetView<SettingsService> {
       ),
       body: ListView(
         physics: const PureLiveScrollPhysics(),
-        // 设置现在是底栏的固定页签：末尾要让出悬浮胶囊的高度，
-        // 否则「关于」那张卡会被玻璃条压住。
-        padding: EdgeInsets.fromLTRB(
-          16,
-          12,
-          16,
-          12 + (GlassNavBar.isSupported ? GlassNavBar.contentInset : 0),
-        ),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
           context.buildGroupTitle(i18n("theme_settings")),
           context.buildModernCard([
@@ -317,11 +447,7 @@ Future<void> _showQrDialog(
                       maxWidth: math.min(screen.width * 0.66, 280.0),
                       maxHeight: screen.height * 0.52,
                     ),
-                    child: Image.asset(
-                      assetPath,
-                      fit: BoxFit.contain,
-                      filterQuality: FilterQuality.medium,
-                    ),
+                    child: Image.asset(assetPath, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
                   ),
                 ),
               ),
@@ -343,10 +469,7 @@ Future<void> _showQrDialog(
               },
               child: Text(actionLabel ?? i18n('open_link')),
             ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(i18n('confirm')),
-          ),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(i18n('confirm'))),
         ],
       );
     },

@@ -1,220 +1,145 @@
 import 'package:flutter/material.dart';
+import 'package:pure_live/core/widgets/scrollable_tab_bar.dart';
 import 'package:pure_live/core/utils/i18n.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/live/presentation/widgets/platform_tab.dart';
 
-/// A compact current-platform card with a themed picker sheet.
+/// Visible platform filters with a full picker for long platform lists.
 class PlatformDropdownSelector extends StatelessWidget {
-  const PlatformDropdownSelector({
-    super.key,
-    required this.sites,
-    required this.controller,
-  });
+  const PlatformDropdownSelector({super.key, required this.sites, required this.controller});
 
   final List<Site> sites;
   final TabController controller;
 
+  static double heightFor(BuildContext context) =>
+      (MediaQuery.textScalerOf(context).scale(14) * 1.4 + 24).clamp(52.0, double.infinity);
+
   Future<void> _choosePlatform(BuildContext context) async {
     if (sites.length <= 1) return;
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    final int? selectedIndex = await showModalBottomSheet<int>(
+    final colors = Theme.of(context).colorScheme;
+    final index = await showModalBottomSheet<int>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext sheetContext) {
-        final double maxHeight = MediaQuery.sizeOf(sheetContext).height * 0.72;
-        return SafeArea(
-          top: false,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: maxHeight),
-            child: Material(
-              color: colors.surfaceContainerLow,
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                    child: Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            i18nOr('platform_picker_title', '选择直播平台'),
-                            style: Theme.of(sheetContext).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: MaterialLocalizations.of(sheetContext)
-                              .closeButtonTooltip,
-                          onPressed: () => Navigator.of(sheetContext).pop(),
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                      ],
+      builder: (sheetContext) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.72),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 12, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      i18nOr('platform_picker_title', '选择直播平台'),
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 18),
-                      itemCount: sites.length,
-                      separatorBuilder: (BuildContext context, int index) =>
-                          const SizedBox(height: 4),
-                      itemBuilder: (BuildContext context, int index) {
-                        final Site site = sites[index];
-                        final bool selected = index == controller.index;
-                        return ListTile(
-                          key: ValueKey('platform_picker_${site.id}'),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          selected: selected,
-                          selectedTileColor: colors.primaryContainer.withValues(
-                            alpha: 0.72,
-                          ),
-                          leading: Container(
-                            width: 42,
-                            height: 42,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: colors.surfaceContainerHighest.withValues(
-                                alpha: 0.55,
-                              ),
-                              borderRadius: BorderRadius.circular(13),
-                            ),
-                            child: PlatformLogo(site: site, size: 28),
-                          ),
-                          title: Text(
-                            site.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: selected
-                              ? Icon(
-                                  Icons.check_circle_rounded,
-                                  color: colors.primary,
-                                )
-                              : const Icon(Icons.chevron_right_rounded),
-                          onTap: () => Navigator.of(sheetContext).pop(index),
-                        );
-                      },
-                    ),
+                  IconButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                    icon: const Icon(Icons.close_rounded),
                   ),
                 ],
               ),
             ),
-          ),
-        );
-      },
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                itemCount: sites.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 6),
+                itemBuilder: (context, index) => ListTile(
+                  key: ValueKey('platform_picker_${sites[index].id}'),
+                  selected: index == controller.index,
+                  selectedTileColor: colors.primaryContainer,
+                  leading: PlatformLogo(site: sites[index], size: 28),
+                  title: Text(sites[index].name),
+                  trailing: index == controller.index ? Icon(Icons.check_circle_rounded, color: colors.primary) : null,
+                  onTap: () => Navigator.of(sheetContext).pop(index),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
-    if (selectedIndex != null &&
-        selectedIndex >= 0 &&
-        selectedIndex < controller.length) {
-      controller.animateTo(selectedIndex, curve: Curves.easeOutCubic);
+    if (context.mounted && index != null && index >= 0 && index < controller.length) {
+      controller.animateTo(index, curve: Curves.easeOutCubic);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     if (sites.isEmpty || controller.length == 0) return const SizedBox.shrink();
-    final ColorScheme colors = Theme.of(context).colorScheme;
+    final colors = Theme.of(context).colorScheme;
+    final height = heightFor(context);
     return AnimatedBuilder(
       animation: controller,
-      builder: (BuildContext context, Widget? child) {
-        final int index = controller.index.clamp(0, sites.length - 1).toInt();
-        final Site site = sites[index];
-        final bool canChange = sites.length > 1;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Material(
-            color: colors.surfaceContainerLow,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-              side: BorderSide(
-                color: colors.outlineVariant.withValues(alpha: 0.28),
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: canChange ? () => _choosePlatform(context) : null,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 68),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 13,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      Container(
-                        width: 46,
-                        height: 46,
-                        alignment: Alignment.center,
+      builder: (context, _) => SizedBox(
+        height: height,
+        child: Row(
+          children: [
+            Expanded(
+              child: ScrollableTabBar(
+                controller: controller,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                labelPadding: EdgeInsets.zero,
+                indicator: const BoxDecoration(),
+                indicatorPadding: EdgeInsets.zero,
+                dividerHeight: 0,
+                dividerColor: Colors.transparent,
+                // The tab's default InkWell overlay is rectangular. The chip
+                // below owns the selected background, so forwarding the
+                // overlay would briefly render a second square selection while
+                // a pointer is pressed or a tab animation is settling.
+                overlayColor: WidgetStateProperty.all(Colors.transparent),
+                splashFactory: NoSplash.splashFactory,
+                tabs: List.generate(sites.length, (index) {
+                  final selected = index == controller.index;
+                  return Tab(
+                    height: height,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          color: colors.primaryContainer.withValues(
-                            alpha: 0.62,
-                          ),
-                          borderRadius: BorderRadius.circular(15),
+                          color: selected ? colors.primary.withValues(alpha: 0.12) : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        child: PlatformLogo(site: site, size: 30),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
+                          children: [
+                            PlatformLogo(site: sites[index], size: 18),
+                            const SizedBox(width: 7),
                             Text(
-                              site.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w600),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              canChange
-                                  ? i18nOr(
-                                      'platform_picker_hint',
-                                      '直播平台 · 点击切换',
-                                    )
-                                  : i18nOr('platform_picker_single', '当前直播平台'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: colors.onSurfaceVariant),
+                              sites[index].name,
+                              style: const TextStyle(fontSize: 14, height: 1.4).copyWith(
+                                color: selected ? colors.primary : colors.onSurfaceVariant,
+                                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      if (canChange)
-                        Container(
-                          width: 36,
-                          height: 36,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: colors.surfaceContainerHighest.withValues(
-                              alpha: 0.52,
-                            ),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+                }),
               ),
             ),
-          ),
-        );
-      },
+            if (sites.length > 1)
+              IconButton(
+                tooltip: i18nOr('platform_picker_title', '选择直播平台'),
+                onPressed: () => _choosePlatform(context),
+                icon: const Icon(Icons.tune_rounded, size: 20),
+              ),
+            const SizedBox(width: 4),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -14,7 +14,6 @@ import 'package:pure_live/core/platform/initial_room_handoff.dart';
 import 'package:pure_live/core/player/models/player_engine.dart';
 import 'package:pure_live/domains/live/presentation/popular/popular_page.dart';
 import 'package:pure_live/domains/live/presentation/favorite/favorite_page.dart';
-import 'package:pure_live/features/about/widgets/version_dialog.dart';
 import 'package:pure_live/domains/recorder/presentation/pages/recorder/recorder_page.dart';
 import 'package:pure_live/domains/live/presentation/favorite/favorite_controller.dart';
 import 'package:pure_live/domains/live/domain/global_player_service.dart';
@@ -65,8 +64,8 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
     HomeMenu.popular: PopularPage(),
     HomeMenu.areas: AreasPage(),
     HomeMenu.record: RecorderPage(),
-    // 设置作为固定页签常驻底栏末位；关于 / 历史 / 备份 / 社区都在这一页里。
-    HomeMenu.settings: SettingsPage(),
+    // 保留旧 settings 标识与持久化索引，末位展示个人内容与工具入口。
+    HomeMenu.settings: MyPage(),
   };
 
   @override
@@ -120,7 +119,9 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
       if (!mounted) {
         return;
       }
-      List<String> value = List<String>.from(v as List);
+      List<String> value = Get.width <= 680
+          ? HomeMenu.mobileIds(List<String>.from(v as List))
+          : List<String>.from(v as List);
       final bool isTablet = Get.width > 680;
       if (isTablet) {
         value = value.where((id) => id != HomeMenu.record.id).toList();
@@ -179,7 +180,9 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
   }
 
   void _syncInitialIndex() {
-    List<String> activeIds = SettingsService.to.app.savedMenuIds.v;
+    List<String> activeIds = Get.width <= 680
+        ? HomeMenu.mobileIds(SettingsService.to.app.savedMenuIds.v)
+        : SettingsService.to.app.savedMenuIds.v;
     final bool isTablet = Get.width > 680;
     if (isTablet) {
       activeIds = activeIds.where((id) => id != HomeMenu.record.id).toList();
@@ -242,7 +245,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
 
           return Obx(() {
             final activeMenuIds = List<String>.from(SettingsService.to.app.savedMenuIds.v);
-            List<String> tabletActiveMenuIds = List.from(activeMenuIds);
+            List<String> tabletActiveMenuIds = isTablet ? List.from(activeMenuIds) : HomeMenu.mobileIds(activeMenuIds);
             if (isTablet) {
               tabletActiveMenuIds.remove(HomeMenu.record.id);
             }
@@ -253,7 +256,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
             if (tabletActiveMenuIds.isNotEmpty) {
               if (adjustedIndex < 0 ||
                   adjustedIndex >= HomeMenu.values.length ||
-                  (isTablet && HomeMenu.values[adjustedIndex] == HomeMenu.record)) {
+                  !tabletActiveMenuIds.contains(HomeMenu.values[adjustedIndex].id)) {
                 final fallbackMenu = HomeMenu.fromId(tabletActiveMenuIds.first);
                 if (fallbackMenu != null) {
                   adjustedIndex = fallbackMenu.index;

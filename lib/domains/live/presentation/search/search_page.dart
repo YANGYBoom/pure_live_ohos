@@ -26,7 +26,9 @@ class SearchPage extends GetView<pure_live.SearchController> {
           autofocus: true,
           decoration: InputDecoration(
             hintText: i18n("search_input_hint"),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+            fillColor: Theme.of(context).colorScheme.surfaceContainer,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
             contentPadding: const EdgeInsets.symmetric(horizontal: 12.0),
             prefixIcon: IconButton(
               tooltip: MaterialLocalizations.of(context).backButtonTooltip,
@@ -105,7 +107,7 @@ class SearchPage extends GetView<pure_live.SearchController> {
             ),
           ),
         SliverPadding(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           // Lay out one lazy row at a time. Its natural height follows the
           // actual RoomCard text metrics, including nonlinear font scaling.
           sliver: SliverList(

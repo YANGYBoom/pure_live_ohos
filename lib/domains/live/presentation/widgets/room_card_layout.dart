@@ -44,7 +44,8 @@ abstract final class RoomCardLayoutMetrics {
     required bool dense,
     required TextScaler textScaler,
   }) {
-    final titleHeight = textScaler.scale(dense ? 13 : 15) * 1.2;
+    final isCompact = appearance.layout == RoomCardLayout.compact;
+    final titleHeight = textScaler.scale(dense ? 13 : 15) * (isCompact ? 1.2 : 2.6);
     if (!appearance.showAnchorName) return titleHeight;
     final subtitleHeight = textScaler.scale(dense ? 12 : 13) * 1.2;
     return titleHeight + (dense ? 2 : 3) + subtitleHeight;

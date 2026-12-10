@@ -19,6 +19,13 @@ enum HomeMenu {
   /// 固定栏目：不可隐藏、不可排序，始终追加在底栏末尾。
   bool get isPinned => this == HomeMenu.settings;
 
+  /// Mobile keeps legacy ids and ordering, with recording available in My page.
+  static List<String> mobileIds(Iterable<String> savedIds) {
+    final ids = savedIds.where((id) => fromId(id) != null && id != record.id && id != settings.id).toSet().toList();
+    if (ids.isEmpty) ids.add(popular.id);
+    return [...ids, settings.id];
+  }
+
   static HomeMenu? fromId(String id) {
     return HomeMenu.values.firstWhereOrNull((e) => e.id == id);
   }

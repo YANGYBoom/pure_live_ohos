@@ -11,7 +11,8 @@ class NavigationSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final allMenus = [HomeMenu.popular, HomeMenu.areas, HomeMenu.favorites, HomeMenu.record];
+    final isMobile = MediaQuery.sizeOf(context).width <= 680;
+    final allMenus = [HomeMenu.popular, HomeMenu.areas, HomeMenu.favorites, if (!isMobile) HomeMenu.record];
 
     return Scaffold(
       appBar: AppBar(title: Text(i18n("navigation_display_settings"))),
@@ -117,7 +118,9 @@ class NavigationSettingsPage extends StatelessWidget {
                             SettingsService.to.app.savedMenuIds.v,
                           );
                           // 设置是固定栏目，不参与计数：至少要留一个可切换的页签。
-                          final realCount = savedMenus.where((id) => id != HomeMenu.settings.id).length;
+                          final realCount = (isMobile ? HomeMenu.mobileIds(savedMenus) : savedMenus)
+                              .where((id) => id != HomeMenu.settings.id)
+                              .length;
                           if (!value && realCount <= 1) {
                             ToastUtil.show(i18n("at_least_one_menu_required"));
                             return;

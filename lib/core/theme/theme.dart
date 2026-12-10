@@ -95,7 +95,7 @@ class MyTheme {
     }
 
     final ColorScheme generatedScheme =
-        scheme ?? ColorScheme.fromSeed(seedColor: primaryColor ?? const Color(0xFF3478A8), brightness: brightness);
+        scheme ?? ColorScheme.fromSeed(seedColor: primaryColor ?? const Color(0xFF159B65), brightness: brightness);
     final ColorScheme tunedScheme = generatedScheme.copyWith(
       surface: isDark ? const Color(0xFF171C22) : const Color(0xFFFFFFFF),
       surfaceDim: isDark ? const Color(0xFF101418) : const Color(0xFFE8EDF3),
@@ -118,7 +118,7 @@ class MyTheme {
       brightness: brightness,
       fontFamily: fontFamily,
       colorScheme: tunedScheme,
-      scaffoldBackgroundColor: isDark ? const Color(0xFF101418) : const Color(0xFFF5F7FA),
+      scaffoldBackgroundColor: isDark ? const Color(0xFF101418) : const Color(0xFFF8F9FA),
       textTheme: textTheme,
       primaryTextTheme: textTheme,
     );
@@ -136,15 +136,23 @@ class MyTheme {
       tabBarTheme: TabBarThemeData(
         dividerColor: Colors.transparent,
         indicatorSize: TabBarIndicatorSize.tab,
-        indicator: BoxDecoration(
-          color: tunedScheme.primaryContainer,
-          borderRadius: BorderRadius.circular(14),
-        ),
+        indicator: BoxDecoration(color: tunedScheme.primaryContainer, borderRadius: BorderRadius.circular(14)),
         tabAlignment: TabAlignment.center,
         labelStyle: textTheme.titleMedium?.copyWith(fontWeight: semiBold),
         unselectedLabelStyle: textTheme.titleMedium?.copyWith(fontWeight: regular),
         labelColor: tunedScheme.onPrimaryContainer,
         unselectedLabelColor: tunedScheme.onSurfaceVariant,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 72,
+        backgroundColor: tunedScheme.surface,
+        indicatorColor: tunedScheme.primaryContainer,
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => textTheme.labelSmall?.copyWith(
+            fontWeight: states.contains(WidgetState.selected) ? semiBold : regular,
+            color: states.contains(WidgetState.selected) ? tunedScheme.primary : tunedScheme.onSurfaceVariant,
+          ),
+        ),
       ),
       cardTheme: CardThemeData(
         color: tunedScheme.surfaceContainerLow,

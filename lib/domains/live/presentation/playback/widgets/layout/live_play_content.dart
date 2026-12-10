@@ -37,8 +37,10 @@ LivePlayNormalLayoutKind resolveLivePlayNormalLayout({
   required bool isPortraitSource,
   bool splitBySourceOrientation = false,
 }) {
-  if (width <= livePlayPortraitStackMaxWidth) return LivePlayNormalLayoutKind.portraitStack;
-  if (splitBySourceOrientation && !isPortraitSource) return LivePlayNormalLayoutKind.landscapeStack;
+  if (width <= livePlayPortraitStackMaxWidth)
+    return LivePlayNormalLayoutKind.portraitStack;
+  if (splitBySourceOrientation && !isPortraitSource)
+    return LivePlayNormalLayoutKind.landscapeStack;
   return LivePlayNormalLayoutKind.desktopSplit;
 }
 
@@ -59,14 +61,21 @@ double resolveCompatibilityVideoHeight({
   double fallbackAspectRatio = 16 / 9,
 }) {
   if (!availableWidth.isFinite || availableWidth <= 0) return 0;
-  final ratio = sourceAspectRatio.isFinite && sourceAspectRatio > 0 ? sourceAspectRatio : fallbackAspectRatio;
+  final ratio = sourceAspectRatio.isFinite && sourceAspectRatio > 0
+      ? sourceAspectRatio
+      : fallbackAspectRatio;
   final preferred = availableWidth / ratio;
   if (!availableHeight.isFinite || availableHeight <= 0) return preferred;
   final cap = availableHeight * (1 - danmakuShare.clamp(0.0, 1.0));
   // Degenerate bounds must not push the quality row and the danmaku list out
   // of the page: the fixed siblings always keep their reserve.
-  final ceiling = (availableHeight - resolutionReserve).clamp(0.0, availableHeight);
-  return preferred < cap ? preferred.clamp(0.0, ceiling) : cap.clamp(0.0, ceiling);
+  final ceiling = (availableHeight - resolutionReserve).clamp(
+    0.0,
+    availableHeight,
+  );
+  return preferred < cap
+      ? preferred.clamp(0.0, ceiling)
+      : cap.clamp(0.0, ceiling);
 }
 
 /// Stable normal-room composition shared by production and widget tests.
@@ -125,7 +134,10 @@ class LivePlayNormalLayout extends StatelessWidget {
   final VoidCallback? onEnterPortraitFullscreen;
 
   /// Source aspect with a safe fallback for unknown or degenerate values.
-  double get _sourceAspectRatio => sourceAspectRatio.isFinite && sourceAspectRatio > 0 ? sourceAspectRatio : 16 / 9;
+  double get _sourceAspectRatio =>
+      sourceAspectRatio.isFinite && sourceAspectRatio > 0
+      ? sourceAspectRatio
+      : 16 / 9;
 
   @override
   Widget build(BuildContext context) {
@@ -172,6 +184,11 @@ class LivePlayNormalLayout extends StatelessWidget {
             availableWidth: constraints.maxWidth,
             availableHeight: constraints.maxHeight,
             sourceAspectRatio: sourceAspectRatio,
+            resolutionReserve: playbackControlsReserveForWidth(
+              context,
+              constraints.maxWidth,
+              showAudience: true,
+            ),
           ),
           child: ColoredBox(color: Colors.black, child: video),
         ),
@@ -187,10 +204,18 @@ class LivePlayNormalLayout extends StatelessWidget {
         onEnterPortraitFullscreen: onEnterPortraitFullscreen,
       );
     }
-    return _buildStackedColumn(context, key: 'live-play-portrait-stack', videoArea: video);
+    return _buildStackedColumn(
+      context,
+      key: 'live-play-portrait-stack',
+      videoArea: video,
+    );
   }
 
-  Widget _buildStackedColumn(BuildContext context, {required String key, required Widget videoArea}) {
+  Widget _buildStackedColumn(
+    BuildContext context, {
+    required String key,
+    required Widget videoArea,
+  }) {
     return Column(
       key: ValueKey(key),
       children: [
@@ -199,20 +224,36 @@ class LivePlayNormalLayout extends StatelessWidget {
         const Divider(height: 1),
         Expanded(
           key: const ValueKey('live-play-portrait-danmaku'),
-          child: ColoredBox(color: Theme.of(context).colorScheme.surface, child: danmaku),
+          child: ColoredBox(
+            color: Theme.of(context).colorScheme.surface,
+            child: danmaku,
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildLandscapeStack(BuildContext context, BoxConstraints constraints) {
-    final availableHeight = constraints.maxHeight.isFinite ? constraints.maxHeight : 0.0;
-    final configured = landscapeDanmakuHeight.isFinite ? landscapeDanmakuHeight : defaultLandscapeDanmakuHeight;
+  Widget _buildLandscapeStack(
+    BuildContext context,
+    BoxConstraints constraints,
+  ) {
+    final availableHeight = constraints.maxHeight.isFinite
+        ? constraints.maxHeight
+        : 0.0;
+    final configured = landscapeDanmakuHeight.isFinite
+        ? landscapeDanmakuHeight
+        : defaultLandscapeDanmakuHeight;
     // Keep the list readable, but never take more than 60% of a short page:
     // a rotated unfolded window is wide and shallow, so an unclamped floor
     // would invert the problem and starve the video instead.
-    final upperBound = math.max(minimumLandscapeDanmakuHeight, availableHeight * 0.6);
-    final reserved = configured.clamp(minimumLandscapeDanmakuHeight, upperBound);
+    final upperBound = math.max(
+      minimumLandscapeDanmakuHeight,
+      availableHeight * 0.6,
+    );
+    final reserved = configured.clamp(
+      minimumLandscapeDanmakuHeight,
+      upperBound,
+    );
     return Column(
       key: const ValueKey('live-play-landscape-stack'),
       children: [
@@ -228,7 +269,10 @@ class LivePlayNormalLayout extends StatelessWidget {
         SizedBox(
           key: const ValueKey('live-play-landscape-danmaku'),
           height: reserved,
-          child: ColoredBox(color: Theme.of(context).colorScheme.surface, child: danmaku),
+          child: ColoredBox(
+            color: Theme.of(context).colorScheme.surface,
+            child: danmaku,
+          ),
         ),
       ],
     );
@@ -236,7 +280,9 @@ class LivePlayNormalLayout extends StatelessWidget {
 
   Widget _buildDesktopSplit(BuildContext context, BoxConstraints constraints) {
     final maxWidth = constraints.maxWidth;
-    final maxHeight = constraints.maxHeight.isFinite ? constraints.maxHeight : 0.0;
+    final maxHeight = constraints.maxHeight.isFinite
+        ? constraints.maxHeight
+        : 0.0;
     final panelWidth = (maxWidth * 0.34).clamp(300.0, 400.0);
     final double videoWidth;
     if (_sourceAspectRatio < 1) {
@@ -245,7 +291,10 @@ class LivePlayNormalLayout extends StatelessWidget {
       // of centring a 9:16 strip inside a 16:9 letterbox, and the width it
       // frees up goes to the danmaku list.
       final byHeight = maxHeight * _sourceAspectRatio;
-      final ceiling = math.max(minimumDesktopSplitPanelWidth, maxWidth - minimumDesktopSplitPanelWidth);
+      final ceiling = math.max(
+        minimumDesktopSplitPanelWidth,
+        maxWidth - minimumDesktopSplitPanelWidth,
+      );
       videoWidth = byHeight.clamp(0.0, ceiling);
     } else {
       videoWidth = math.max(0.0, maxWidth - panelWidth);
@@ -315,22 +364,32 @@ class _PortraitLiveRoomLayoutState extends State<PortraitLiveRoomLayout> {
   void didUpdateWidget(covariant PortraitLiveRoomLayout oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.mode != widget.mode ||
-        (oldWidget.onEnterPortraitFullscreen != null && widget.onEnterPortraitFullscreen == null)) {
+        (oldWidget.onEnterPortraitFullscreen != null &&
+            widget.onEnterPortraitFullscreen == null)) {
       _panelHeight = null;
       _dismissOffset = 0;
       _entryPending = false;
     }
   }
 
-  void _updatePanelDrag(DragUpdateDetails details, double current, double minimum, double maximum) {
+  void _updatePanelDrag(
+    DragUpdateDetails details,
+    double current,
+    double minimum,
+    double maximum,
+  ) {
     if (_entryPending) return;
     final delta = details.delta.dy;
     if (delta == 0) return;
     setState(() {
       _settling = false;
-      final panelHeight = (_panelHeight ?? current).clamp(minimum, maximum).toDouble();
+      final panelHeight = (_panelHeight ?? current)
+          .clamp(minimum, maximum)
+          .toDouble();
       if (delta > 0) {
-        final collapsible = (panelHeight - minimum).clamp(0.0, double.infinity).toDouble();
+        final collapsible = (panelHeight - minimum)
+            .clamp(0.0, double.infinity)
+            .toDouble();
         final collapseDelta = delta.clamp(0.0, collapsible).toDouble();
         _panelHeight = panelHeight - collapseDelta;
         final remaining = delta - collapseDelta;
@@ -338,7 +397,9 @@ class _PortraitLiveRoomLayoutState extends State<PortraitLiveRoomLayout> {
           // Leave a final animated travel segment for the fullscreen request.
           // If dragging reaches the animation target, AnimatedSlide has no
           // transition to finish and its onEnd callback never fires.
-          _dismissOffset = (_dismissOffset + remaining).clamp(0.0, panelHeight).toDouble();
+          _dismissOffset = (_dismissOffset + remaining)
+              .clamp(0.0, panelHeight)
+              .toDouble();
         }
         return;
       }
@@ -348,14 +409,24 @@ class _PortraitLiveRoomLayoutState extends State<PortraitLiveRoomLayout> {
       _dismissOffset -= revealDelta;
       upward -= revealDelta;
       if (upward > 0) {
-        _panelHeight = (panelHeight + upward).clamp(minimum, maximum).toDouble();
+        _panelHeight = (panelHeight + upward)
+            .clamp(minimum, maximum)
+            .toDouble();
       }
     });
   }
 
-  void _finishPanelDrag(DragEndDetails details, double current, double minimum, double middle, double maximum) {
+  void _finishPanelDrag(
+    DragEndDetails details,
+    double current,
+    double minimum,
+    double middle,
+    double maximum,
+  ) {
     if (_entryPending) return;
-    final panelHeight = (_panelHeight ?? current).clamp(minimum, maximum).toDouble();
+    final panelHeight = (_panelHeight ?? current)
+        .clamp(minimum, maximum)
+        .toDouble();
     final disposition = resolvePortraitPanelDragEnd(
       entryEnabled: widget.onEnterPortraitFullscreen != null,
       dismissOffset: _dismissOffset,
@@ -369,7 +440,9 @@ class _PortraitLiveRoomLayoutState extends State<PortraitLiveRoomLayout> {
 
     final dragEndHeight = panelHeight;
     final stops = <double>[minimum, middle, maximum];
-    stops.sort((a, b) => (a - dragEndHeight).abs().compareTo((b - dragEndHeight).abs()));
+    stops.sort(
+      (a, b) => (a - dragEndHeight).abs().compareTo((b - dragEndHeight).abs()),
+    );
     setState(() {
       _settling = true;
       _dismissOffset = 0;
@@ -420,7 +493,9 @@ class _PortraitLiveRoomLayoutState extends State<PortraitLiveRoomLayout> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final range = portraitPanelRange(constraints.maxHeight, widget.mode);
-        final current = (_panelHeight ?? range.initial).clamp(range.minimum, range.maximum).toDouble();
+        final current = (_panelHeight ?? range.initial)
+            .clamp(range.minimum, range.maximum)
+            .toDouble();
         return Stack(
           key: const ValueKey('live-play-portrait-stack'),
           fit: StackFit.expand,
@@ -449,15 +524,24 @@ class _PortraitLiveRoomLayoutState extends State<PortraitLiveRoomLayout> {
               bottom: 0,
               height: current,
               child: AnimatedSlide(
-                offset: Offset(0, current <= 0 ? 0 : (_dismissOffset / current).clamp(0.0, 1.2).toDouble()),
-                duration: _settling ? const Duration(milliseconds: 180) : Duration.zero,
+                offset: Offset(
+                  0,
+                  current <= 0
+                      ? 0
+                      : (_dismissOffset / current).clamp(0.0, 1.2).toDouble(),
+                ),
+                duration: _settling
+                    ? const Duration(milliseconds: 180)
+                    : Duration.zero,
                 curve: Curves.easeOutCubic,
                 onEnd: _completePanelAnimation,
                 child: Material(
                   key: const ValueKey('live-play-portrait-sheet'),
                   color: Theme.of(context).colorScheme.surface,
                   elevation: 10,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(22),
+                  ),
                   clipBehavior: Clip.antiAlias,
                   child: SingleChildScrollView(
                     key: const ValueKey('live-play-portrait-sheet-scroll'),
@@ -486,24 +570,44 @@ class _PortraitLiveRoomLayoutState extends State<PortraitLiveRoomLayout> {
                                 ? null
                                 : () => _requestPortraitFullscreen(current),
                             onIncrease: current < range.maximum
-                                ? () => _settlePanelHeight(current < range.middle ? range.middle : range.maximum)
+                                ? () => _settlePanelHeight(
+                                    current < range.middle
+                                        ? range.middle
+                                        : range.maximum,
+                                  )
                                 : null,
                             onDecrease: current > range.minimum
-                                ? () => _settlePanelHeight(current > range.middle ? range.middle : range.minimum)
+                                ? () => _settlePanelHeight(
+                                    current > range.middle
+                                        ? range.middle
+                                        : range.minimum,
+                                  )
                                 : widget.onEnterPortraitFullscreen == null
                                 ? null
                                 : () => _requestPortraitFullscreen(current),
                             child: GestureDetector(
-                              key: const ValueKey('live-play-portrait-sheet-handle'),
+                              key: const ValueKey(
+                                'live-play-portrait-sheet-handle',
+                              ),
                               behavior: HitTestBehavior.opaque,
                               dragStartBehavior: DragStartBehavior.down,
                               onTap: widget.onEnterPortraitFullscreen == null
                                   ? null
                                   : () => _requestPortraitFullscreen(current),
                               onVerticalDragUpdate: (details) =>
-                                  _updatePanelDrag(details, current, range.minimum, range.maximum),
-                              onVerticalDragEnd: (details) =>
-                                  _finishPanelDrag(details, current, range.minimum, range.middle, range.maximum),
+                                  _updatePanelDrag(
+                                    details,
+                                    current,
+                                    range.minimum,
+                                    range.maximum,
+                                  ),
+                              onVerticalDragEnd: (details) => _finishPanelDrag(
+                                details,
+                                current,
+                                range.minimum,
+                                range.middle,
+                                range.maximum,
+                              ),
                               onVerticalDragCancel: () {
                                 setState(() {
                                   _settling = true;
@@ -513,14 +617,19 @@ class _PortraitLiveRoomLayoutState extends State<PortraitLiveRoomLayout> {
                               child: SizedBox(
                                 height: kMinInteractiveDimension,
                                 child: Center(
-                                  child: widget.onEnterPortraitFullscreen == null
+                                  child:
+                                      widget.onEnterPortraitFullscreen == null
                                       ? Container(
                                           width: 38,
                                           height: 4,
                                           decoration: BoxDecoration(
-                                            color: Theme.of(context).colorScheme.onSurfaceVariant
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant
                                                 .withValues(alpha: 0.30),
-                                            borderRadius: BorderRadius.circular(99),
+                                            borderRadius: BorderRadius.circular(
+                                              99,
+                                            ),
                                           ),
                                         )
                                       : Row(
@@ -529,17 +638,25 @@ class _PortraitLiveRoomLayoutState extends State<PortraitLiveRoomLayout> {
                                             Icon(
                                               Icons.keyboard_arrow_down_rounded,
                                               size: 20,
-                                              color: Theme.of(context).colorScheme.primary,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
                                             ),
                                             const SizedBox(width: 4),
                                             Flexible(
                                               child: Text(
-                                                i18n('portrait_fullscreen_enter_hint'),
-                                                key: const ValueKey('portrait-fullscreen-enter-hint'),
+                                                i18n(
+                                                  'portrait_fullscreen_enter_hint',
+                                                ),
+                                                key: const ValueKey(
+                                                  'portrait-fullscreen-enter-hint',
+                                                ),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
-                                                  color: Theme.of(context).colorScheme.primary,
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .primary,
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.w600,
                                                 ),
@@ -553,7 +670,10 @@ class _PortraitLiveRoomLayoutState extends State<PortraitLiveRoomLayout> {
                           ),
                           widget.resolution,
                           const Divider(height: 1),
-                          Expanded(key: const ValueKey('live-play-portrait-danmaku'), child: widget.danmaku),
+                          Expanded(
+                            key: const ValueKey('live-play-portrait-danmaku'),
+                            child: widget.danmaku,
+                          ),
                         ],
                       ),
                     ),
@@ -561,10 +681,14 @@ class _PortraitLiveRoomLayoutState extends State<PortraitLiveRoomLayout> {
                 ),
               ),
             ),
-            if (widget.onEnterLandscapeFullscreen != null && constraints.maxWidth >= 72 && constraints.maxHeight >= 72)
+            if (widget.onEnterLandscapeFullscreen != null &&
+                constraints.maxWidth >= 72 &&
+                constraints.maxHeight >= 72)
               Positioned.fill(
                 child: CustomSingleChildLayout(
-                  delegate: _PortraitFullscreenActionLayout(bottom: current + 12 - _dismissOffset),
+                  delegate: _PortraitFullscreenActionLayout(
+                    bottom: current + 12 - _dismissOffset,
+                  ),
                   child: Material(
                     color: Colors.black.withValues(alpha: 0.68),
                     borderRadius: BorderRadius.circular(24),
@@ -585,15 +709,25 @@ class _PortraitLiveRoomLayoutState extends State<PortraitLiveRoomLayout> {
                               mainAxisSize: MainAxisSize.min,
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.screen_rotation_rounded, color: Colors.white, size: 20),
+                                const Icon(
+                                  Icons.screen_rotation_rounded,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
                                 if (constraints.maxWidth >= 160) ...[
                                   const SizedBox(width: 6),
                                   Flexible(
                                     child: Text(
-                                      i18nOr('enter_landscape_fullscreen', '横屏全屏'),
+                                      i18nOr(
+                                        'enter_landscape_fullscreen',
+                                        '横屏全屏',
+                                      ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -620,27 +754,42 @@ class _PortraitFullscreenActionLayout extends SingleChildLayoutDelegate {
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints.loose(Size((constraints.maxWidth - 24).clamp(48.0, 180.0), constraints.maxHeight));
+      BoxConstraints.loose(
+        Size(
+          (constraints.maxWidth - 24).clamp(48.0, 180.0),
+          constraints.maxHeight,
+        ),
+      );
 
   @override
   Offset getPositionForChild(Size size, Size childSize) => Offset(
-    (size.width - childSize.width - 12).clamp(0.0, size.width - childSize.width),
+    (size.width - childSize.width - 12).clamp(
+      0.0,
+      size.width - childSize.width,
+    ),
     // Anchor using the measured height, not a fixed icon-button estimate: large
     // accessibility text must stay inside the viewport during a PiP resize.
-    (size.height - bottom - childSize.height).clamp(0.0, size.height - childSize.height),
+    (size.height - bottom - childSize.height).clamp(
+      0.0,
+      size.height - childSize.height,
+    ),
   );
 
   @override
-  bool shouldRelayout(_PortraitFullscreenActionLayout oldDelegate) => bottom != oldDelegate.bottom;
+  bool shouldRelayout(_PortraitFullscreenActionLayout oldDelegate) =>
+      bottom != oldDelegate.bottom;
 }
 
 @visibleForTesting
-({double minimum, double middle, double maximum, double initial}) portraitPanelRange(
-  double availableHeight,
-  PortraitLayoutMode mode,
-) {
-  final height = availableHeight.isFinite ? availableHeight.clamp(0.0, double.infinity).toDouble() : 0.0;
-  final minimum = (height * 0.27).clamp(190.0, 250.0).clamp(0.0, height).toDouble();
+({double minimum, double middle, double maximum, double initial})
+portraitPanelRange(double availableHeight, PortraitLayoutMode mode) {
+  final height = availableHeight.isFinite
+      ? availableHeight.clamp(0.0, double.infinity).toDouble()
+      : 0.0;
+  final minimum = (height * 0.27)
+      .clamp(190.0, 250.0)
+      .clamp(0.0, height)
+      .toDouble();
   // Preserve 120 dp of video whenever the controls also fit. Transient small
   // bounds must never pass an inverted range to clamp.
   final maximumAllowed = (height - 120).clamp(minimum, height).toDouble();
@@ -651,7 +800,12 @@ class _PortraitFullscreenActionLayout extends SingleChildLayoutDelegate {
 }
 
 class LivePlayContent extends StatelessWidget {
-  const LivePlayContent({super.key, required this.controller, required this.isInPip, required this.mode});
+  const LivePlayContent({
+    super.key,
+    required this.controller,
+    required this.isInPip,
+    required this.mode,
+  });
 
   final LivePlayController controller;
   final bool isInPip;
@@ -693,7 +847,9 @@ class LivePlayContent extends StatelessWidget {
     return Obx(() {
       final settings = SettingsService.to.player;
       manager.videoPresentationRevision.value;
-      final isPortrait = manager.isVerticalVideo.value && settings.enablePortraitStreamAdaptation.v;
+      final isPortrait =
+          manager.isVerticalVideo.value &&
+          settings.enablePortraitStreamAdaptation.v;
       Widget presentation;
       if (!isPortrait) {
         presentation = Container(
@@ -720,7 +876,9 @@ class LivePlayContent extends StatelessWidget {
             expandToParent: true,
             transparentSurface: true,
             videoViewportAspectRatio: manager.currentPresentationAspectRatio,
-            portraitFullscreenDisplayMode: mode == VideoMode.portraitFullscreen ? fullscreenDisplayMode : null,
+            portraitFullscreenDisplayMode: mode == VideoMode.portraitFullscreen
+                ? fullscreenDisplayMode
+                : null,
           ),
         );
       }
@@ -738,14 +896,18 @@ class LivePlayContent extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: LivePlayHeader(controller: controller, compactHeader: compactHeader),
+      appBar: LivePlayHeader(
+        controller: controller,
+        compactHeader: compactHeader,
+      ),
       body: SafeArea(
         child: Obx(() {
           final manager = GlobalPlayerService.instance.player;
           final settings = SettingsService.to.player;
           final isPortrait = manager.isVerticalVideo.value;
           final layoutMode = settings.portraitLayoutMode;
-          final narrowWindow = MediaQuery.sizeOf(context).width <= livePlayPortraitStackMaxWidth;
+          final narrowWindow =
+              MediaQuery.sizeOf(context).width <= livePlayPortraitStackMaxWidth;
           final useAdaptivePortraitFrame =
               narrowWindow &&
               isPortrait &&
@@ -754,7 +916,8 @@ class LivePlayContent extends StatelessWidget {
               layoutMode != PortraitLayoutMode.compatibility;
           // 「兼容 16:9」derives the video area from the source aspect, so the
           // surface has to fill that box instead of adding its own 16:9 frame.
-          final useCompatibilityFrame = narrowWindow && layoutMode == PortraitLayoutMode.compatibility;
+          final useCompatibilityFrame =
+              narrowWindow && layoutMode == PortraitLayoutMode.compatibility;
           // A wide window owns its video box too: both topologies lay the
           // surface out from the source aspect (side split) or inside a
           // reserved-height column (stacked landscape).
@@ -762,25 +925,34 @@ class LivePlayContent extends StatelessWidget {
           return LivePlayNormalLayout(
             video: LivePlayVideo(
               controller: controller,
-              expandToParent: useAdaptivePortraitFrame || useCompatibilityFrame || useWideWindowFrame,
+              expandToParent:
+                  useAdaptivePortraitFrame ||
+                  useCompatibilityFrame ||
+                  useWideWindowFrame,
             ),
             resolution: ResolutionsRow(controller: controller),
             danmaku: _buildDanmaku(),
             showPanel: controller.site != Sites.iptvSite,
             isPortraitSource: isPortrait,
             sourceAspectRatio: manager.currentPresentationAspectRatio,
-            adaptivePortraitHeight: settings.enablePortraitStreamAdaptation.v && settings.portraitAdaptiveHeight.v,
+            adaptivePortraitHeight:
+                settings.enablePortraitStreamAdaptation.v &&
+                settings.portraitAdaptiveHeight.v,
             portraitLayoutMode: layoutMode,
             splitBySourceOrientation: PlatformUtils.isAndroid,
             landscapeDanmakuHeight: settings.landscapeDanmakuHeight.v,
             onEnterLandscapeFullscreen: () {
-              final videoController = controller.state.value.player.videoController;
-              if (videoController != null) unawaited(videoController.enterLandscapeFullScreen());
+              final videoController =
+                  controller.state.value.player.videoController;
+              if (videoController != null)
+                unawaited(videoController.enterLandscapeFullScreen());
             },
             onEnterPortraitFullscreen: PlatformUtils.isAndroid
                 ? () {
-                    final videoController = controller.state.value.player.videoController;
-                    if (videoController != null) unawaited(videoController.enterPortraitFullScreen());
+                    final videoController =
+                        controller.state.value.player.videoController;
+                    if (videoController != null)
+                      unawaited(videoController.enterPortraitFullScreen());
                   }
                 : null,
           );
@@ -836,7 +1008,9 @@ class PortraitFullscreenPresentation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showAmbient = mode == PortraitFullscreenDisplayMode.ambient || mode == PortraitFullscreenDisplayMode.balanced;
+    final showAmbient =
+        mode == PortraitFullscreenDisplayMode.ambient ||
+        mode == PortraitFullscreenDisplayMode.balanced;
     return ColoredBox(
       key: const ValueKey('fullscreen-portrait-presentation'),
       color: Colors.black,
@@ -851,14 +1025,22 @@ class PortraitFullscreenPresentation extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xFF342B3A), Color(0xFF171B27), Color(0xFF2A202B)],
+                  colors: [
+                    Color(0xFF342B3A),
+                    Color(0xFF171B27),
+                    Color(0xFF2A202B),
+                  ],
                 ),
               ),
             ),
             if (coverUrl.isNotEmpty)
               ImageFiltered(
                 key: const ValueKey('fullscreen-portrait-ambient-image'),
-                imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28, tileMode: TileMode.mirror),
+                imageFilter: ui.ImageFilter.blur(
+                  sigmaX: 28,
+                  sigmaY: 28,
+                  tileMode: TileMode.mirror,
+                ),
                 child: Transform.scale(
                   scale: 1.14,
                   child: CachedNetworkImage(
@@ -871,7 +1053,10 @@ class PortraitFullscreenPresentation extends StatelessWidget {
                   ),
                 ),
               ),
-            const ColoredBox(key: ValueKey('fullscreen-portrait-ambient-veil'), color: Color(0x26000000)),
+            const ColoredBox(
+              key: ValueKey('fullscreen-portrait-ambient-veil'),
+              color: Color(0x26000000),
+            ),
           ],
           RepaintBoundary(child: child),
         ],

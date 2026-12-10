@@ -55,9 +55,9 @@ class _PlaybackFailureOverlayState extends State<PlaybackFailureOverlay> {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Material(
                     color: const Color(0xEE202124),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(20),
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(20),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [

@@ -3,7 +3,7 @@ import 'popular_grid_view.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/widgets/common_appbar_actions.dart';
 import 'package:pure_live/domains/live/presentation/popular/popular_controller.dart';
-import 'package:pure_live/domains/live/presentation/widgets/platform_tab.dart';
+import 'package:pure_live/domains/live/presentation/widgets/platform_dropdown_selector.dart';
 
 class PopularPage extends GetView<PopularController> {
   const PopularPage({super.key});
@@ -21,40 +21,68 @@ class PopularPage extends GetView<PopularController> {
           }
 
           final colors = Theme.of(context).colorScheme;
+          final searchStyle = Theme.of(context).textTheme.bodyMedium;
+          final searchHeight =
+              (MediaQuery.textScalerOf(context).scale(searchStyle?.fontSize ?? 14) * (searchStyle?.height ?? 1.4))
+                  .clamp(20.0, double.infinity) +
+              28;
           return Scaffold(
             appBar: AppBar(
               centerTitle: false,
               scrolledUnderElevation: 0,
               surfaceTintColor: Colors.transparent,
-              leading: showAction && MenuButton.hasItems
-                  ? const MenuButton()
-                  : null,
-              title: Text(i18n('live_now')),
+              automaticallyImplyLeading: false,
+              title: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.play_circle_fill_rounded, color: colors.primary, size: 28),
+                  const SizedBox(width: 8),
+                  const Text('Pure Live', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.6)),
+                ],
+              ),
               actions: showAction ? [const CommonAppBarActions()] : null,
               bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(52),
-                child: ScrollableTabBar(
-                  key: const ValueKey('popular-platform-tabs'),
-                  controller: controller.tabController,
-                  isScrollable: true,
-                  physics: const PureLiveBoundedScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 12),
-                  indicatorSize: TabBarIndicatorSize.label,
-                  indicatorPadding: EdgeInsets.zero,
-                  indicator: UnderlineTabIndicator(
-                    borderSide: BorderSide(color: colors.primary, width: 3),
-                    borderRadius: BorderRadius.circular(2),
-                    insets: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  dividerColor: Colors.transparent,
-                  labelColor: colors.primary,
-                  unselectedLabelColor: colors.onSurfaceVariant,
-                  labelStyle: const TextStyle(fontWeight: FontWeight.w700),
-                  unselectedLabelStyle: const TextStyle(
-                    fontWeight: FontWeight.w500,
-                  ),
-                  tabs: sites.map((site) => PlatformTab(site: site)).toList(),
+                preferredSize: Size.fromHeight(searchHeight + 14 + PlatformDropdownSelector.heightFor(context)),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                      child: Material(
+                        color: colors.surfaceContainer,
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => Get.toNamed(RoutePath.kSearch),
+                          child: SizedBox(
+                            height: searchHeight,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.search_rounded, color: colors.onSurfaceVariant, size: 20),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      i18n('home_search_hint'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context).textTheme.bodyMedium
+                                          ?.copyWith(color: colors.onSurfaceVariant),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    PlatformDropdownSelector(
+                      key: const ValueKey('popular-platform-tabs'),
+                      sites: sites,
+                      controller: controller.tabController,
+                    ),
+                  ],
                 ),
               ),
             ),

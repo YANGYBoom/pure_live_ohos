@@ -14,12 +14,7 @@ class HomeMobileView extends StatefulWidget {
   final int index;
   final void Function(int) onDestinationSelected;
 
-  const HomeMobileView({
-    super.key,
-    required this.body,
-    required this.index,
-    required this.onDestinationSelected,
-  });
+  const HomeMobileView({super.key, required this.body, required this.index, required this.onDestinationSelected});
 
   @override
   State<HomeMobileView> createState() => _HomeMobileViewState();
@@ -79,13 +74,13 @@ class _HomeMobileViewState extends State<HomeMobileView> {
       case HomeMenu.favorites:
         return i18n('favorites_title');
       case HomeMenu.popular:
-        return i18n('popular_title');
+        return i18n('nav_home');
       case HomeMenu.areas:
         return i18n('areas_title');
       case HomeMenu.record:
         return i18n('record_center');
       case HomeMenu.settings:
-        return i18n('settings_title');
+        return i18n('nav_my');
     }
   }
 
@@ -93,7 +88,7 @@ class _HomeMobileViewState extends State<HomeMobileView> {
     return Obx(() {
       final List<NavigationDestination> destinations = [];
       final List<int> virtualToRealMap = [];
-      final activeMenuIds = SettingsService.to.app.savedMenuIds.v;
+      final activeMenuIds = HomeMenu.mobileIds(SettingsService.to.app.savedMenuIds.v);
       for (String id in activeMenuIds) {
         final menu = HomeMenu.fromId(id);
         if (menu != null) {
@@ -111,8 +106,8 @@ class _HomeMobileViewState extends State<HomeMobileView> {
             case HomeMenu.popular:
               destinations.add(
                 NavigationDestination(
-                  icon: const Icon(Remix.fire_line),
-                  selectedIcon: const Icon(Remix.fire_fill),
+                  icon: const Icon(Remix.home_5_line),
+                  selectedIcon: const Icon(Remix.home_5_fill),
                   label: _labelOf(menu),
                 ),
               );
@@ -138,8 +133,8 @@ class _HomeMobileViewState extends State<HomeMobileView> {
             case HomeMenu.settings:
               destinations.add(
                 NavigationDestination(
-                  icon: const Icon(Remix.settings_5_line),
-                  selectedIcon: const Icon(Remix.settings_5_fill),
+                  icon: const Icon(Remix.user_3_line),
+                  selectedIcon: const Icon(Remix.user_3_fill),
                   label: _labelOf(menu),
                 ),
               );
@@ -167,16 +162,13 @@ class _HomeMobileViewState extends State<HomeMobileView> {
   @override
   Widget build(BuildContext context) {
     if (!GlassNavBar.isSupported) {
-      return Scaffold(
-        bottomNavigationBar: _buildMaterialBar(),
-        body: widget.body,
-      );
+      return Scaffold(bottomNavigationBar: _buildMaterialBar(), body: widget.body);
     }
 
     return Obx(() {
       final List<GlassNavItem> items = <GlassNavItem>[];
       final List<int> realIndexes = <int>[];
-      for (String id in SettingsService.to.app.savedMenuIds.v) {
+      for (String id in HomeMenu.mobileIds(SettingsService.to.app.savedMenuIds.v)) {
         final menu = HomeMenu.fromId(id);
         if (menu == null) continue;
         realIndexes.add(menu.index);

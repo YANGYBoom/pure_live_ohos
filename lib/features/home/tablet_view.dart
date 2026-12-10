@@ -72,9 +72,9 @@ class HomeTabletView extends StatelessWidget {
                   case HomeMenu.settings:
                     destinations.add(
                       NavigationRailDestination(
-                        icon: const Icon(Remix.settings_5_line),
-                        selectedIcon: const Icon(Remix.settings_5_fill),
-                        label: Text(i18n('settings_title')),
+                        icon: const Icon(Remix.user_3_line),
+                        selectedIcon: const Icon(Remix.user_3_fill),
+                        label: Text(i18n('nav_my')),
                       ),
                     );
                     break;

@@ -14,18 +14,14 @@ class AreaGridView extends StatefulWidget {
   State<AreaGridView> createState() => _AreaGridViewState();
 }
 
-class _AreaGridViewState extends State<AreaGridView>
-    with TickerProviderStateMixin {
+class _AreaGridViewState extends State<AreaGridView> with TickerProviderStateMixin {
   TabController? _tabController;
   Worker? _listWorker;
   final Map<String, ScrollController> _categoryScrollControllers = {};
   final Set<ScrollController> _retiredScrollControllers = {};
 
   ScrollController _scrollControllerFor(String categoryId) =>
-      _categoryScrollControllers.putIfAbsent(
-        categoryId,
-        () => createPureLiveScrollController(),
-      );
+      _categoryScrollControllers.putIfAbsent(categoryId, () => createPureLiveScrollController());
 
   /// Whether the directory renders as one flat grid.
   ///
@@ -37,10 +33,7 @@ class _AreaGridViewState extends State<AreaGridView>
   @override
   void initState() {
     super.initState();
-    _listWorker = ever(
-      widget.controller.categories,
-      (_) => _syncCategoryTabs(),
-    );
+    _listWorker = ever(widget.controller.categories, (_) => _syncCategoryTabs());
     _syncCategoryTabs();
     widget.controller.tabIndex.addListener(_handleExternalIndexChange);
   }
@@ -87,9 +80,7 @@ class _AreaGridViewState extends State<AreaGridView>
       }
       // Equal lengths do not imply equal category identities. Rebind even
       // when the tab animation controller can be reused.
-      widget.controller.bindActiveScrollController(
-        _scrollControllerFor(list[initialIndex].id),
-      );
+      widget.controller.bindActiveScrollController(_scrollControllerFor(list[initialIndex].id));
     }
     _retireRemovedCategories(list.map((category) => category.id).toSet());
 
@@ -97,13 +88,9 @@ class _AreaGridViewState extends State<AreaGridView>
   }
 
   void _retireRemovedCategories(Set<String> retainedIds) {
-    final removedIds = _categoryScrollControllers.keys
-        .where((id) => !retainedIds.contains(id))
-        .toList();
+    final removedIds = _categoryScrollControllers.keys.where((id) => !retainedIds.contains(id)).toList();
     if (removedIds.isEmpty) return;
-    final removed = removedIds
-        .map((id) => _categoryScrollControllers.remove(id)!)
-        .toList();
+    final removed = removedIds.map((id) => _categoryScrollControllers.remove(id)!).toList();
     _retiredScrollControllers.addAll(removed);
     // The old PageView children detach during the next layout. Release their
     // controllers afterwards, rather than disposing a still-mounted position.
@@ -116,15 +103,12 @@ class _AreaGridViewState extends State<AreaGridView>
 
   void _handleInternalTabChange() {
     if (_tabController == null || _tabController!.indexIsChanging) return;
-    final animationValue =
-        _tabController!.animation?.value ?? _tabController!.index.toDouble();
+    final animationValue = _tabController!.animation?.value ?? _tabController!.index.toDouble();
     if ((animationValue - _tabController!.index).abs() > 0.001) return;
     final target = _tabController!.index;
     final categories = widget.controller.categories;
     if (target < 0 || target >= categories.length) return;
-    widget.controller.bindActiveScrollController(
-      _scrollControllerFor(categories[target].id),
-    );
+    widget.controller.bindActiveScrollController(_scrollControllerFor(categories[target].id));
     if (widget.controller.tabIndex.value != target) {
       // Category data is already local. Commit only after the horizontal
       // gesture settles, and bind the destination's dedicated controller so
@@ -138,11 +122,8 @@ class _AreaGridViewState extends State<AreaGridView>
     final targetIndex = widget.controller.tabIndex.value;
     final categories = widget.controller.categories;
     if (targetIndex < 0 || targetIndex >= categories.length) return;
-    widget.controller.bindActiveScrollController(
-      _scrollControllerFor(categories[targetIndex].id),
-    );
-    if (_tabController!.index != targetIndex &&
-        targetIndex < _tabController!.length) {
+    widget.controller.bindActiveScrollController(_scrollControllerFor(categories[targetIndex].id));
+    if (_tabController!.index != targetIndex && targetIndex < _tabController!.length) {
       _tabController!.animateTo(targetIndex);
     }
   }
@@ -193,9 +174,7 @@ class _AreaGridViewState extends State<AreaGridView>
     return Obx(() {
       final categoriesList = widget.controller.categories;
 
-      if (categoriesList.isEmpty ||
-          _tabController == null ||
-          _tabController!.length != categoriesList.length) {
+      if (categoriesList.isEmpty || _tabController == null || _tabController!.length != categoriesList.length) {
         return BasePageView<AreasListController, LiveArea>(
           controller: widget.controller,
           enableRefresh: true,
@@ -221,29 +200,24 @@ class _AreaGridViewState extends State<AreaGridView>
             key: const ValueKey('area-category-tabs'),
             dividerColor: Colors.transparent,
             dividerHeight: 0,
-            indicatorSize: TabBarIndicatorSize.tab,
-            indicatorPadding: const EdgeInsets.symmetric(
-              horizontal: 2,
-              vertical: 4,
+            tabAlignment: TabAlignment.start,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            indicatorSize: TabBarIndicatorSize.label,
+            indicatorPadding: EdgeInsets.zero,
+            indicator: UnderlineTabIndicator(
+              borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 2),
+              borderRadius: BorderRadius.circular(2),
             ),
-            indicator: BoxDecoration(
-              color: Theme.of(context).colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            labelColor: Theme.of(context).colorScheme.onPrimaryContainer,
-            unselectedLabelColor: Theme.of(context)
-                .colorScheme
-                .onSurfaceVariant,
-            labelPadding: const EdgeInsets.symmetric(horizontal: 13),
+            labelColor: Theme.of(context).colorScheme.primary,
+            unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+            labelPadding: const EdgeInsets.only(right: 24),
             controller: _tabController,
             // A tap is committed intent, unlike an unfinished horizontal drag.
             // Publish it before a refresh response can remap category indices.
             onTap: widget.controller.selectCategory,
             isScrollable: true,
             physics: const PureLiveBoundedScrollPhysics(),
-            tabs: categoriesList
-                .map((e) => Tab(height: 44, text: e.name))
-                .toList(),
+            tabs: categoriesList.map((e) => Tab(height: 44, text: e.name)).toList(),
           ),
           Expanded(
             child: BasePageView<AreasListController, LiveArea>(
@@ -255,8 +229,7 @@ class _AreaGridViewState extends State<AreaGridView>
               customMobileBottomPadding: 85,
               customDesktopBottomPadding: 135,
               showScrollToTopBtn: SettingsService.to.page.showScrollToTopBtn.v,
-              showPageSizeSelector:
-                  SettingsService.to.page.showPageSizeSelector.v,
+              showPageSizeSelector: SettingsService.to.page.showPageSizeSelector.v,
               pageSizeOptions: SettingsService.to.page.pageSizeOptions,
               emptyBuilder: (context) => EmptyView(
                 icon: Remix.apps_2_line,
@@ -274,41 +247,32 @@ class _AreaGridViewState extends State<AreaGridView>
                       key: ValueKey('area_page_${category.id}'),
                       builder: (context) {
                         final isCurrentTab = activeIndex == entry.key;
-                        final finalData =
-                            widget.controller.usesDesktopPagination &&
-                                isCurrentTab
+                        final finalData = widget.controller.usesDesktopPagination && isCurrentTab
                             ? displayList
                             : category.children;
                         if (finalData.isEmpty) {
                           return LayoutBuilder(
-                            builder: (context, constraints) =>
-                                SingleChildScrollView(
-                                  key: PageStorageKey(
-                                    'area_empty_${widget.tag}_${category.id}',
-                                  ),
-                                  controller: _scrollControllerFor(category.id),
-                                  // Inherit EasyRefresh physics, like the populated grid.
-                                  child: ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      minHeight: constraints.maxHeight,
-                                    ),
-                                    child: Center(
-                                      child: EmptyView(
-                                        icon: Remix.apps_2_line,
-                                        title: i18n("empty_areas_title"),
-                                        subtitle: i18n("empty_areas_subtitle"),
-                                      ),
-                                    ),
+                            builder: (context, constraints) => SingleChildScrollView(
+                              key: PageStorageKey('area_empty_${widget.tag}_${category.id}'),
+                              controller: _scrollControllerFor(category.id),
+                              // Inherit EasyRefresh physics, like the populated grid.
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                                child: Center(
+                                  child: EmptyView(
+                                    icon: Remix.apps_2_line,
+                                    title: i18n("empty_areas_title"),
+                                    subtitle: i18n("empty_areas_subtitle"),
                                   ),
                                 ),
+                              ),
+                            ),
                           );
                         }
                         return buildFlattenAreasView(
                           finalData,
                           _scrollControllerFor(category.id),
-                          scrollKey: PageStorageKey(
-                            'area_grid_${widget.tag}_${category.id}',
-                          ),
+                          scrollKey: PageStorageKey('area_grid_${widget.tag}_${category.id}'),
                         );
                       },
                     );
@@ -322,31 +286,18 @@ class _AreaGridViewState extends State<AreaGridView>
     });
   }
 
-  Widget buildFlattenAreasView(
-    List<LiveArea> childrenList,
-    ScrollController scrollController, {
-    Key? scrollKey,
-  }) {
+  Widget buildFlattenAreasView(List<LiveArea> childrenList, ScrollController scrollController, {Key? scrollKey}) {
     return LayoutBuilder(
       builder: (context, constraint) {
         final width = constraint.maxWidth;
-        final crossAxisCount = width > 1280
-            ? 9
-            : (width > 960 ? 7 : (width > 640 ? 5 : 3));
+        final crossAxisCount = width > 1280 ? 9 : (width > 960 ? 7 : (width > 640 ? 5 : 3));
         final spacing = SettingsService.to.theme.liveGridCrossAxisSpacing;
-        final mainAxisSpacing =
-            SettingsService.to.theme.liveGridMainAxisSpacing;
-        final itemWidth =
-            (width - 24 - spacing * (crossAxisCount - 1)) / crossAxisCount;
+        final mainAxisSpacing = SettingsService.to.theme.liveGridMainAxisSpacing;
+        final itemWidth = (width - 24 - spacing * (crossAxisCount - 1)) / crossAxisCount;
 
         return GridView.builder(
           key: scrollKey,
-          padding: EdgeInsets.fromLTRB(
-            12,
-            6,
-            12,
-            80 + GlassNavBar.contentInset,
-          ),
+          padding: EdgeInsets.fromLTRB(12, 6, 12, 80 + GlassNavBar.contentInset),
           controller: scrollController,
           scrollCacheExtent: ScrollCacheExtent.pixels(width > 680 ? 480 : 320),
           addAutomaticKeepAlives: false,
@@ -360,10 +311,7 @@ class _AreaGridViewState extends State<AreaGridView>
           itemCount: childrenList.length,
           itemBuilder: (context, index) {
             final area = childrenList[index];
-            return AreaCard(
-              key: ValueKey('${area.platform}:${area.areaId}'),
-              category: area,
-            );
+            return AreaCard(key: ValueKey('${area.platform}:${area.areaId}'), category: area);
           },
         );
       },

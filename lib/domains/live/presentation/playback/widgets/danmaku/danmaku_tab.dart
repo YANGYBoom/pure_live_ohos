@@ -69,6 +69,15 @@ class DanmakuSectionTabBar extends StatelessWidget {
         physics: const PureLiveBoundedScrollPhysics(),
         labelPadding: const EdgeInsets.symmetric(horizontal: 4),
         controller: controller,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        indicatorPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        indicator: UnderlineTabIndicator(
+          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 3),
+          borderRadius: BorderRadius.circular(2),
+          insets: const EdgeInsets.symmetric(horizontal: 14),
+        ),
+        labelColor: Theme.of(context).colorScheme.primary,
+        unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
         tabs: tabs.map((name) => Tab(text: name)).toList(growable: false),
       ),
     );

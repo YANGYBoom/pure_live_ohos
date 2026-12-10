@@ -9,6 +9,11 @@ class CommonAppBarActions extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        IconButton(
+          tooltip: i18n('search_live'),
+          onPressed: () => Get.toNamed(RoutePath.kSearch),
+          icon: const Icon(Remix.search_line, size: 22),
+        ),
         PopupMenuButton<int>(
           tooltip: i18n("more"),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -65,10 +70,7 @@ class CommonAppBarActions extends StatelessWidget {
                 ),
               ),
           ],
-          child: const SizedBox.square(
-            dimension: kMinInteractiveDimension,
-            child: Icon(Remix.menu_search_line, size: 24),
-          ),
+          child: const SizedBox.square(dimension: kMinInteractiveDimension, child: Icon(Remix.more_2_fill, size: 22)),
         ),
 
         const SizedBox(width: 4),

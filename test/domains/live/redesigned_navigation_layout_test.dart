@@ -1,0 +1,146 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pure_live/core/consts/app_consts.dart';
+import 'package:pure_live/core/config/room_card_settings_controller.dart';
+import 'package:pure_live/domains/live/presentation/widgets/room_card_layout.dart';
+import 'package:pure_live/domains/live/data/platforms/sites.dart';
+import 'package:pure_live/domains/live/presentation/widgets/platform_dropdown_selector.dart';
+
+void main() {
+  testWidgets('platform labels remain visible at startup and after selection in both themes', (tester) async {
+    final sites = List.generate(
+      8,
+      (index) => Site(
+        id: 'layout_fixture_$index',
+        liveSite: Sites.of(Sites.bilibiliSite).liveSite,
+        logo: '',
+        name: ['哔哩哔哩', '斗鱼', '虎牙', '抖音', '快手', '网易CC', 'Twitch', 'SOOP'][index],
+      ),
+    );
+    for (final brightness in Brightness.values) {
+      for (final scale in [1.0, 2.0]) {
+        final controller = TabController(length: 8, vsync: tester);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(seedColor: Colors.green, brightness: brightness),
+            ),
+            home: MediaQuery(
+              data: MediaQueryData(size: const Size(360, 800), textScaler: TextScaler.linear(scale)),
+              child: Scaffold(
+                body: Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(
+                    width: 360,
+                    child: PlatformDropdownSelector(sites: sites, controller: controller),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        controller.index = 0;
+        await tester.pumpAndSettle();
+        final firstLabel = tester.getRect(find.text('哔哩哔哩'));
+        expect(firstLabel.left, greaterThanOrEqualTo(16));
+        expect(firstLabel.right, lessThanOrEqualTo(308));
+        controller.animateTo(7);
+        await tester.pumpAndSettle();
+        final selected = tester.getRect(find.text('SOOP'));
+        expect(selected.left, greaterThanOrEqualTo(16));
+        expect(selected.right, lessThanOrEqualTo(312));
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        controller.dispose();
+      }
+    }
+  });
+
+  testWidgets('platform tabs do not paint a second rectangular selected overlay', (tester) async {
+    final sites = List.generate(
+      3,
+      (index) => Site(
+        id: 'overlay_fixture_$index',
+        liveSite: Sites.of(Sites.bilibiliSite).liveSite,
+        logo: '',
+        name: ['哔哩哔哩', '斗鱼', '虎牙'][index],
+      ),
+    );
+    final controller = TabController(length: sites.length, vsync: tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PlatformDropdownSelector(sites: sites, controller: controller),
+        ),
+      ),
+    );
+
+    final tabInkWells = tester.widgetList<InkWell>(
+      find.descendant(of: find.byType(TabBar), matching: find.byType(InkWell)),
+    );
+    expect(tabInkWells, isNotEmpty);
+    for (final ink in tabInkWells) {
+      expect(ink.overlayColor?.resolve(<WidgetState>{WidgetState.selected}), Colors.transparent);
+      expect(ink.splashFactory, same(NoSplash.splashFactory));
+    }
+
+    final chipDecorations = tester
+        .widgetList<Container>(find.descendant(of: find.byType(TabBar), matching: find.byType(Container)))
+        .map((container) => container.decoration)
+        .whereType<BoxDecoration>()
+        .toList();
+    expect(chipDecorations, isNotEmpty);
+    expect(chipDecorations.first.borderRadius, BorderRadius.circular(10));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  test('mobile navigation preserves custom order and legacy enum indexes', () {
+    final legacy = ['favorites', 'record', 'areas', 'popular', 'settings'];
+    expect(HomeMenu.mobileIds(legacy), ['favorites', 'areas', 'popular', 'settings']);
+    expect(legacy, ['favorites', 'record', 'areas', 'popular', 'settings']);
+    expect(HomeMenu.record.index, 3);
+    expect(HomeMenu.settings.index, 4);
+  });
+
+  test('mobile navigation remains usable with recording-only or corrupt storage', () {
+    expect(HomeMenu.mobileIds(['record', 'settings']), ['popular', 'settings']);
+    expect(HomeMenu.mobileIds(['unknown', 'areas', 'areas', 'settings']), ['areas', 'settings']);
+    expect(HomeMenu.mobileIds([]), ['popular', 'settings']);
+  });
+
+  test('cover grids reserve two title lines at accessibility text scales', () {
+    for (final dense in [true, false]) {
+      for (final scale in [1.0, 1.5, 2.0, 3.0]) {
+        const width = 160.0;
+        final extent = RoomCardLayoutMetrics.gridMainAxisExtent(
+          itemWidth: width,
+          appearance: RoomCardAppearance.standard,
+          dense: dense,
+          textScaler: TextScaler.linear(scale),
+        );
+        final textHeight = (dense ? 13 : 15) * scale * 2.6 + (dense ? 12 : 13) * scale * 1.2;
+        expect(extent - width * 9 / 16, greaterThanOrEqualTo(textHeight + 16));
+      }
+    }
+  });
+
+  test('compact layout keeps one title line and omits cover geometry', () {
+    final extent = RoomCardLayoutMetrics.gridMainAxisExtent(
+      itemWidth: 160,
+      appearance: RoomCardAppearance.compact,
+      dense: true,
+      textScaler: TextScaler.linear(2),
+    );
+    expect(
+      extent,
+      RoomCardLayoutMetrics.compactHeight(
+        appearance: RoomCardAppearance.compact,
+        dense: true,
+        textScaler: TextScaler.linear(2),
+      ),
+    );
+    expect(extent, lessThan(100));
+  });
+}

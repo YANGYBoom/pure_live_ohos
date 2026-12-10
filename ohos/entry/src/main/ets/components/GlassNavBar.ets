@@ -37,15 +37,15 @@ const BAR_BOTTOM_MARGIN: number = 16;
 const TABS_HEIGHT: number = BAR_HEIGHT + BAR_BOTTOM_MARGIN + 4;
 
 /** Compact width for short labels; long labels get extra room below. */
-const BAR_WIDTH: number = 232;
-const BAR_WIDTH_WITH_LONG_LABELS: number = 252;
+const BAR_WIDTH: number = 288;
+const BAR_WIDTH_WITH_LONG_LABELS: number = 320;
 
 @Component
 export struct GlassNavBar {
   @Prop items: GlassNavItem[] = [];
   @Prop selectedIndex: number = 0;
   @Prop isDarkTheme: boolean = false;
-  @Prop primaryColor: string = '#FF3478A8';
+  @Prop primaryColor: string = '#FF159B65';
   onSelect: (index: number) => void = (index: number): void => {
   };
 
@@ -64,7 +64,7 @@ export struct GlassNavBar {
   /** $r 是编译期资源，只能写字面量分支，不能拼变量。 */
   private symbolFor(key: string, selected: boolean): Resource {
     if (key === 'popular') {
-      return selected ? $r('sys.symbol.flame_fill') : $r('sys.symbol.flame');
+      return selected ? $r('sys.symbol.house_fill') : $r('sys.symbol.house');
     }
     if (key === 'areas') {
       return selected ? $r('sys.symbol.square_fill_grid_2x2') : $r('sys.symbol.square_grid_2x2');
@@ -76,7 +76,7 @@ export struct GlassNavBar {
       return selected ? $r('sys.symbol.download_fill') : $r('sys.symbol.download');
     }
     if (key === 'settings') {
-      return selected ? $r('sys.symbol.gearshape_fill') : $r('sys.symbol.gearshape');
+      return selected ? $r('sys.symbol.person_fill') : $r('sys.symbol.person');
     }
     return $r('sys.symbol.dot_grid_2x2');
   }

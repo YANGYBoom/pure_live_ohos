@@ -71,9 +71,7 @@ class RoomCard extends StatelessWidget {
     // 不再在封面内部再套一层 LayoutBuilder：每张卡片两个布局边界，滚动时新建
     // 的行要多走一轮「布局 -> 再 build」，是甩动中最容易堆积的那部分开销。
     // 宽度不可知时退回屏宽一半，与原来的兜底一致。
-    final double logicalWidth = availableWidth.isFinite
-        ? availableWidth
-        : MediaQuery.sizeOf(context).width / 2;
+    final double logicalWidth = availableWidth.isFinite ? availableWidth : MediaQuery.sizeOf(context).width / 2;
     final int cacheWidth = (logicalWidth * MediaQuery.devicePixelRatioOf(context)).round().clamp(240, 720).toInt();
 
     // Keep a stable image element and an encoded disk entry. The previous
@@ -1072,7 +1070,9 @@ class RoomCard extends StatelessWidget {
             margin: EdgeInsets.zero,
             elevation: 0,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            color: config.layout == RoomCardLayout.compact
+                ? Theme.of(context).colorScheme.surfaceContainerLow
+                : Colors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(radius),
               onTap: () => onTap(context),
@@ -1174,9 +1174,9 @@ class RoomCard extends StatelessWidget {
                         ListTile(
                           dense: dense,
                           minLeadingWidth: dense ? 34 : 40,
-                          contentPadding: EdgeInsets.symmetric(horizontal: dense ? 10 : 12, vertical: dense ? 4 : 6),
+                          contentPadding: EdgeInsets.symmetric(horizontal: dense ? 2 : 6, vertical: dense ? 6 : 8),
                           horizontalTitleGap: dense ? 8 : 12,
-                          leading: config.showAvatar
+                          leading: config.showAvatar && (!dense || constraints.maxWidth >= 240)
                               ? KeyedSubtree(
                                   key: const ValueKey('room-card-avatar'),
                                   child: CommonAvatar(avatarUrl: room.avatar, fallbackName: room.nick, dense: dense),
@@ -1184,9 +1184,10 @@ class RoomCard extends StatelessWidget {
                               : null,
                           title: Text(
                             room.title ?? '',
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: (dense ? AppTextStyles.t13 : AppTextStyles.t15).copyWith(
+                              height: 1.3,
                               fontWeight: FontWeight.w600,
                               color: Theme.of(context).colorScheme.onSurface,
                             ),

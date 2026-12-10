@@ -49,7 +49,7 @@ class LivePlayHeader extends StatelessWidget implements PreferredSizeWidget {
                   detail.nick ?? '',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 Text(
                   area == null || area.isEmpty ? i18n('site_$platform') : '${i18n("site_$platform")} / $area',

@@ -10,7 +10,7 @@ class ThemeSettingsController extends GetxController {
   static const double defaultSpacing = 6;
   static const double minSpacing = 0;
   static const double maxSpacing = 64;
-  static final String defaultThemeColorHex = Colors.blue.hex;
+  static final String defaultThemeColorHex = const Color(0xFF159B65).hex;
   static final Set<String> _loadingStyleKeys = AppConsts.loadingStyleKeys.toSet();
 
   final List<Worker> _workers = [];

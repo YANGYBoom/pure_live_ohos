@@ -425,15 +425,15 @@ class _AppStatusViewState extends State<AppStatusView> {
         children: [
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0.0, end: 1.0),
-            duration: const Duration(milliseconds: 1000),
-            curve: Curves.elasticOut,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
             builder: (context, value, child) {
               return Transform.scale(scale: value, child: child);
             },
             child: Container(
               padding: EdgeInsets.all(widget.isMini ? 8 : 22),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
+                color: theme.colorScheme.primaryContainer.withValues(alpha: 0.45),
                 shape: BoxShape.circle,
                 border: Border.all(color: effectiveIconColor.withValues(alpha: 0.05), width: 1),
               ),
