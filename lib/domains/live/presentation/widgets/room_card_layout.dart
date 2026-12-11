@@ -33,8 +33,15 @@ abstract final class RoomCardLayoutMetrics {
     }
 
     final baseCaptionHeight = dense ? 72.0 : 84.0;
+    // A two-line title plus a subtitle makes ListTile enter its compact
+    // layout (list_tile.dart:1650-1665): its height becomes
+    // 2 * minVerticalPadding + titleHeight + subtitleHeight, plus the tile's
+    // vertical contentPadding and baseline alignment slack. The old 16/20px
+    // allowance covered only the raw text, so every card overflowed by a few
+    // pixels and Flutter painted the yellow "BOTTOM OVERFLOWED" banner.
+    // 36/40 covers the measured compact-mode ListTile height at 1x/1.5x/2x.
     final scaledCaptionHeight =
-        _textHeight(appearance: appearance, dense: dense, textScaler: textScaler) + (dense ? 16.0 : 20.0);
+        _textHeight(appearance: appearance, dense: dense, textScaler: textScaler) + (dense ? 36.0 : 40.0);
     final captionHeight = math.max(baseCaptionHeight, scaledCaptionHeight);
     return math.max(0, itemWidth) * 9 / 16 + captionHeight;
   }

@@ -363,7 +363,11 @@ export struct OhosWebView {
       if (this.isEnableRefresh) {
         Refresh({ refreshing: $$this.isRefreshing, builder: this.refreshLoadingBuilder() }) {
           NodeContainer(this.webNodeController)
+            .width('100%')
+            .height('100%')
         }
+        .width('100%')
+        .height('100%')
         .onStateChange((refreshStatus: RefreshStatus) => {
           Log.d(TAG, "Refresh onStatueChange state is " + refreshStatus)
         })
@@ -376,8 +380,14 @@ export struct OhosWebView {
         .refreshOffset(this.refreshOffset)
       } else {
         NodeContainer(this.webNodeController)
+          .width('100%')
+          .height('100%')
       }
     }
+    // Flutter-OH 通过外部 surface 承载平台视图，BuilderNode 的根组件必须撑满，
+    // 否则 Web 组件按内容自适应为 1×1，NWeb 建出来就是 size 1*1，画面全白。
+    .width('100%')
+    .height('100%')
     .backgroundColor(this.transparentBackground ? Color.Transparent : Color.White)
   }
 

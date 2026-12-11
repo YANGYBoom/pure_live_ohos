@@ -208,6 +208,12 @@ class _AreaGridViewState extends State<AreaGridView> with TickerProviderStateMix
               borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 2),
               borderRadius: BorderRadius.circular(2),
             ),
+            // TabBar wraps each tab in an InkWell whose M3 selected overlay is a
+            // rectangle that fades in and lingers for a few seconds. The
+            // underline indicator below is the only selected affordance, so
+            // suppress the extra square background.
+            overlayColor: ScrollableTabBar.noSelectionOverlay,
+            splashFactory: ScrollableTabBar.noSelectionSplash,
             labelColor: Theme.of(context).colorScheme.primary,
             unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
             labelPadding: const EdgeInsets.only(right: 24),

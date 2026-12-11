@@ -47,6 +47,11 @@ class FavoritePage extends GetView<FavoriteController> {
                       borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 3),
                       borderRadius: BorderRadius.circular(2),
                     ),
+                    // The underline above is the only selected affordance; the
+                    // default M3 tab overlay paints a square background that
+                    // lingers for a few seconds on switch.
+                    overlayColor: ScrollableTabBar.noSelectionOverlay,
+                    splashFactory: ScrollableTabBar.noSelectionSplash,
                     labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                     unselectedLabelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
                     labelColor: Theme.of(context).colorScheme.primary,

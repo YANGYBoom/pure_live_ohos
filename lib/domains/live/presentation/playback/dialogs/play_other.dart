@@ -167,6 +167,10 @@ class _PlayOtherState extends State<PlayOther> with SingleTickerProviderStateMix
                 unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
                 indicatorSize: TabBarIndicatorSize.label,
                 dividerHeight: 0,
+                // Selection is drawn by the theme indicator; the default M3
+                // tab overlay adds a square background that lingers on switch.
+                overlayColor: ScrollableTabBar.noSelectionOverlay,
+                splashFactory: ScrollableTabBar.noSelectionSplash,
                 labelPadding: const EdgeInsets.symmetric(horizontal: 6),
                 tabs: [
                   _CompactTab(

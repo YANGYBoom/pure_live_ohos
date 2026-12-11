@@ -12,7 +12,7 @@ class NavigationSettingsPage extends StatelessWidget {
     final theme = Theme.of(context);
 
     final isMobile = MediaQuery.sizeOf(context).width <= 680;
-    final allMenus = [HomeMenu.popular, HomeMenu.areas, HomeMenu.favorites, if (!isMobile) HomeMenu.record];
+    final allMenus = [HomeMenu.popular, HomeMenu.areas, HomeMenu.favorites, HomeMenu.browser, if (!isMobile) HomeMenu.record];
 
     return Scaffold(
       appBar: AppBar(title: Text(i18n("navigation_display_settings"))),
@@ -97,6 +97,10 @@ class NavigationSettingsPage extends StatelessWidget {
                     case HomeMenu.record:
                       titleText = i18n("record_center");
                       menuIcon = Remix.download_2_fill;
+                      break;
+                    case HomeMenu.browser:
+                      titleText = i18n("browser_title");
+                      menuIcon = Remix.global_line;
                       break;
                     // 固定栏目，不参与本页的显隐与排序，仅为穷举分支保留。
                     case HomeMenu.settings:

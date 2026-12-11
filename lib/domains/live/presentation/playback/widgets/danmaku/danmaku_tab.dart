@@ -76,6 +76,10 @@ class DanmakuSectionTabBar extends StatelessWidget {
           borderRadius: BorderRadius.circular(2),
           insets: const EdgeInsets.symmetric(horizontal: 14),
         ),
+        // The underline is the only selected affordance; suppress the M3
+        // square selected overlay that briefly appears on tab switch.
+        overlayColor: ScrollableTabBar.noSelectionOverlay,
+        splashFactory: ScrollableTabBar.noSelectionSplash,
         labelColor: Theme.of(context).colorScheme.primary,
         unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
         tabs: tabs.map((name) => Tab(text: name)).toList(growable: false),

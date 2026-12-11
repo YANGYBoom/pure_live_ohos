@@ -8,6 +8,14 @@ import 'package:pure_live/get/get.dart';
 /// previous route, not at the top of the overlay, so every later popup would
 /// otherwise render underneath the floating window (e.g. the home "search /
 /// link / multiview" menu had its first two items covered).
+/// Returns whether the home-level native tab bar may be visible.
+///
+/// Native overlays are drawn above Flutter's route overlay, so any popup route
+/// must temporarily hide the bar. Keep this policy shared and directly tested.
+bool shouldShowHomeGlassNavBar({required bool homeCovered, required int openPopupCount}) {
+  return !homeCovered && openPopupCount == 0;
+}
+
 class PopupRouteTracker extends NavigatorObserver {
   PopupRouteTracker._();
 

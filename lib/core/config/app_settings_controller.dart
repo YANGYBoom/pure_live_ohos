@@ -71,7 +71,7 @@ class AppSettingsController extends GetxController {
     refreshRateModeName.v = mode.storageValue;
   }
 
-  late final RxList<String> savedMenuIds = hiveStringList('savedMenuIds', HomeMenu.values.map((e) => e.id).toList());
+  late final RxList<String> savedMenuIds = hiveStringList('savedMenuIds', HomeMenu.defaultIds);
 
   @override
   void onInit() {
@@ -83,7 +83,7 @@ class AppSettingsController extends GetxController {
       // 上面已经归一化过，末尾会带上固定的 settings，比较时先排除它。
       final orderedIds = savedMenuIds.v.where((id) => id != HomeMenu.settings.id).toList();
       if (listEquals(orderedIds, legacyDefaultOrder)) {
-        savedMenuIds.v = HomeMenu.values.map((menu) => menu.id).toList();
+        savedMenuIds.v = HomeMenu.defaultIds;
       }
       menuOrderMigration.v = 1;
     }
@@ -165,7 +165,9 @@ class AppSettingsController extends GetxController {
       if (HomeMenu.fromId(id)?.isPinned ?? false) continue;
       if (supported.contains(id) && !normalized.contains(id)) normalized.add(id);
     }
-    if (normalized.isEmpty) normalized.add(HomeMenu.popular.id);
+    if (normalized.isEmpty || normalized.every((id) => id == HomeMenu.browser.id)) {
+      normalized.add(HomeMenu.popular.id);
+    }
     normalized.add(HomeMenu.settings.id);
     return normalized;
   }
@@ -256,7 +258,7 @@ class AppSettingsController extends GetxController {
         normalizeRealOnlinePlatforms(List<String>.from(json['realOnlinePlatforms'] ?? defaultRealOnlinePlatforms)),
       ),
       'savedMenuIds': typed<List<String>>(
-        normalizeMenuIds(List<String>.from(json['savedMenuIds'] ?? HomeMenu.values.map((e) => e.id).toList())),
+        normalizeMenuIds(List<String>.from(json['savedMenuIds'] ?? HomeMenu.defaultIds)),
       ),
       'enableMultiView': typed<bool>(json['enableMultiView'] ?? true),
       'enableNewWindowPlay': typed<bool>(json['enableNewWindowPlay'] ?? true),

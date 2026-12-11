@@ -17,6 +17,7 @@ import 'package:pure_live/domains/live/presentation/history/history_page.dart';
 import 'package:pure_live/domains/account/presentation/auth/user_manage_page.dart';
 import 'package:pure_live/features/about/version_history.dart';
 import 'package:pure_live/domains/live/presentation/search/web_search_page.dart';
+import 'package:pure_live/features/browser/browser_page.dart';
 import 'package:pure_live/domains/live/presentation/favorite/favorite_page.dart';
 import 'package:pure_live/features/settings/settings_page.dart';
 import 'package:pure_live/plugins/angel/presentation/angel_plugin_page.dart';
@@ -186,6 +187,10 @@ class AppPages {
       bindings: [LocalVideoPlayerBinding()],
     ),
     GetPage(name: RoutePath.kWebSearch, page: _smoothPage(() => const WebSearchPage()), bindings: [WebSearchBinding()]),
+    GetPage(
+      name: RoutePath.kWebview,
+      page: _smoothPage(() => BrowserPage(initialAddress: Get.arguments is String ? Get.arguments as String : null)),
+    ),
 
     GetPage(
       name: RoutePath.kSettingsTags,

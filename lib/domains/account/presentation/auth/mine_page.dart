@@ -126,6 +126,20 @@ class _MinePageState extends State<MinePage> {
           context.buildGroupTitle(i18n('firebase_mine')),
           context.buildModernCard([
             context.buildTile(
+              icon: Remix.global_line,
+              title: i18n('browser_title'),
+              subtitle: i18n('browser_open_subtitle'),
+              isLong: true,
+              onTap: () => Get.toNamed<void>(RoutePath.kWebview),
+            ),
+            context.buildTile(
+              icon: Remix.bookmark_line,
+              title: i18n('browser_bookmarks'),
+              subtitle: i18n('browser_bookmarks_subtitle'),
+              isLong: true,
+              onTap: () => Get.toNamed<void>(RoutePath.kWebview, arguments: const {'showBookmarks': true}),
+            ),
+            context.buildTile(
               icon: Remix.file_text_line,
               title: i18n('config_preview'),
               subtitle: i18n('firebase_config_preview_subtitle'),

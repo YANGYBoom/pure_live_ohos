@@ -78,6 +78,11 @@ export struct GlassNavBar {
     if (key === 'settings') {
       return selected ? $r('sys.symbol.person_fill') : $r('sys.symbol.person');
     }
+    // Keep the browser on a known system symbol until a dedicated browser
+    // symbol is available in every supported system resource bundle.
+    if (key === 'browser') {
+      return $r('sys.symbol.website');
+    }
     return $r('sys.symbol.dot_grid_2x2');
   }
 
@@ -150,10 +155,10 @@ export struct GlassNavBar {
   }
 
   @Builder
-  private darkThemeBar() {
+  private compactBar() {
     Row() {
       ForEach(this.items, (item: GlassNavItem, index: number) => {
-        Column({ space: 4 }) {
+        Column({ space: 1 }) {
           SymbolGlyph(this.symbolFor(item.key, index === this.selectedIndex))
             .fontColor([index === this.selectedIndex ? this.activeColor() : this.inactiveColor()])
             .fontSize(22)
@@ -173,45 +178,16 @@ export struct GlassNavBar {
     .width(this.barWidth())
     .height(BAR_HEIGHT)
     .padding({ left: 8, right: 8 })
-    .backgroundColor('#FF1B222A')
+    .backgroundColor(this.isDarkTheme ? '#FF1B222A' : '#E6F8FAFC')
     .borderRadius(BAR_HEIGHT / 2)
-    .border({ width: 1, color: '#FF303943' })
+    .border({ width: 1, color: this.isDarkTheme ? '#FF303943' : '#80FFFFFF' })
+    .backgroundBlurStyle(BlurStyle.COMPONENT_THICK)
     .margin({ bottom: BAR_BOTTOM_MARGIN })
   }
 
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
-      if (this.isDarkTheme) {
-        this.darkThemeBar()
-      } else {
-        HdsTabs({ index: this.selectedIndex, controller: this.controller }) {
-          ForEach(this.items, (item: GlassNavItem) => {
-            // 内容层永远是空的：画面由下层 Flutter 提供，这里只要页签栏。
-            // None 让这块空区域不参与命中测试，触摸继续落到 Flutter 上。
-            TabContent() {
-              Stack()
-                .width('100%')
-                .height('100%')
-                .hitTestBehavior(HitTestMode.None)
-            }
-            .tabBar(this.tabStyle(item))
-          }, (item: GlassNavItem) => item.key)
-        }
-        .barPosition(BarPosition.End)
-        .vertical(false)
-        .barWidth(this.barWidth())
-        .scrollable(false)
-        .barOverlap(true)
-        .barBackgroundColor('#E6F8FAFC')
-        .barBackgroundBlurStyle(BlurStyle.COMPONENT_THICK)
-        .barBackgroundStyle(this.maskStyle())
-        .barFloatingStyle(this.floatingStyle())
-        .onTabBarClick((index: number) => {
-          this.onSelect(index);
-        })
-        .width('100%')
-        .height(TABS_HEIGHT)
-      }
+      this.compactBar()
     }
     .width('100%')
     .height(TABS_HEIGHT)

@@ -3,6 +3,7 @@ import 'package:pure_live/core/index.dart';
 import 'package:pure_live/app/router/navigation_observer.dart';
 import 'package:pure_live/core/consts/app_consts.dart';
 import 'package:pure_live/core/platform/glass_nav_bar.dart';
+import 'package:pure_live/core/player/presentation/popup_route_tracker.dart';
 
 /// 手机端首页外壳。
 ///
@@ -32,6 +33,7 @@ class _HomeMobileViewState extends State<HomeMobileView> {
   /// 后，`_visible` 回到默认 true，而原生侧可能还停在隐藏状态；这时值没变化，
   /// 就再也不会推 true，底栏会一直消失到下一次进出直播间。首帧无条件推一次。
   bool _synced = false;
+  Worker? _popupWorker;
 
   @override
   void initState() {
@@ -41,6 +43,7 @@ class _HomeMobileViewState extends State<HomeMobileView> {
       // 原生侧的栏目清单是上一条 payload 的去重缓存，壳重建后必须重推。
       GlassNavBar.resetCache();
       LiveRouteObserver.homeCovered.addListener(_syncVisibility);
+      _popupWorker = ever(PopupRouteTracker.openPopups, (_) => _syncVisibility());
       WidgetsBinding.instance.addPostFrameCallback((_) => _syncVisibility());
     }
   }
@@ -49,6 +52,7 @@ class _HomeMobileViewState extends State<HomeMobileView> {
   void dispose() {
     if (GlassNavBar.isSupported) {
       LiveRouteObserver.homeCovered.removeListener(_syncVisibility);
+      _popupWorker?.dispose();
       GlassNavBar.onSelected = null;
       GlassNavBar.setVisible(false);
     }
@@ -57,7 +61,13 @@ class _HomeMobileViewState extends State<HomeMobileView> {
 
   void _syncVisibility() {
     if (!mounted || !GlassNavBar.isSupported) return;
-    final bool visible = !LiveRouteObserver.homeCovered.value;
+    // The native ArkTS bar floats above Flutter routes and cannot be covered by
+    // Dialog/BottomSheet overlays. Hide it for every popup route, then restore
+    // it when the final nested popup closes.
+    final bool visible = shouldShowHomeGlassNavBar(
+      homeCovered: LiveRouteObserver.homeCovered.value,
+      openPopupCount: PopupRouteTracker.openPopups.value,
+    );
     if (visible == _visible && _synced) return;
     _visible = visible;
     _synced = true;
@@ -81,6 +91,8 @@ class _HomeMobileViewState extends State<HomeMobileView> {
         return i18n('record_center');
       case HomeMenu.settings:
         return i18n('nav_my');
+      case HomeMenu.browser:
+        return i18n('browser_title');
     }
   }
 
@@ -135,6 +147,15 @@ class _HomeMobileViewState extends State<HomeMobileView> {
                 NavigationDestination(
                   icon: const Icon(Remix.user_3_line),
                   selectedIcon: const Icon(Remix.user_3_fill),
+                  label: _labelOf(menu),
+                ),
+              );
+              break;
+            case HomeMenu.browser:
+              destinations.add(
+                NavigationDestination(
+                  icon: const Icon(Remix.compass_3_line),
+                  selectedIcon: const Icon(Remix.compass_3_fill),
                   label: _labelOf(menu),
                 ),
               );

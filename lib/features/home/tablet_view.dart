@@ -78,6 +78,15 @@ class HomeTabletView extends StatelessWidget {
                       ),
                     );
                     break;
+                  case HomeMenu.browser:
+                    destinations.add(
+                      NavigationRailDestination(
+                        icon: const Icon(Remix.compass_3_line),
+                        selectedIcon: const Icon(Remix.compass_3_fill),
+                        label: Text(i18n('browser_title')),
+                      ),
+                    );
+                    break;
                 }
               }
             }

@@ -53,7 +53,7 @@ class RoutePath {
 
   static const kBiliBiliWebLogin = "/bilibili_web_login";
 
-  /// webview
+  /// Standalone in-app browser.
   static const kWebview = "/webview_all";
 
   /// kToolbox

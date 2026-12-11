@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pure_live/core/consts/app_consts.dart';
 import 'package:pure_live/core/config/room_card_settings_controller.dart';
+import 'package:pure_live/core/config/app_settings_controller.dart';
 import 'package:pure_live/domains/live/presentation/widgets/room_card_layout.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
+import 'package:pure_live/core/widgets/scrollable_tab_bar.dart';
 import 'package:pure_live/domains/live/presentation/widgets/platform_dropdown_selector.dart';
 
 void main() {
@@ -92,6 +94,11 @@ void main() {
     expect(chipDecorations, isNotEmpty);
     expect(chipDecorations.first.borderRadius, BorderRadius.circular(10));
 
+    // Both self-drawn-selection tab strips (platform filter and area category)
+    // share these helpers; a rectangular selected overlay must never appear.
+    expect(ScrollableTabBar.noSelectionOverlay.resolve(<WidgetState>{WidgetState.selected}), Colors.transparent);
+    expect(ScrollableTabBar.noSelectionSplash, same(NoSplash.splashFactory));
+
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });
@@ -108,6 +115,14 @@ void main() {
     expect(HomeMenu.mobileIds(['record', 'settings']), ['popular', 'settings']);
     expect(HomeMenu.mobileIds(['unknown', 'areas', 'areas', 'settings']), ['areas', 'settings']);
     expect(HomeMenu.mobileIds([]), ['popular', 'settings']);
+  });
+
+  test('browser navigation can be enabled, disabled, and reordered while My stays pinned', () {
+    expect(HomeMenu.browser.isPinned, isFalse);
+    expect(AppSettingsController.normalizeMenuIds(['browser', 'areas', 'settings']), ['browser', 'areas', 'settings']);
+    expect(AppSettingsController.normalizeMenuIds(['areas', 'browser', 'settings']), ['areas', 'browser', 'settings']);
+    expect(AppSettingsController.normalizeMenuIds(['areas', 'settings']), ['areas', 'settings']);
+    expect(HomeMenu.mobileIds(['browser', 'areas', 'settings']), ['browser', 'areas', 'settings']);
   });
 
   test('cover grids reserve two title lines at accessibility text scales', () {

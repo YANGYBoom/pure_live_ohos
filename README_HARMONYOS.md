@@ -64,6 +64,8 @@ hdc install -r build/ohos/hap/entry-default-signed.hap
 hdc shell aa start -b com.purelive.pure_live -a EntryAbility
 ```
 
+完整的打包、导出、签名与安装说明见 [docs/HARMONYOS_HAP_BUILD_EXPORT.md](docs/HARMONYOS_HAP_BUILD_EXPORT.md)。
+
 ## 已验证范围
 
 - Flutter-OH 工程编译通过，HAP 签名并安装到真机

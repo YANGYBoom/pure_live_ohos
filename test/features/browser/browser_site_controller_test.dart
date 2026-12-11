@@ -1,0 +1,94 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:pure_live/core/storage/hive_pref_util.dart';
+import 'package:pure_live/core/storage/hive_rx.dart';
+import 'package:pure_live/features/browser/browser_site_controller.dart';
+
+const _a = BrowserSite(name: 'A', url: 'https://a.com');
+const _b = BrowserSite(name: 'B', url: 'https://b.com');
+const _c = BrowserSite(name: 'C', url: 'https://c.com');
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    await Hive.openBox<dynamic>('app_settings', bytes: Uint8List(0));
+    await HivePrefUtil.init();
+  });
+
+  tearDownAll(() async {
+    await Hive.close();
+  });
+
+  group('常用网站', () {
+    test('默认站点指向手机版页面', () {
+      expect(BrowserSiteController.defaults.map((site) => site.url).toList(), [
+        'https://www.google.com',
+        'https://m.bing.com',
+        'https://m.youtube.com',
+        'https://m.twitter.com',
+      ]);
+    });
+
+    test('启动时把老地址换成手机版，自定义站点不动', () {
+      final sites = BrowserSiteController();
+      sites.sites.v = const [
+        BrowserSite(name: '谷歌搜索', url: 'https://www.google.com/m'),
+        BrowserSite(name: 'YouTube', url: 'https://www.youtube.com'),
+        BrowserSite(name: '自定义', url: 'https://example.com'),
+      ];
+
+      sites.onInit();
+
+      expect(sites.sites.v.map((site) => site.url).toList(), [
+        'https://www.google.com',
+        'https://m.youtube.com',
+        'https://example.com',
+      ]);
+    });
+  });
+
+  group('站点排序', () {
+    test('拖动到新位置后按 onReorderItem 的索引落库', () {
+      final sites = BrowserSiteController()..sites.v = const [_a, _b, _c];
+
+      sites.moveSite(0, 2);
+      expect(sites.ordered.map((site) => site.name).toList(), ['B', 'C', 'A']);
+
+      sites.moveSite(2, 0);
+      expect(sites.ordered.map((site) => site.name).toList(), ['A', 'B', 'C']);
+    });
+
+    test('编辑已有站点保持原位置', () {
+      final sites = BrowserSiteController()..sites.v = const [_a, _b, _c];
+
+      sites.saveSite(name: 'A2', url: 'https://a.com', oldUrl: 'https://a.com');
+
+      expect(sites.ordered.map((site) => site.name).toList(), ['A2', 'B', 'C']);
+    });
+
+    test('置顶移到第一位，取消置顶留在原位', () {
+      final sites = BrowserSiteController()..sites.v = const [_a, _b, _c];
+
+      sites.togglePinned(_b);
+      expect(sites.ordered.map((site) => site.name).toList(), ['B', 'A', 'C']);
+      expect(sites.ordered.first.pinned, isTrue);
+
+      sites.togglePinned(sites.ordered.first);
+      expect(sites.ordered.map((site) => site.name).toList(), ['B', 'A', 'C']);
+      expect(sites.ordered.first.pinned, isFalse);
+    });
+
+    test('新站点追加在末尾，删除后其余顺序不变', () {
+      final sites = BrowserSiteController()..sites.v = const [_a, _b];
+
+      sites.saveSite(name: 'D', url: 'https://d.com');
+      expect(sites.ordered.map((site) => site.name).toList(), ['A', 'B', 'D']);
+
+      sites.remove(_b);
+      expect(sites.ordered.map((site) => site.name).toList(), ['A', 'D']);
+    });
+  });
+}

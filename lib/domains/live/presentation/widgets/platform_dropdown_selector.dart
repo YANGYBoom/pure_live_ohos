@@ -96,8 +96,8 @@ class PlatformDropdownSelector extends StatelessWidget {
                 // below owns the selected background, so forwarding the
                 // overlay would briefly render a second square selection while
                 // a pointer is pressed or a tab animation is settling.
-                overlayColor: WidgetStateProperty.all(Colors.transparent),
-                splashFactory: NoSplash.splashFactory,
+                overlayColor: ScrollableTabBar.noSelectionOverlay,
+                splashFactory: ScrollableTabBar.noSelectionSplash,
                 tabs: List.generate(sites.length, (index) {
                   final selected = index == controller.index;
                   return Tab(

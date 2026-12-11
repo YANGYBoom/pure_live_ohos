@@ -89,6 +89,7 @@ export 'js_prompt_request.dart' show JsPromptRequest;
 export 'js_prompt_response.dart' show JsPromptResponse;
 export 'js_prompt_response_action.dart' show JsPromptResponseAction;
 export 'layout_algorithm.dart' show LayoutAlgorithm, AndroidLayoutAlgorithm;
+export 'layout_mode.dart' show LayoutMode;
 export 'layout_in_display_cutout_mode.dart'
     show LayoutInDisplayCutoutMode, AndroidLayoutInDisplayCutoutMode;
 export 'loaded_resource.dart' show LoadedResource;

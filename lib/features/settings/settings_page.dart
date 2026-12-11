@@ -134,12 +134,6 @@ class MyPage extends StatelessWidget {
               onTap: () => Get.toNamed(RoutePath.kToolbox),
             ),
             context.buildTile(
-              icon: Remix.tv_line,
-              title: i18n('iptv_settings'),
-              subtitle: i18n('manage_iptv_sources'),
-              onTap: () => Get.to(() => const IptvPage()),
-            ),
-            context.buildTile(
               icon: Remix.cloud_line,
               title: i18n('backup_recover'),
               subtitle: i18n('backup_recover_desc'),
@@ -153,12 +147,6 @@ class MyPage extends StatelessWidget {
               title: i18n('settings_title'),
               subtitle: i18n('my_settings_subtitle'),
               onTap: () => Get.to(() => const SettingsPage()),
-            ),
-            context.buildTile(
-              icon: Remix.information_line,
-              title: i18n('about'),
-              subtitle: 'Pure Live · v${VersionUtil.version}',
-              onTap: () => Get.to(() => const AboutPage()),
             ),
           ]),
         ],

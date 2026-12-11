@@ -9,9 +9,10 @@ enum HomeMenu {
   areas('areas'),
   favorites('favorites'),
   record('record'),
-  // 设置是固定栏目：永远排在底栏最后一位，不参与「导航显示设置」里的显隐与
-  // 拖动排序（见 AppSettingsController.normalizeMenuIds / toggleMenuVisibility）。
-  settings('settings');
+  // Settings is pinned in the last position. Keep its legacy enum index stable;
+  // new optional destinations are appended after it and normalized before it.
+  settings('settings'),
+  browser('browser');
 
   final String id;
   const HomeMenu(this.id);
@@ -20,9 +21,11 @@ enum HomeMenu {
   bool get isPinned => this == HomeMenu.settings;
 
   /// Mobile keeps legacy ids and ordering, with recording available in My page.
+  static List<String> get defaultIds => values.where((menu) => menu != browser).map((menu) => menu.id).toList();
+
   static List<String> mobileIds(Iterable<String> savedIds) {
     final ids = savedIds.where((id) => fromId(id) != null && id != record.id && id != settings.id).toSet().toList();
-    if (ids.isEmpty) ids.add(popular.id);
+    if (ids.isEmpty || ids.every((id) => id == browser.id)) ids.add(popular.id);
     return [...ids, settings.id];
   }
 

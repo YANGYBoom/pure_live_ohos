@@ -9,6 +9,7 @@ import 'package:pure_live/core/consts/app_consts.dart';
 import 'package:pure_live/domains/live/presentation/areas/areas_page.dart';
 import 'package:pure_live/features/home/mobile_view.dart';
 import 'package:pure_live/features/home/tablet_view.dart';
+import 'package:pure_live/features/browser/browser_page.dart';
 import 'package:pure_live/features/settings/settings_page.dart';
 import 'package:pure_live/core/platform/initial_room_handoff.dart';
 import 'package:pure_live/core/player/models/player_engine.dart';
@@ -58,6 +59,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
   DateTime? _backgroundedAt;
 
   int _selectedIndex = 0;
+  bool _browserTabOpened = false;
 
   final Map<HomeMenu, Widget> _pageMap = const {
     HomeMenu.favorites: FavoritePage(),
@@ -66,6 +68,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
     HomeMenu.record: RecorderPage(),
     // 保留旧 settings 标识与持久化索引，末位展示个人内容与工具入口。
     HomeMenu.settings: MyPage(),
+    HomeMenu.browser: BrowserPage(embedded: true),
   };
 
   @override
@@ -205,6 +208,7 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
   }
 
   void onDestinationSelected(int index) {
+    if (index == HomeMenu.browser.index) _browserTabOpened = true;
     if (index == _selectedIndex && index == HomeMenu.favorites.index) {
       handMoveRefresh();
       return;
@@ -270,14 +274,32 @@ class _HomePageState extends State<HomePage> with AutomaticKeepAliveClientMixin,
               adjustedIndex = -1;
             }
 
+            Widget body = currentWidget;
+            if (_browserTabOpened) {
+              body = Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      ignoring: adjustedIndex != HomeMenu.browser.index,
+                      child: TickerMode(
+                        enabled: adjustedIndex == HomeMenu.browser.index,
+                        child: Opacity(
+                          opacity: adjustedIndex == HomeMenu.browser.index ? 1 : 0,
+                          child: _pageMap[HomeMenu.browser]!,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (adjustedIndex != HomeMenu.browser.index) Positioned.fill(child: currentWidget),
+                ],
+              );
+            }
+
             return !isTablet
-                ? HomeMobileView(
-                    body: currentWidget,
-                    index: adjustedIndex,
-                    onDestinationSelected: onDestinationSelected,
-                  )
+                ? HomeMobileView(body: body, index: adjustedIndex, onDestinationSelected: onDestinationSelected)
                 : HomeTabletView(
-                    body: currentWidget,
+                    body: body,
                     index: adjustedIndex,
                     activeMenuIds: tabletActiveMenuIds,
                     showRecord: activeMenuIds.contains(HomeMenu.record.id),

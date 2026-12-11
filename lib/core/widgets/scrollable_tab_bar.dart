@@ -5,6 +5,14 @@ import 'package:flutter/material.dart';
 /// dragging with the mouse (from liuchuancong/pure_live). Touch behaviour and
 /// the given scroll physics are unchanged.
 class ScrollableTabBar extends StatefulWidget {
+  /// Tab strips whose selected state is drawn by the tab content itself (a
+  /// rounded chip, an underline, ...) must pass these two values so the
+  /// default Material 3 InkWell overlay does not briefly paint a second,
+  /// square selected background that lingers for a few seconds.
+  static WidgetStateProperty<Color?> get noSelectionOverlay => WidgetStateProperty.all<Color?>(Colors.transparent);
+
+  static InteractiveInkFeatureFactory get noSelectionSplash => NoSplash.splashFactory;
+
   final List<Widget> tabs;
   final TabController? controller;
 
@@ -114,12 +122,16 @@ class _ScrollableTabBarState extends State<ScrollableTabBar> {
           onTap: widget.onTap,
           onHover: widget.onHover,
           onFocusChange: widget.onFocusChange,
-          overlayColor: widget.overlayColor,
+          // Every tab strip in this app paints its own selection affordance
+          // (underline or rounded chip). Default to the transparent overlay so
+          // a new call site cannot reintroduce the M3 square selected splash
+          // that lingers for a few seconds. Callers can still opt back in.
+          overlayColor: widget.overlayColor ?? ScrollableTabBar.noSelectionOverlay,
           mouseCursor: widget.mouseCursor,
           dragStartBehavior: widget.dragStartBehavior,
           enableFeedback: widget.enableFeedback,
           splashBorderRadius: widget.splashBorderRadius,
-          splashFactory: widget.splashFactory,
+          splashFactory: widget.splashFactory ?? ScrollableTabBar.noSelectionSplash,
         ),
       ),
     );
