@@ -28,6 +28,8 @@ import 'package:pure_live/domains/live/presentation/playback/widgets/video_playe
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/live/domain/global_player_service.dart';
 import 'package:pure_live/shared/platforms/current_live_room.dart';
+import 'package:pure_live/core/widgets/app_prompt_dialogs.dart';
+import 'package:pure_live/plugins/angel/site/plugin_live_site.dart';
 
 typedef StreamSourceOpener = Future<void> Function(
   String url,
@@ -615,11 +617,16 @@ class PlayerController extends GetxController {
       if (!_isLoadCurrent(loadEpoch, room, site)) return;
 
       if (playQualites.isEmpty) {
-        // 插件平台（angel_*）常常只有 RTC 拉流，接口里拿不到可直接播放的地址，
-        // 这时说「暂时没有可播放地址」比笼统的「无法读取视频信息」更接近事实。
-        final bool pluginSite = (room.platform ?? '').toLowerCase().startsWith('angel_');
-        ToastUtil.show(pluginSite ? i18nOr('angel_no_playable_source', '该直播间暂无可播放地址') : i18n('cannot_read_video_info'));
         _main.updateRoom(success: false);
+        // 插件平台（angel_*）常常只有 RTC 拉流，接口里拿不到可直接播放的地址，
+        // 这时说「暂时没有可播放地址」比笼统的「无法读取视频信息」更接近事实；
+        // 插件还给了网页地址时，再提供一个能真正看到直播的去处。
+        final bool pluginSite = (room.platform ?? '').toLowerCase().startsWith('angel_');
+        if (pluginSite) {
+          await _offerExternalPlayback(site, room, loadEpoch);
+        } else {
+          ToastUtil.show(i18n('cannot_read_video_info'));
+        }
         return;
       }
 
@@ -648,6 +655,32 @@ class PlayerController extends GetxController {
       );
       _main.updateRoom(success: false);
     }
+  }
+
+  /// 插件平台没有可播地址时，给一个可点击的去处：用应用内浏览器打开网页直播间。
+  ///
+  /// 只有插件导出了网页地址才会弹窗；拿不到地址时仍按旧行为提示一句，避免弹一个
+  /// 点了也没用的空对话框。
+  Future<void> _offerExternalPlayback(Site site, LiveRoom room, int loadEpoch) async {
+    final Object liveSite = site.liveSite;
+    final String? externalUrl = liveSite is AngelPluginLiveSite ? await liveSite.externalPlaybackUrl(room) : null;
+    if (_closed || isClosed || _main.isClosed || !_isLoadCurrent(loadEpoch, room, site)) {
+      return;
+    }
+    if (externalUrl == null || externalUrl.isEmpty) {
+      ToastUtil.show(i18nOr('angel_no_playable_source', '该直播间暂无可播放地址'));
+      return;
+    }
+    final bool open = await AppPromptDialogs.showAlertDialog(
+      i18nOr('angel_external_playback_hint', '该平台使用实时音视频（RTC）播放，内置播放器无法直接取流。可以在应用内浏览器中打开网页直播间观看。'),
+      title: i18nOr('angel_no_playable_source', '该直播间暂无可播放地址'),
+      confirm: i18nOr('angel_open_in_browser', '在浏览器中打开'),
+      cancel: i18n('cancel'),
+    );
+    if (!open || _closed || isClosed || _main.isClosed) {
+      return;
+    }
+    Get.toNamed<void>(RoutePath.kWebview, arguments: externalUrl);
   }
 
   Future<void> _setDefaultResolution(List<LivePlayQuality> playQualites, {required bool Function() isCurrent}) async {

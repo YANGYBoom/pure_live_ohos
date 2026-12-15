@@ -288,6 +288,25 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
   LiveDanmaku getDanmaku() =>
       PluginDanmaku(invoker: invoker, userIdProvider: (String roomId) => _userIds[roomId] ?? '');
 
+  /// 平台只用自建播放器（例如声网 RTC）时，接口不会给可直接播放的媒体地址。
+  /// 插件可以额外导出一个网页直播间地址，宿主据此退回应用内浏览器。
+  /// 插件没实现这个导出、或返回的东西不是 http(s) 地址，一律当作没有兜底入口。
+  Future<String?> externalPlaybackUrl(LiveRoom liveroom) async {
+    final String roomId = liveroom.roomId?.trim() ?? '';
+    if (roomId.isEmpty) {
+      return null;
+    }
+    try {
+      final Map<String, Object?> payload = await _call<Map<String, Object?>>('getExternalPlayUrl', <String, Object?>{
+        'roomId': roomId,
+      }, _asMap);
+      final String url = '${payload['url'] ?? ''}'.trim();
+      return url.startsWith('https://') || url.startsWith('http://') ? url : null;
+    } on Object {
+      return null;
+    }
+  }
+
   Future<List<PluginPlaybackDto>> _playbackFor(String roomId, {bool force = false}) async {
     if (roomId.isEmpty) {
       return const <PluginPlaybackDto>[];
