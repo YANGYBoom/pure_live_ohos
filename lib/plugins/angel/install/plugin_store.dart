@@ -94,9 +94,7 @@ class PluginStore {
           if (File('${entity.path}${Platform.pathSeparator}manifest.json').existsSync()) entity,
     ];
     dirs.sort((Directory a, Directory b) => comparePluginVersions(b, a));
-    return <String>[
-      for (final Directory dir in dirs) dir.uri.pathSegments.where((String s) => s.isNotEmpty).last,
-    ];
+    return <String>[for (final Directory dir in dirs) dir.uri.pathSegments.where((String s) => s.isNotEmpty).last];
   }
 
   /// 删除一个插件目录。调用方负责先把站点从注册表摘掉，避免运行中的会话
@@ -111,10 +109,20 @@ class PluginStore {
   /// 带版本目录按语义化版本比较：`2.0.14 > 2.0.9`，按字符串比会选错。
   /// 目录名不是数字版本（扁平布局）时退回字符串比较。
   static int comparePluginVersions(Directory a, Directory b) {
-    final List<int> left = _versionSegments(a.uri.pathSegments.where((String s) => s.isNotEmpty).last);
-    final List<int> right = _versionSegments(b.uri.pathSegments.where((String s) => s.isNotEmpty).last);
-    if (left.isEmpty || right.isEmpty) {
+    final String leftName = a.uri.pathSegments.where((String s) => s.isNotEmpty).last;
+    final String rightName = b.uri.pathSegments.where((String s) => s.isNotEmpty).last;
+    if (_versionSegments(leftName).isEmpty || _versionSegments(rightName).isEmpty) {
       return a.path.compareTo(b.path);
+    }
+    return comparePluginVersionStrings(leftName, rightName);
+  }
+
+  /// 只比较版本号字符串，调用方不必有真实目录（内置插件判断版本用）。
+  static int comparePluginVersionStrings(String a, String b) {
+    final List<int> left = _versionSegments(a);
+    final List<int> right = _versionSegments(b);
+    if (left.isEmpty || right.isEmpty) {
+      return a.compareTo(b);
     }
     final int length = left.length > right.length ? left.length : right.length;
     for (int i = 0; i < length; i++) {

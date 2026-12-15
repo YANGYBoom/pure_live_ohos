@@ -32,6 +32,7 @@ import 'package:pure_live/core/platform/windows_multi_instance_launcher.dart';
 import 'package:pure_live/core/platform/initial_room_handoff.dart';
 import 'package:pure_live/core/config/migrations/settings_upgrade_migration.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
+import 'package:pure_live/plugins/angel/install/bundled_plugins.dart';
 import 'package:pure_live/plugins/angel/runtime/angel_plugin_runtime.dart';
 import 'package:pure_live/plugins/angel/site/plugin_site_catalog.dart';
 
@@ -164,6 +165,8 @@ class AppInitializer {
   Future<void> _startAngelPlugins() async {
     try {
       final Directory pluginRoot = await AppPathManager().angelPluginsDir;
+      // 仓库里随包内置的插件先落盘，用户装好 App 就能直接看到这些平台。
+      await BundledAngelPlugins.seed(pluginRoot);
       await AngelPluginRuntime.instance.bootstrap(pluginRoot);
       final List<String> siteIds = AngelPluginCatalog.instance.handles
           .map((AngelPluginSiteHandle handle) => handle.siteId)

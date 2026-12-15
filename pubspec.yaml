@@ -345,6 +345,8 @@ flutter:
     - assets/version.json
     - assets/releases.json
     - lib/plugins/angel/runtime/bootstrap.js
+    # 随 App 内置的 Angel Live 插件包，启动时自动安装（见 bundled_plugins.dart）。
+    - assets/angellive_plugins/
     - assets/emo/images/huya/
     - assets/emo/images/douyu/
     - assets/emo/images/douyin/
