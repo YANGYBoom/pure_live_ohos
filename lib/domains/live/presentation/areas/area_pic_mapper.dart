@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:pure_live/domains/live/presentation/areas/area_cover_override_store.dart';
 import 'package:pure_live/domains/live/presentation/areas/category_artwork.dart';
 import 'package:pure_live/core/models/live_category.dart';
 import 'package:string_similarity/string_similarity.dart';
@@ -114,6 +115,32 @@ class AreaPicMapper {
       }
     }
     return bestScore >= 0.62 ? bestUrl : '';
+  }
+
+  /// 精选合集清单：按语义分组去重后的封面，供「映射合集」页面预览。
+  static List<({String label, String url})> get curatedCollections {
+    final List<({String label, String url})> result = <({String label, String url})>[];
+    final Set<String> seen = <String>{};
+    for (final _ArtworkGroup group in _artworkGroups) {
+      final String label = group.keywords.first;
+      if (!seen.add(label)) continue;
+      result.add((label: label, url: group.url));
+    }
+    return result;
+  }
+
+  /// 板块最终展示的封面。
+  ///
+  /// 平台开启了「一键替换」时优先用精选合集；否则沿用平台原图，
+  /// 平台没给图再回落到历史缓存 / 相似度匹配。
+  static String resolveCover({String? platform, String? areaName, String? areaPic}) {
+    if (AreaCoverOverrideStore.instance.prefersCurated(platform)) {
+      final String curated = matchCurated(areaName);
+      if (curated.isNotEmpty) return curated;
+    }
+    final String raw = (areaPic ?? '').trim();
+    if (raw.isNotEmpty) return raw;
+    return getPic(areaName);
   }
 
   static final Map<String, String> _hardcodedAliases = {

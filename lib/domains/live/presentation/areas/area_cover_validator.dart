@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:pure_live/core/index.dart';
+import 'package:pure_live/domains/live/presentation/areas/area_cover_override_store.dart';
 import 'package:pure_live/domains/live/presentation/areas/area_pic_mapper.dart';
 
 /// 校验平台返回的板块封面是否真的能加载。
@@ -34,6 +35,12 @@ class AreaCoverValidator {
   static Future<bool> sanitize(List<LiveArea> areas) async {
     final Map<String, List<LiveArea>> byUrl = {};
     for (final area in areas) {
+      // 平台开启了一键替换且能匹配到精选封面时，卡片直接画合集图，
+      // 平台原图不会再出现，没必要再为它发探测请求。
+      if (AreaCoverOverrideStore.instance.prefersCurated(area.platform) &&
+          AreaPicMapper.matchCurated(area.areaName).isNotEmpty) {
+        continue;
+      }
       final String url = (area.areaPic ?? '').trim();
       if (url.isEmpty) continue;
       byUrl.putIfAbsent(url, () => []).add(area);

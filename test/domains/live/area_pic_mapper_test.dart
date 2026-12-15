@@ -50,6 +50,25 @@ void main() {
       expect(AreaPicMapper.matchCurated(''), isEmpty);
       expect(AreaPicMapper.matchCurated(null), isEmpty);
     });
+
+    test('精选合集清单去重且可用', () {
+      final list = AreaPicMapper.curatedCollections;
+      expect(list.length, greaterThan(10));
+      expect(list.map((e) => e.label).toSet(), hasLength(list.length));
+      expect(list.every((e) => e.url.startsWith('http')), isTrue);
+    });
+
+    test('开启一键替换的平台优先使用精选合集封面', () {
+      const original = 'https://example.com/xiaoxinxin-pink.png';
+      final url = AreaPicMapper.resolveCover(platform: 'angel_xiaoxinxin', areaName: '音乐', areaPic: original);
+      expect(url, AreaPicMapper.matchCurated('音乐'));
+      expect(url, isNot(original));
+    });
+
+    test('未开启一键替换的平台保留平台封面', () {
+      const original = 'https://example.com/douyu-cover.png';
+      expect(AreaPicMapper.resolveCover(platform: 'douyu', areaName: '音乐', areaPic: original), original);
+    });
   });
 
   group('板块封面校验', () {

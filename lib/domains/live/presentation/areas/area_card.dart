@@ -40,11 +40,13 @@ class _AreaCardState extends State<AreaCard> {
   bool _coverFailed = false;
 
   String _getFinalUrl() {
-    if (!_coverFailed && widget.category.areaPic != null && widget.category.areaPic!.isNotEmpty) {
-      return widget.category.areaPic!;
-    }
-    final mapped = AreaPicMapper.getPic(widget.category.areaName);
-    if (mapped.isNotEmpty) return mapped;
+    // 平台开启「一键替换」时，resolveCover 会优先返回精选合集封面。
+    final String resolved = AreaPicMapper.resolveCover(
+      platform: widget.category.platform,
+      areaName: widget.category.areaName,
+      areaPic: _coverFailed ? '' : widget.category.areaPic,
+    );
+    if (resolved.isNotEmpty) return resolved;
     // 平台和内置图库都没图时，用该分类第一个直播间的封面兜底。
     return AreaPicMapper.getAutoCover(widget.category.platform, widget.category.areaId) ?? '';
   }
@@ -123,6 +125,11 @@ class _AreaCardState extends State<AreaCard> {
 
   @override
   Widget build(BuildContext context) {
+    // 「映射合集」开关切换后要立即换图，所以整张卡片订阅平台偏好。
+    return Obx(() => _buildCard(context));
+  }
+
+  Widget _buildCard(BuildContext context) {
     final displayImageUrl = normalizeNetworkImageUrl(_getFinalUrl());
     final platform = widget.category.platform;
     if (displayImageUrl.isEmpty && platform != null && platform.isNotEmpty) {

@@ -93,6 +93,14 @@ class _WebPlaybackViewState extends State<WebPlaybackView> {
 /// 落空。所以优先直接调用页面自己的处理函数，其次才在画面中央补一次点击。
 const String _autoplayScript = r'''
 (function () {
+  // 网页底部的「说点什么…」输入框和礼物按钮在纯观看场景里只会挡住画面/误触，
+  // 整条 tag_box 一起隐藏（两者是同一个横向条）。
+  if (!document.getElementById('pure-live-clean')) {
+    var style = document.createElement('style');
+    style.id = 'pure-live-clean';
+    style.textContent = '.tag_box{display:none!important;}';
+    (document.head || document.documentElement).appendChild(style);
+  }
   function videos() {
     return document.querySelectorAll('video');
   }

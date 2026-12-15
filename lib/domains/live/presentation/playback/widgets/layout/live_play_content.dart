@@ -673,6 +673,11 @@ class LivePlayContent extends StatelessWidget {
         child: Obx(() {
           final manager = GlobalPlayerService.instance.player;
           final settings = SettingsService.to.player;
+          // 网页播放（只有网页播放器能播的平台）：网页本身就是完整播放页，
+          // 让它占满整个内容区，不再保留清晰度行和空的弹幕区。
+          if (controller.state.value.room.webPlaybackUrl.isNotEmpty) {
+            return LivePlayVideo(controller: controller, expandToParent: true);
+          }
           final isPortrait = manager.isVerticalVideo.value;
           final layoutMode = settings.portraitLayoutMode;
           final narrowWindow = MediaQuery.sizeOf(context).width <= livePlayPortraitStackMaxWidth;

@@ -7,6 +7,7 @@ import 'package:pure_live/core/source_check/source_check_feature.dart';
 import 'package:pure_live/domains/iptv/presentation/iptv_page.dart';
 import 'package:pure_live/domains/live/presentation/history/history_page.dart';
 import 'package:pure_live/features/backup/backup_page.dart';
+import 'package:pure_live/features/settings/pages/area_cover_mapping_page.dart';
 import 'package:pure_live/features/settings/pages/refresh_settings_page.dart';
 import 'package:pure_live/features/settings/pages/theme_settings_page.dart';
 import 'package:pure_live/domains/wallpaper/presentation/wallpaper_page.dart';
@@ -127,6 +128,12 @@ class MyPage extends StatelessWidget {
               title: i18n('open_link'),
               subtitle: i18n('my_open_link_subtitle'),
               onTap: () => Get.toNamed(RoutePath.kToolbox),
+            ),
+            context.buildTile(
+              icon: Remix.image_line,
+              title: i18n('area_cover_mapping_title'),
+              subtitle: i18n('area_cover_mapping_subtitle'),
+              onTap: () => Get.to(() => const AreaCoverMappingPage()),
             ),
             context.buildTile(
               icon: Remix.cloud_line,

@@ -1,6 +1,7 @@
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/source_check/source_check_result_store.dart';
 import 'package:pure_live/domains/live/presentation/areas/category_artwork.dart';
+import 'package:pure_live/domains/live/presentation/areas/area_pic_mapper.dart';
 import 'package:pure_live/domains/live/presentation/area_rooms/area_rooms_controller.dart';
 import 'package:pure_live/core/network/image_cache_manager.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
@@ -189,7 +190,9 @@ class _FavoriteAreaFloatingButtonState extends State<FavoriteAreaFloatingButton>
     final rawAreaName = area.areaName?.trim() ?? '';
     final displayName = rawAreaName.isEmpty ? i18n('unnamed_area') : rawAreaName;
     final firstChar = String.fromCharCode(displayName.runes.first);
-    final pictureUrl = normalizeNetworkImageUrl(area.areaPic);
+    final pictureUrl = normalizeNetworkImageUrl(
+      AreaPicMapper.resolveCover(platform: area.platform, areaName: area.areaName, areaPic: area.areaPic),
+    );
     final bool hasPic = pictureUrl.isNotEmpty;
 
     return Container(
