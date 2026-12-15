@@ -21,10 +21,12 @@ enum HomeMenu {
   bool get isPinned => this == HomeMenu.settings;
 
   /// Mobile keeps legacy ids and ordering, with recording available in My page.
+  /// 浏览器是可选栏目，默认不出现在底栏。
   static List<String> get defaultIds => values.where((menu) => menu != browser).map((menu) => menu.id).toList();
 
   static List<String> mobileIds(Iterable<String> savedIds) {
     final ids = savedIds.where((id) => fromId(id) != null && id != record.id && id != settings.id).toSet().toList();
+    // 只剩可选栏目时仍要有内容页签，回退到热门。
     if (ids.isEmpty || ids.every((id) => id == browser.id)) ids.add(popular.id);
     return [...ids, settings.id];
   }

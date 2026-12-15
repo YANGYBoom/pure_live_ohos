@@ -22,12 +22,7 @@ class ThemeSettingsPage extends GetView<SettingsService> {
       appBar: AppBar(title: Text(i18n("theme_customization"))),
       body: ListView(
         physics: const PureLiveScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          16,
-          12,
-          16,
-          MediaQuery.paddingOf(context).bottom + 24,
-        ),
+        padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.paddingOf(context).bottom + 24),
         children: [
           Container(
             padding: const EdgeInsets.all(16),
@@ -38,9 +33,7 @@ class ThemeSettingsPage extends GetView<SettingsService> {
                 end: Alignment.bottomRight,
                 colors: [
                   theme.colorScheme.primaryContainer,
-                  theme.colorScheme.surfaceContainerHighest.withValues(
-                    alpha: 0.72,
-                  ),
+                  theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.72),
                 ],
               ),
             ),
@@ -53,11 +46,7 @@ class ThemeSettingsPage extends GetView<SettingsService> {
                     color: theme.colorScheme.surface.withValues(alpha: 0.72),
                     borderRadius: BorderRadius.circular(15),
                   ),
-                  child: Icon(
-                    Remix.palette_line,
-                    color: theme.colorScheme.primary,
-                    size: 24,
-                  ),
+                  child: Icon(Remix.palette_line, color: theme.colorScheme.primary, size: 24),
                 ),
                 const SizedBox(width: 13),
                 Expanded(
@@ -66,24 +55,17 @@ class ThemeSettingsPage extends GetView<SettingsService> {
                     children: [
                       Text(
                         i18n('theme_customization'),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         i18n('theme_customization_desc'),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
                 ),
-                Icon(
-                  Icons.auto_awesome_rounded,
-                  color: theme.colorScheme.primary.withValues(alpha: 0.8),
-                ),
+                Icon(Icons.auto_awesome_rounded, color: theme.colorScheme.primary.withValues(alpha: 0.8)),
               ],
             ),
           ),
@@ -115,17 +97,12 @@ class ThemeSettingsPage extends GetView<SettingsService> {
                       .toList(),
                   selected: <String>{selectedMode},
                   onSelectionChanged: (selection) {
-                    if (selection.isNotEmpty)
-                      controller.theme.changeThemeMode(selection.first);
+                    if (selection.isNotEmpty) controller.theme.changeThemeMode(selection.first);
                   },
                   style: SegmentedButton.styleFrom(
                     selectedBackgroundColor: theme.colorScheme.primaryContainer,
-                    selectedForegroundColor:
-                        theme.colorScheme.onPrimaryContainer,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 10,
-                    ),
+                    selectedForegroundColor: theme.colorScheme.onPrimaryContainer,
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 10),
                   ),
                 );
               }),
@@ -172,21 +149,15 @@ class ThemeSettingsPage extends GetView<SettingsService> {
                 onTap: () => Get.to(() => const LoadingStyleSettingsPage()),
                 stackTrailingOnNarrow: true,
                 trailing: Obx(() {
-                  final String currentKey =
-                      SettingsService.to.theme.resolvedLoadingStyle;
-                  final String style =
-                      AppConsts.loadingStyleKeys.contains(currentKey)
+                  final String currentKey = SettingsService.to.theme.resolvedLoadingStyle;
+                  final String style = AppConsts.loadingStyleKeys.contains(currentKey)
                       ? currentKey
                       : AppConsts.defaultLoadingStyleKey;
-                  final String displayName = i18n(
-                    AppConsts.loadingStyleLabel(style),
-                  );
+                  final String displayName = i18n(AppConsts.loadingStyleLabel(style));
 
                   return Text(
                     displayName,
-                    style: AppTextStyles.t13.copyWith(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
+                    style: AppTextStyles.t13.copyWith(color: Theme.of(context).colorScheme.outline),
                   );
                 }),
               ),
@@ -278,8 +249,7 @@ class ThemeSettingsPage extends GetView<SettingsService> {
                 value: SettingsService.to.font.textScaleFactor.v,
                 min: FontSettingsController.minTextScaleFactor,
                 max: FontSettingsController.maxTextScaleFactor,
-                displayValue: SettingsService.to.font.textScaleFactor.v
-                    .toStringAsFixed(2),
+                displayValue: SettingsService.to.font.textScaleFactor.v.toStringAsFixed(2),
                 onChanged: (val) {
                   SettingsService.to.font.textScaleFactor.v = val;
                 },
@@ -289,10 +259,7 @@ class ThemeSettingsPage extends GetView<SettingsService> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Align(
                 alignment: Alignment.center,
-                child: Text(
-                  i18n("text_size_preview"),
-                  style: TextStyle(color: theme.colorScheme.outline),
-                ),
+                child: Text(i18n("text_size_preview"), style: TextStyle(color: theme.colorScheme.outline)),
               ),
             ),
           ]),
@@ -308,10 +275,7 @@ class ThemeSettingsPage extends GetView<SettingsService> {
       builder: (context) => ThemeChoiceDialog<String>(
         title: i18n('change_theme_mode'),
         value: SettingsService.to.theme.resolvedThemeModeName,
-        items: {
-          for (final name in AppConsts.themeModes.keys)
-            name: i18n(AppConsts.themeModeI18n[name]!),
-        },
+        items: {for (final name in AppConsts.themeModes.keys) name: i18n(AppConsts.themeModeI18n[name]!)},
       ),
     );
     if (value != null) SettingsService.to.theme.changeThemeMode(value);
@@ -325,11 +289,7 @@ class ThemeSettingsPage extends GetView<SettingsService> {
       initialColor: initialColor,
       title: i18n('theme_color'),
       enableOpacity: false,
-      labels: buildAppColorPickerLabels(
-        translate: (key) => i18n(key),
-        isChinese: isZh,
-        enableOpacity: false,
-      ),
+      labels: buildAppColorPickerLabels(translate: (key) => i18n(key), isChinese: isZh, enableOpacity: false),
       customColorSwatchesAndNames: AppConsts.colorsNameMap,
       onColorChanged: (Color color) {
         SettingsService.to.theme.themeColorSwitch.v = color.hex;
@@ -361,8 +321,7 @@ class ThemeSettingsPage extends GetView<SettingsService> {
       title: i18n("cross_axis_spacing"),
       hintText: i18n("cross_axis_spacing_subtitle"),
       currentValue: SettingsService.to.theme.resolvedCrossAxisSpacing,
-      onSelected: (value) =>
-          SettingsService.to.theme.crossAxisSpacing.v = value,
+      onSelected: (value) => SettingsService.to.theme.crossAxisSpacing.v = value,
     );
   }
 
@@ -385,23 +344,14 @@ class ThemeSettingsPage extends GetView<SettingsService> {
   }) async {
     final selectedValue = await showDialog<double>(
       context: context,
-      builder: (context) => ThemeSpacingDialog(
-        title: title,
-        hintText: hintText,
-        currentValue: currentValue,
-      ),
+      builder: (context) => ThemeSpacingDialog(title: title, hintText: hintText, currentValue: currentValue),
     );
     if (selectedValue != null) onSelected(selectedValue);
   }
 }
 
 class ThemeChoiceDialog<T> extends StatelessWidget {
-  const ThemeChoiceDialog({
-    super.key,
-    required this.title,
-    required this.value,
-    required this.items,
-  });
+  const ThemeChoiceDialog({super.key, required this.title, required this.value, required this.items});
 
   final String title;
   final T value;
@@ -410,29 +360,17 @@ class ThemeChoiceDialog<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mediaQuery = MediaQuery.of(context);
-    final compact =
-        mediaQuery.size.width < 420 || mediaQuery.textScaler.scale(13) > 18;
+    final compact = mediaQuery.size.width < 420 || mediaQuery.textScaler.scale(13) > 18;
 
     return Dialog(
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: compact ? 12 : 40,
-        vertical: 24,
-      ),
+      insetPadding: EdgeInsets.symmetric(horizontal: compact ? 12 : 40, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 400,
-          maxHeight: mediaQuery.size.height - 48,
-        ),
+        constraints: BoxConstraints(maxWidth: 400, maxHeight: mediaQuery.size.height - 48),
         child: SingleChildScrollView(
           key: const ValueKey('theme-choice-dialog-scroll'),
           physics: const ClampingScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(
-            compact ? 12 : 20,
-            20,
-            compact ? 12 : 20,
-            12,
-          ),
+          padding: EdgeInsets.fromLTRB(compact ? 12 : 20, 20, compact ? 12 : 20, 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -444,8 +382,7 @@ class ThemeChoiceDialog<T> extends StatelessWidget {
                   child: Text(
                     title,
                     key: const ValueKey('theme-choice-dialog-title'),
-                    style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ),
               ),
@@ -460,10 +397,7 @@ class ThemeChoiceDialog<T> extends StatelessWidget {
                   children: items.entries.map((entry) {
                     return RadioListTile<T>(
                       key: ValueKey('theme-choice-${entry.key}'),
-                      title: Tooltip(
-                        message: entry.value,
-                        child: Text(entry.value),
-                      ),
+                      title: Tooltip(message: entry.value, child: Text(entry.value)),
                       value: entry.key,
                       activeColor: Theme.of(context).colorScheme.primary,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
@@ -485,19 +419,13 @@ abstract final class ThemeSpacingPolicy {
 
   static double? tryParse(String rawValue) {
     final value = double.tryParse(rawValue.trim());
-    if (value == null || !value.isFinite || value < min || value > max)
-      return null;
+    if (value == null || !value.isFinite || value < min || value > max) return null;
     return value;
   }
 }
 
 class ThemeSpacingDialog extends StatefulWidget {
-  const ThemeSpacingDialog({
-    super.key,
-    required this.title,
-    required this.hintText,
-    required this.currentValue,
-  });
+  const ThemeSpacingDialog({super.key, required this.title, required this.hintText, required this.currentValue});
 
   final String title;
   final String hintText;
@@ -517,8 +445,7 @@ class _ThemeSpacingDialogState extends State<ThemeSpacingDialog> {
   @override
   void initState() {
     super.initState();
-    _selectedValue =
-        ThemeSpacingPolicy.tryParse(_format(widget.currentValue)) ?? 6;
+    _selectedValue = ThemeSpacingPolicy.tryParse(_format(widget.currentValue)) ?? 6;
     _textController = TextEditingController(text: _format(_selectedValue));
   }
 
@@ -528,9 +455,7 @@ class _ThemeSpacingDialogState extends State<ThemeSpacingDialog> {
     super.dispose();
   }
 
-  String _format(double value) => value == value.truncateToDouble()
-      ? value.toInt().toString()
-      : value.toString();
+  String _format(double value) => value == value.truncateToDouble() ? value.toInt().toString() : value.toString();
 
   void _select(double value) {
     setState(() {
@@ -544,13 +469,8 @@ class _ThemeSpacingDialogState extends State<ThemeSpacingDialog> {
   }
 
   void _step(double delta) {
-    final parsed =
-        ThemeSpacingPolicy.tryParse(_textController.text) ?? _selectedValue;
-    _select(
-      (parsed + delta)
-          .clamp(ThemeSpacingPolicy.min, ThemeSpacingPolicy.max)
-          .toDouble(),
-    );
+    final parsed = ThemeSpacingPolicy.tryParse(_textController.text) ?? _selectedValue;
+    _select((parsed + delta).clamp(ThemeSpacingPolicy.min, ThemeSpacingPolicy.max).toDouble());
   }
 
   void _submit() {
@@ -565,21 +485,14 @@ class _ThemeSpacingDialogState extends State<ThemeSpacingDialog> {
   @override
   Widget build(BuildContext context) {
     final mediaQuery = MediaQuery.of(context);
-    final compact =
-        mediaQuery.size.width < 420 || mediaQuery.textScaler.scale(13) > 18;
+    final compact = mediaQuery.size.width < 420 || mediaQuery.textScaler.scale(13) > 18;
     final theme = Theme.of(context);
 
     return Dialog(
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: compact ? 12 : 40,
-        vertical: 24,
-      ),
+      insetPadding: EdgeInsets.symmetric(horizontal: compact ? 12 : 40, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 400,
-          maxHeight: mediaQuery.size.height - 48,
-        ),
+        constraints: BoxConstraints(maxWidth: 400, maxHeight: mediaQuery.size.height - 48),
         child: SingleChildScrollView(
           key: const ValueKey('theme-spacing-dialog-scroll'),
           physics: const ClampingScrollPhysics(),
@@ -593,9 +506,7 @@ class _ThemeSpacingDialogState extends State<ThemeSpacingDialog> {
                 child: Text(
                   widget.title,
                   key: const ValueKey('theme-spacing-dialog-title'),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                 ),
               ),
               const SizedBox(height: 16),
@@ -609,9 +520,7 @@ class _ThemeSpacingDialogState extends State<ThemeSpacingDialog> {
                     selected: value == _selectedValue,
                     showCheckmark: false,
                     side: BorderSide.none,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     onSelected: (selected) {
                       if (selected) _select(value);
                     },
@@ -619,28 +528,15 @@ class _ThemeSpacingDialogState extends State<ThemeSpacingDialog> {
                 }).toList(),
               ),
               const SizedBox(height: 20),
-              Text(
-                widget.hintText,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
+              Text(widget.hintText, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500)),
               const SizedBox(height: 8),
               TextField(
                 key: const ValueKey('theme-spacing-input'),
                 controller: _textController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                  signed: false,
-                ),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: false),
                 decoration: InputDecoration(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 14,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                   errorText: _errorText,
                   errorMaxLines: 3,
                   suffixIcon: Column(

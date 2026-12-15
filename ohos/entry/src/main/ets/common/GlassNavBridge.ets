@@ -18,6 +18,7 @@ export const GLASS_NAV_SELECTED_KEY: string = 'glassNavSelected';
 export const GLASS_NAV_VISIBLE_KEY: string = 'glassNavVisible';
 export const GLASS_NAV_DARK_KEY: string = 'glassNavDark';
 export const GLASS_NAV_PRIMARY_COLOR_KEY: string = 'glassNavPrimaryColor';
+export const GLASS_NAV_VIEWPORT_WIDTH_KEY: string = 'glassNavViewportWidth';
 
 export interface GlassNavItem {
   key: string;
@@ -30,6 +31,7 @@ interface ConfigurePayload {
   visible: boolean;
   isDarkTheme: boolean;
   primaryColor: string;
+  viewportWidth: number;
 }
 
 interface SelectedPayload {
@@ -98,8 +100,11 @@ export class GlassNavBridge {
       const primaryColor: string = payload.primaryColor === undefined || payload.primaryColor === null
         ? '#FF3478A8' : payload.primaryColor;
       AppStorage.setOrCreate<string>(GLASS_NAV_PRIMARY_COLOR_KEY, primaryColor);
-      hilog.info(DOMAIN, TAG, 'configure items=%{public}d selected=%{public}d visible=%{public}s', items.length,
-        payload.selected, payload.visible ? 'on' : 'off');
+      const viewportWidth: number = payload.viewportWidth === undefined || payload.viewportWidth === null
+        ? 360 : payload.viewportWidth;
+      AppStorage.setOrCreate<number>(GLASS_NAV_VIEWPORT_WIDTH_KEY, viewportWidth);
+      hilog.info(DOMAIN, TAG, 'configure items=%{public}d selected=%{public}d visible=%{public}s width=%{public}d', items.length,
+        payload.selected, payload.visible ? 'on' : 'off', viewportWidth);
     } catch (error) {
       hilog.error(DOMAIN, TAG, 'configure failed: %{public}s', (error as Error).message);
     }

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -28,15 +27,30 @@ class GlassNavBar {
 
   static const MethodChannel _channel = MethodChannel('pure_live/glass_nav');
 
-  /// 与 ArkTS 侧 `BAR_HEIGHT` 对齐。
-  static const double barHeight = 56;
+  /// 与 ArkTS 侧 `BAR_HEIGHT` 对齐的基准高度（1× 档位）。
+  static const double _baseBarHeight = 56;
 
   /// 胶囊与屏幕底边的间距（ArkTS 侧 `BOTTOM_MARGIN`）。
   static const double bottomMargin = 16;
 
-  /// 列表内容需要多留的底部高度：胶囊上沿（56+16）+ 呼吸余量。
-  /// 内容本身要能从胶囊下方滚过去，否则玻璃背后永远是纯色，看不出材质。
-  static const double contentInset = barHeight + bottomMargin + 16;
+  /// 最近一次下推的窗口宽度（vp）。
+  static double _viewportWidth = 360;
+
+  /// 宽屏（Pura X 内屏 / 折叠屏展开）放大档位，必须与 ArkTS 侧保持一致。
+  static double get scale {
+    if (_viewportWidth >= 840) return 1.3;
+    if (_viewportWidth >= 600) return 1.18;
+    return 1;
+  }
+
+  static double get barHeight => (_baseBarHeight * scale).roundToDouble();
+
+  /// 列表内容需要多留的底部高度：胶囊上沿 + 呼吸余量。
+  ///
+  /// 固定按移动端最宽档位计算，不随首帧下推的视口宽度抖动：底栏浮在 Flutter
+  /// 之上，滚动区内边距忽大忽小会让最后一行上下跳。手机上多留的 10vp 藏在
+  /// 胶囊背后，看不出来。
+  static double get contentInset => (_baseBarHeight * 1.18).roundToDouble() + bottomMargin + 16;
 
   /// 原生底栏被点击时回调（参数是下推时 items 的下标）。
   static void Function(int index)? onSelected;
@@ -74,8 +88,10 @@ class GlassNavBar {
     bool visible = true,
     bool isDarkTheme = false,
     Color primaryColor = const Color(0xFF3478A8),
+    double viewportWidth = 0,
   }) async {
     if (!isSupported) return;
+    if (viewportWidth > 0) _viewportWidth = viewportWidth;
     await _ensureHandler();
     final String payload = jsonEncode(<String, dynamic>{
       'items': items.map((GlassNavItem item) => item.toJson()).toList(),
@@ -83,6 +99,7 @@ class GlassNavBar {
       'visible': visible,
       'isDarkTheme': isDarkTheme,
       'primaryColor': '#${primaryColor.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase()}',
+      'viewportWidth': _viewportWidth,
     });
     if (payload == _lastPayload) return;
     _lastPayload = payload;
@@ -107,10 +124,7 @@ class GlassNavBar {
     if (!isSupported) return;
     await _ensureHandler();
     try {
-      await _channel.invokeMethod<void>(
-        'setSelected',
-        jsonEncode(<String, dynamic>{'selected': selectedIndex}),
-      );
+      await _channel.invokeMethod<void>('setSelected', jsonEncode(<String, dynamic>{'selected': selectedIndex}));
     } on PlatformException catch (error) {
       debugPrint('GlassNavBar.setSelected failed: ${error.message}');
     }
@@ -121,10 +135,7 @@ class GlassNavBar {
     if (!isSupported) return;
     await _ensureHandler();
     try {
-      await _channel.invokeMethod<void>(
-        'setVisible',
-        jsonEncode(<String, dynamic>{'visible': visible}),
-      );
+      await _channel.invokeMethod<void>('setVisible', jsonEncode(<String, dynamic>{'visible': visible}));
     } on PlatformException catch (error) {
       debugPrint('GlassNavBar.setVisible failed: ${error.message}');
     }

@@ -104,21 +104,21 @@ WebView 自行推进 Promise 微任务；插件脚本仍在入口调用前按 ma
   `/api/plugins` 目录 / `angellive://install-source` 深链）、**SHA-256 校验**。
   未做：同名平台的内置/插件二选一。
 
-## 在线插件源（2026-12 实测）
+## 在线插件源（2026-12 更新）
 
-`https://plugins.carsonn.works` 是现在可用的 Angel Live 插件目录：
+官方源 `https://plugins.carsonn.works` 已下线（SSL 握手失败 / 超时），当前改用社区
+仍在维护的替代源，内置清单见
+`lib/plugins/angel/install/recommended_sources.dart`（管理页「推荐插件源」直接点选）。
 
-- `GET /api/plugins`：20 个插件的元数据（版本、能力、`sha256`、`auth`），但**不带
-  `zipURL`**，只能用来列清单；
-- `POST /api/sources {"pluginIds":[...]}` → `sourceURL`（`/s/<key>.json`），里面的
-  `plugins[].zipURL / zipURLs` 才是安装地址，`sha256` 与目录一致；
-- 正式包的直链规则是 `/zips/<pluginId>/<version>.zip?sha256=…`，`AngelRemoteSource`
-  只对 `carsonn.works` 这个域名做根地址自动补链；其它服务器要求源 JSON 自带 zip 地址。
-
-管理页「在线插件源」接受：站点根地址、`/s/<key>.json`、完整 `angellive://install-source`
-深链，以及只有 key 的官方短链。读取成功的地址会存进 `angelPluginSources`（最多 20 条，
-新的在前），下次打开直接点选，也可以逐条删除。下载后先校验 SHA-256，再走本地 ZIP
-同一套安装流程。
+- 源 JSON 统一为 `plugins[].zipURL / zipURLs` 结构：`zipURL` / `zipURLs` 是安装包
+  直链，`sha256` 用于下载后校验。
+- `AngelRemoteSource.load` 支持镜像回退：GitHub 原始地址失败时自动追加
+  `ghfast.top` / `gh-proxy.com` 前缀或改走 jsDelivr；推荐源里 GitHub Pages 的分发地址
+  另带 jsDelivr 备用。
+- 管理页「在线插件源」接受：安装源 JSON（`…/plugins.json`）、站点根地址、
+  完整 `angellive://install-source?source=<完整 URL>` 深链。读取成功的地址会存进
+  `angelPluginSources`（最多 20 条，新的在前），下次打开直接点选，也可以逐条删除。
+  下载后先校验 SHA-256，再走本地 ZIP 同一套安装流程。
 
 ## 鸿蒙运行边界
 

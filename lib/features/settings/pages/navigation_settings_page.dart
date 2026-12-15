@@ -12,7 +12,13 @@ class NavigationSettingsPage extends StatelessWidget {
     final theme = Theme.of(context);
 
     final isMobile = MediaQuery.sizeOf(context).width <= 680;
-    final allMenus = [HomeMenu.popular, HomeMenu.areas, HomeMenu.favorites, HomeMenu.browser, if (!isMobile) HomeMenu.record];
+    final allMenus = [
+      HomeMenu.popular,
+      HomeMenu.areas,
+      HomeMenu.favorites,
+      HomeMenu.browser,
+      if (!isMobile) HomeMenu.record,
+    ];
 
     return Scaffold(
       appBar: AppBar(title: Text(i18n("navigation_display_settings"))),

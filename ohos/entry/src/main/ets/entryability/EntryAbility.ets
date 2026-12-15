@@ -6,6 +6,8 @@ import { UrlOpenBridge } from '../common/UrlOpenBridge';
 import { PlaybackSessionBridge } from '../common/PlaybackSessionBridge';
 import { LaunchOverlayBridge } from '../common/LaunchOverlayBridge';
 import { SystemBackBridge } from '../common/SystemBackBridge';
+import { VideoFilePickerBridge } from '../common/VideoFilePickerBridge';
+import { FileImportBridge } from '../common/FileImportBridge';
 
 export default class EntryAbility extends FlutterAbility {
   configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -22,5 +24,8 @@ export default class EntryAbility extends FlutterAbility {
     LaunchOverlayBridge.getInstance().attach(flutterEngine)
     // 返回键：Index 的 onBackPress 转发给 Dart，由播放页/路由决定语义。
     SystemBackBridge.getInstance().attach(flutterEngine)
+    VideoFilePickerBridge.getInstance().attach(flutterEngine, this.context)
+    // 书签/密码导入：系统文件选择器读取文本内容。
+    FileImportBridge.getInstance().attach(flutterEngine, this.context)
   }
 }

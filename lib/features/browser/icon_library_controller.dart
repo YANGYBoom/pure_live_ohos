@@ -227,7 +227,6 @@ class IconLibraryController extends GetxController {
     return uri.replace(path: '${path.substring(0, path.length - 3)}.json').toString();
   }
 
-
   static String _stripBom(String text) => text.startsWith('\uFEFF') ? text.substring(1) : text;
 
   static _ParsedLibrary _parse(dynamic decoded, Uri base) {

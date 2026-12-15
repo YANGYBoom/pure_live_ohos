@@ -142,8 +142,7 @@ class AppInitializer {
     // startup. Deferring it until after the first frame reintroduced the
     // upstream-recorded I/O failure on the first recording attempt. Keep this
     // non-blocking; FFmpegService awaits the same idempotent future at use.
-    if (!PlatformUtils.isOhos &&
-        shouldStartRecorderPrewarmImmediately(mobile: PlatformUtils.isMobile)) {
+    if (!PlatformUtils.isOhos && shouldStartRecorderPrewarmImmediately(mobile: PlatformUtils.isMobile)) {
       _startFFmpegPrewarm();
     }
     _initSmartDialog();

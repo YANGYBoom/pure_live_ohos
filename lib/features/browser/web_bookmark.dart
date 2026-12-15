@@ -32,11 +32,22 @@ class WebBookmark {
     'group': group,
     'createdAt': createdAt.toIso8601String(),
   };
+
+  WebBookmark copyWith({String? title, String? url, String? favicon, String? group}) => WebBookmark(
+    id: id,
+    title: title ?? this.title,
+    url: url ?? this.url,
+    favicon: favicon ?? this.favicon,
+    group: group ?? this.group,
+    createdAt: createdAt,
+  );
 }
 
 String normalizeBookmarkUrl(String url) {
   final uri = Uri.tryParse(url.trim());
   if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https') || uri.host.isEmpty) return url.trim();
-  final normalized = uri.replace(fragment: '').replace(path: uri.path == '/' ? '' : uri.path);
-  return normalized.toString();
+  final normalized = uri.replace(path: uri.path == '/' ? '' : uri.path).toString();
+  // replace(fragment: '') 会留下结尾的 '#'，这里直接按片段分隔符截断。
+  final hashIndex = normalized.indexOf('#');
+  return hashIndex < 0 ? normalized : normalized.substring(0, hashIndex);
 }

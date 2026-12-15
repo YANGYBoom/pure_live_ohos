@@ -4,6 +4,7 @@ import 'package:pure_live/app/router/navigation_observer.dart';
 import 'package:pure_live/core/consts/app_consts.dart';
 import 'package:pure_live/core/platform/glass_nav_bar.dart';
 import 'package:pure_live/core/player/presentation/popup_route_tracker.dart';
+import 'package:pure_live/features/browser/browser_controller.dart';
 
 /// 手机端首页外壳。
 ///
@@ -34,6 +35,7 @@ class _HomeMobileViewState extends State<HomeMobileView> {
   /// 就再也不会推 true，底栏会一直消失到下一次进出直播间。首帧无条件推一次。
   bool _synced = false;
   Worker? _popupWorker;
+  Worker? _browserWorker;
 
   @override
   void initState() {
@@ -44,6 +46,7 @@ class _HomeMobileViewState extends State<HomeMobileView> {
       GlassNavBar.resetCache();
       LiveRouteObserver.homeCovered.addListener(_syncVisibility);
       _popupWorker = ever(PopupRouteTracker.openPopups, (_) => _syncVisibility());
+      _browserWorker = ever(BrowserController.isShowingWebsite, (_) => _syncVisibility());
       WidgetsBinding.instance.addPostFrameCallback((_) => _syncVisibility());
     }
   }
@@ -53,6 +56,7 @@ class _HomeMobileViewState extends State<HomeMobileView> {
     if (GlassNavBar.isSupported) {
       LiveRouteObserver.homeCovered.removeListener(_syncVisibility);
       _popupWorker?.dispose();
+      _browserWorker?.dispose();
       GlassNavBar.onSelected = null;
       GlassNavBar.setVisible(false);
     }
@@ -67,6 +71,7 @@ class _HomeMobileViewState extends State<HomeMobileView> {
     final bool visible = shouldShowHomeGlassNavBar(
       homeCovered: LiveRouteObserver.homeCovered.value,
       openPopupCount: PopupRouteTracker.openPopups.value,
+      browserShowingWebsite: BrowserController.isShowingWebsite.value,
     );
     if (visible == _visible && _synced) return;
     _visible = visible;
@@ -209,6 +214,7 @@ class _HomeMobileViewState extends State<HomeMobileView> {
           visible: visible,
           isDarkTheme: Theme.of(context).brightness == Brightness.dark,
           primaryColor: Theme.of(context).colorScheme.primary,
+          viewportWidth: MediaQuery.sizeOf(context).width,
         );
       });
 

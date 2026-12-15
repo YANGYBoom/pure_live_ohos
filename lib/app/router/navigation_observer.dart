@@ -10,7 +10,8 @@ import 'package:pure_live/core/player/kernel/player_kernel_service.dart';
 import 'package:pure_live/core/perf/trace_log.dart';
 import 'package:pure_live/core/player/presentation/fullscreen_window.dart' show WindowService;
 import 'package:pure_live/domains/live/presentation/playback/controllers/live_play_controller.dart';
-import 'package:pure_live/domains/live/presentation/playback/widgets/layout/live_play_video.dart' show shouldFloatAfterLivePlayExit;
+import 'package:pure_live/domains/live/presentation/playback/widgets/layout/live_play_video.dart'
+    show shouldFloatAfterLivePlayExit;
 import 'package:pure_live/domains/live/domain/global_player_service.dart';
 
 class LiveRouteObserver extends RouteObserver<PageRoute<dynamic>> {
@@ -245,4 +246,3 @@ class LiveRouteObserver extends RouteObserver<PageRoute<dynamic>> {
     }
   }
 }
-

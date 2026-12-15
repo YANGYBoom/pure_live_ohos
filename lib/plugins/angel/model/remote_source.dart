@@ -93,21 +93,37 @@ class AngelRemotePlugin {
 class AngelRemoteSource {
   const AngelRemoteSource({required this.name, required this.url, required this.plugins});
 
-  static const String _officialSourceOrigin = 'https://plugins.carsonn.works';
+  /// GitHub 原始地址的通用镜像前缀，按顺序尝试。
+  static const List<String> _defaultMirrorPrefixes = <String>['https://ghfast.top/', 'https://gh-proxy.com/'];
 
   final String name;
   final String url;
   final List<AngelRemotePlugin> plugins;
 
-  List<AngelRemotePlugin> get installable =>
-      plugins.where((AngelRemotePlugin plugin) => plugin.canInstall).toList();
+  List<AngelRemotePlugin> get installable => plugins.where((AngelRemotePlugin plugin) => plugin.canInstall).toList();
 
   /// 支持三种输入：
   /// - 安装源 JSON：`https://…/s/xxxx.json`
   /// - 目录接口：`https://…/api/plugins` 或站点根地址（会自动补 `/api/plugins`）
   /// - 深链：`angellive://install-source?source=<urlencoded URL>`
-  static Future<AngelRemoteSource> load(String input, {Dio? dio}) async {
+  ///
+  /// 读取失败时会自动尝试镜像：GitHub 原始地址追加 `ghfast.top` / `gh-proxy.com`
+  /// 前缀或改走 jsDelivr，[extraMirrors] 里的地址则按顺序追加在首选地址之后。
+  static Future<AngelRemoteSource> load(String input, {Dio? dio, List<String> extraMirrors = const <String>[]}) async {
     final Uri uri = _resolveInput(input);
+    final List<Uri> candidates = _candidateUris(uri, extraMirrors);
+    Object? lastError;
+    for (final Uri candidate in candidates) {
+      try {
+        return await _loadOne(candidate, dio, uri.toString());
+      } on Object catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError ?? const FormatException('插件源加载失败');
+  }
+
+  static Future<AngelRemoteSource> _loadOne(Uri uri, Dio? dio, String displayUrl) async {
     final Dio client = dio ?? Dio();
     final Response<dynamic> response = await client.get<dynamic>(
       uri.toString(),
@@ -127,15 +143,51 @@ class AngelRemoteSource {
     }
     final List<AngelRemotePlugin> plugins = <AngelRemotePlugin>[
       for (final Object? raw in rawPlugins)
-        if (AngelRemotePlugin.tryParse(raw, sourceBase: uri) != null)
-          AngelRemotePlugin.tryParse(raw, sourceBase: uri)!,
+        if (AngelRemotePlugin.tryParse(raw, sourceBase: uri) != null) AngelRemotePlugin.tryParse(raw, sourceBase: uri)!,
     ]..sort((AngelRemotePlugin a, AngelRemotePlugin b) => a.pluginId.compareTo(b.pluginId));
     final String name = '${decoded['sourceName'] ?? ''}'.trim();
-    return AngelRemoteSource(
-      name: name.isEmpty ? uri.host : name,
-      url: uri.toString(),
-      plugins: plugins,
-    );
+    return AngelRemoteSource(name: name.isEmpty ? uri.host : name, url: displayUrl, plugins: plugins);
+  }
+
+  /// 生成按优先级排列的候选地址：首选地址 → [extraMirrors] → 自动镜像。
+  static List<Uri> _candidateUris(Uri uri, List<String> extraMirrors) {
+    final List<Uri> result = <Uri>[];
+    void add(Uri? value) {
+      if (value == null) {
+        return;
+      }
+      final String text = value.toString();
+      if (result.any((Uri item) => item.toString() == text)) {
+        return;
+      }
+      result.add(value);
+    }
+
+    add(uri);
+    for (final String mirror in extraMirrors) {
+      final String trimmed = mirror.trim();
+      if (trimmed.isEmpty) {
+        continue;
+      }
+      final Uri? parsed = Uri.tryParse(trimmed);
+      if (parsed != null && (parsed.scheme == 'http' || parsed.scheme == 'https')) {
+        add(parsed);
+      }
+    }
+    final String host = uri.host.toLowerCase();
+    final String full = uri.toString();
+    if (host == 'raw.githubusercontent.com' || host == 'github.com') {
+      for (final String prefix in _defaultMirrorPrefixes) {
+        add(Uri.tryParse('$prefix$full'));
+      }
+    }
+    // raw.githubusercontent.com/<owner>/<repo>/<ref>/<path> → jsDelivr 镜像。
+    if (host == 'raw.githubusercontent.com' && uri.pathSegments.length >= 4) {
+      final List<String> segments = uri.pathSegments;
+      final String path = segments.sublist(3).join('/');
+      add(Uri.tryParse('https://cdn.jsdelivr.net/gh/${segments[0]}/${segments[1]}@${segments[2]}/$path'));
+    }
+    return result;
   }
 
   static Uri _resolveInput(String input) {
@@ -153,11 +205,8 @@ class AngelRemoteSource {
       if (value.startsWith('http://') || value.startsWith('https://')) {
         return Uri.parse(value);
       }
-      if (RegExp(r'^[A-Za-z0-9_-]{4,64}$').hasMatch(value)) {
-        // 官方短链只有 key，站点固定；完整深链仍然优先，不受这里影响。
-        return Uri.parse('$_officialSourceOrigin/s/$value.json');
-      }
-      throw const FormatException('短链安装源需要先展开成完整 URL');
+      // 官方站点 plugins.carsonn.works 已下线，裸 key 短链无法再展开。
+      throw const FormatException('短链安装源需要先展开成完整 URL（官方站点已下线）');
     }
     final Uri? parsed = Uri.tryParse(trimmed);
     if (parsed == null) {
@@ -172,7 +221,12 @@ class AngelRemoteSource {
         return parsed;
       }
       // 站点根地址：官方目录接口。注意它通常不带 zipURL，只适合看有哪些插件。
-      return Uri(scheme: parsed.scheme, host: parsed.host, port: parsed.hasPort ? parsed.port : null, path: '/api/plugins');
+      return Uri(
+        scheme: parsed.scheme,
+        host: parsed.host,
+        port: parsed.hasPort ? parsed.port : null,
+        path: '/api/plugins',
+      );
     }
     throw const FormatException('只支持 http/https 链接或 angellive:// 安装链接');
   }

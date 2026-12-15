@@ -6,6 +6,7 @@ void main() {
   group('shouldShowHomeGlassNavBar', () {
     test('shows the bar only when home is uncovered and no popup is open', () {
       expect(shouldShowHomeGlassNavBar(homeCovered: false, openPopupCount: 0), isTrue);
+      expect(shouldShowHomeGlassNavBar(homeCovered: false, openPopupCount: 0, browserShowingWebsite: true), isFalse);
       expect(shouldShowHomeGlassNavBar(homeCovered: false, openPopupCount: 1), isFalse);
       expect(shouldShowHomeGlassNavBar(homeCovered: false, openPopupCount: 3), isFalse);
       expect(shouldShowHomeGlassNavBar(homeCovered: true, openPopupCount: 0), isFalse);
@@ -22,10 +23,7 @@ void main() {
         ),
       );
       expect(PopupRouteTracker.openPopups.value, 0);
-      expect(
-        shouldShowHomeGlassNavBar(homeCovered: false, openPopupCount: PopupRouteTracker.openPopups.value),
-        isTrue,
-      );
+      expect(shouldShowHomeGlassNavBar(homeCovered: false, openPopupCount: PopupRouteTracker.openPopups.value), isTrue);
 
       final firstPopup = showDialog<void>(
         context: navigatorKey.currentContext!,
@@ -58,10 +56,7 @@ void main() {
       await tester.pumpAndSettle();
       await firstPopup;
       expect(PopupRouteTracker.openPopups.value, 0);
-      expect(
-        shouldShowHomeGlassNavBar(homeCovered: false, openPopupCount: PopupRouteTracker.openPopups.value),
-        isTrue,
-      );
+      expect(shouldShowHomeGlassNavBar(homeCovered: false, openPopupCount: PopupRouteTracker.openPopups.value), isTrue);
     });
   });
 }

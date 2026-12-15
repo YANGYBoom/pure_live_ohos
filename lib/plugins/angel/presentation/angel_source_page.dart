@@ -2,6 +2,7 @@ import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/network/http_client.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
 import 'package:pure_live/plugins/angel/install/plugin_sources.dart';
+import 'package:pure_live/plugins/angel/install/recommended_sources.dart';
 import 'package:pure_live/plugins/angel/model/remote_source.dart';
 import 'package:pure_live/plugins/angel/runtime/angel_plugin_runtime.dart';
 import 'package:pure_live/plugins/angel/site/plugin_site_catalog.dart';
@@ -16,8 +17,6 @@ class AngelSourcePage extends StatefulWidget {
 }
 
 class _AngelSourcePageState extends State<AngelSourcePage> {
-  static const String _suggestedSourceUrl = 'https://plugins.carsonn.works/s/o4lG7rbcltTS.json';
-
   final TextEditingController _controller = TextEditingController();
   AngelRemoteSource? _source;
   List<String> _savedSources = <String>[];
@@ -32,8 +31,8 @@ class _AngelSourcePageState extends State<AngelSourcePage> {
     if (_savedSources.isNotEmpty) {
       _controller.text = _savedSources.first;
       WidgetsBinding.instance.addPostFrameCallback((_) => _load());
-    } else {
-      _controller.text = _suggestedSourceUrl;
+    } else if (AngelRecommendedSources.all.isNotEmpty) {
+      _controller.text = AngelRecommendedSources.all.first.url;
     }
   }
 
@@ -74,6 +73,18 @@ class _AngelSourcePageState extends State<AngelSourcePage> {
             ]),
             const SizedBox(height: 20),
           ],
+          context.buildGroupTitle(i18n('angel_plugin_source_recommended')),
+          context.buildModernCard(<Widget>[
+            for (final AngelRecommendedSource source in AngelRecommendedSources.all)
+              ListTile(
+                leading: const Icon(Icons.recommend_outlined),
+                title: Text(source.label),
+                subtitle: Text(source.url, maxLines: 1),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: _loading ? null : () => _selectRecommended(source),
+              ),
+          ]),
+          const SizedBox(height: 20),
           context.buildGroupTitle(i18n('angel_plugin_source')),
           context.buildModernCard(<Widget>[
             Padding(
@@ -81,10 +92,7 @@ class _AngelSourcePageState extends State<AngelSourcePage> {
               child: TextField(
                 controller: _controller,
                 keyboardType: TextInputType.url,
-                decoration: InputDecoration(
-                  hintText: i18n('angel_plugin_source_hint'),
-                  border: InputBorder.none,
-                ),
+                decoration: InputDecoration(hintText: i18n('angel_plugin_source_hint'), border: InputBorder.none),
                 onSubmitted: (_) => _load(),
               ),
             ),
@@ -164,8 +172,14 @@ class _AngelSourcePageState extends State<AngelSourcePage> {
     );
   }
 
-  Future<void> _load() async {
-    final String input = _controller.text.trim();
+  void _selectRecommended(AngelRecommendedSource source) {
+    _controller.text = source.url;
+    _loadUrl(source.url, mirrors: source.mirrors);
+  }
+
+  Future<void> _load() => _loadUrl(_controller.text.trim());
+
+  Future<void> _loadUrl(String input, {List<String> mirrors = const <String>[]}) async {
     if (input.isEmpty) {
       return;
     }
@@ -174,7 +188,11 @@ class _AngelSourcePageState extends State<AngelSourcePage> {
       _error = null;
     });
     try {
-      final AngelRemoteSource source = await AngelRemoteSource.load(input, dio: HttpClient.instance.dio);
+      final AngelRemoteSource source = await AngelRemoteSource.load(
+        input,
+        dio: HttpClient.instance.dio,
+        extraMirrors: mirrors,
+      );
       await AngelPluginSourceStore.add(input);
       final List<String> saved = AngelPluginSourceStore.list();
       if (!mounted) {
@@ -217,10 +235,7 @@ class _AngelSourcePageState extends State<AngelSourcePage> {
     }
     setState(() => _installingId = plugin.pluginId);
     try {
-      final installed = await AngelPluginRuntime.instance.installZipUrl(
-        plugin.zipURL,
-        sha256: plugin.sha256,
-      );
+      final installed = await AngelPluginRuntime.instance.installZipUrl(plugin.zipURL, sha256: plugin.sha256);
       if (!mounted) {
         return;
       }

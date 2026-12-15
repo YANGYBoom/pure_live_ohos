@@ -27,15 +27,6 @@ const BAR_BOTTOM_MARGIN: number = 16;
 
 /** Material highlight tint follows the app theme. */
 
-/**
- * HdsTabs 容器高度。
- *
- * 这个组件在本项目里只承担「底栏」，内容区是空的（画面由下层 Flutter 提供）。
- * 容器高度 = 页签栏 56 + 底边距 16 + 一点余量，把空内容区压到最小，
- * 避免它在 Flutter 画面上吃掉一块触摸区。
- */
-const TABS_HEIGHT: number = BAR_HEIGHT + BAR_BOTTOM_MARGIN + 4;
-
 /** Compact width for short labels; long labels get extra room below. */
 const BAR_WIDTH: number = 288;
 const BAR_WIDTH_WITH_LONG_LABELS: number = 320;
@@ -46,6 +37,8 @@ export struct GlassNavBar {
   @Prop selectedIndex: number = 0;
   @Prop isDarkTheme: boolean = false;
   @Prop primaryColor: string = '#FF159B65';
+  /** Flutter 上报的逻辑窗口宽度（vp）。宽屏（Pura X 内屏 / 折叠屏展开）按档放大底栏。 */
+  @Prop viewportWidth: number = 360;
   onSelect: (index: number) => void = (index: number): void => {
   };
 
@@ -86,12 +79,45 @@ export struct GlassNavBar {
     return $r('sys.symbol.dot_grid_2x2');
   }
 
+  /**
+   * 底栏尺寸档位。
+   *
+   * 手机上固定 56vp 是对的；Pura X 内屏、折叠屏展开这类 600vp 以上的宽度里，
+   * 同一套尺寸只占屏幕一小块，看起来又小又空。这里按视口宽度放大胶囊高度、
+   * 图标与文字，并让宽度随视口一起增长，保持「悬浮胶囊」的比例。
+   */
+  private sizeScale(): number {
+    if (this.viewportWidth >= 840) {
+      return 1.3;
+    }
+    if (this.viewportWidth >= 600) {
+      return 1.18;
+    }
+    return 1;
+  }
+
+  private barHeight(): number {
+    return Math.round(BAR_HEIGHT * this.sizeScale());
+  }
+
+  private iconSize(): number {
+    return Math.round(22 * this.sizeScale());
+  }
+
+  private labelSize(): number {
+    return Math.round(12 * this.sizeScale());
+  }
+
   /** Keeps the compact capsule for short Chinese labels without clipping longer labels. */
   private barWidth(): number {
-    if (this.items.length >= 5) return 300;
-    return this.items.some((item: GlassNavItem) => item.label.length > 2)
-      ? BAR_WIDTH_WITH_LONG_LABELS
-      : BAR_WIDTH;
+    const width: number = this.viewportWidth > 0 ? this.viewportWidth : 360;
+    const base: number = this.items.length >= 5
+      ? 300
+      : (this.items.some((item: GlassNavItem) => item.label.length > 2) ? BAR_WIDTH_WITH_LONG_LABELS : BAR_WIDTH);
+    // 手机（≈360–430vp）保持原来的 300vp 胶囊；更宽的视口按 72% 铺开，避免
+    // 在 Pura X / 折叠屏展开态里只占屏幕中间一小块。
+    const preferred: number = Math.min(Math.max(base, width * 0.72), 520);
+    return Math.min(width - BAR_SIDE_MARGIN * 2, preferred);
   }
 
   /** 主题主色统一驱动图标、文字与沉浸材质高光。 */
@@ -158,16 +184,16 @@ export struct GlassNavBar {
   private compactBar() {
     Row() {
       ForEach(this.items, (item: GlassNavItem, index: number) => {
-        Column({ space: 1 }) {
+        Column({ space: Math.round(this.sizeScale()) }) {
           SymbolGlyph(this.symbolFor(item.key, index === this.selectedIndex))
             .fontColor([index === this.selectedIndex ? this.activeColor() : this.inactiveColor()])
-            .fontSize(22)
+            .fontSize(this.iconSize())
           Text(item.label)
             .fontColor(index === this.selectedIndex ? this.activeColor() : this.inactiveColor())
-            .fontSize(12)
+            .fontSize(this.labelSize())
         }
         .layoutWeight(1)
-        .height(BAR_HEIGHT)
+        .height(this.barHeight())
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
         .onClick((): void => {
@@ -176,10 +202,10 @@ export struct GlassNavBar {
       }, (item: GlassNavItem) => item.key)
     }
     .width(this.barWidth())
-    .height(BAR_HEIGHT)
-    .padding({ left: 8, right: 8 })
+    .height(this.barHeight())
+    .padding({ left: Math.round(8 * this.sizeScale()), right: Math.round(8 * this.sizeScale()) })
     .backgroundColor(this.isDarkTheme ? '#FF1B222A' : '#E6F8FAFC')
-    .borderRadius(BAR_HEIGHT / 2)
+    .borderRadius(this.barHeight() / 2)
     .border({ width: 1, color: this.isDarkTheme ? '#FF303943' : '#80FFFFFF' })
     .backgroundBlurStyle(BlurStyle.COMPONENT_THICK)
     .margin({ bottom: BAR_BOTTOM_MARGIN })
@@ -190,6 +216,6 @@ export struct GlassNavBar {
       this.compactBar()
     }
     .width('100%')
-    .height(TABS_HEIGHT)
+    .height(this.barHeight() + BAR_BOTTOM_MARGIN + 4)
   }
 }

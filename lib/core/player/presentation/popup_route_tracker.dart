@@ -12,8 +12,12 @@ import 'package:pure_live/get/get.dart';
 ///
 /// Native overlays are drawn above Flutter's route overlay, so any popup route
 /// must temporarily hide the bar. Keep this policy shared and directly tested.
-bool shouldShowHomeGlassNavBar({required bool homeCovered, required int openPopupCount}) {
-  return !homeCovered && openPopupCount == 0;
+bool shouldShowHomeGlassNavBar({
+  required bool homeCovered,
+  required int openPopupCount,
+  bool browserShowingWebsite = false,
+}) {
+  return !homeCovered && openPopupCount == 0 && !browserShowingWebsite;
 }
 
 class PopupRouteTracker extends NavigatorObserver {

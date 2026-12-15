@@ -63,6 +63,7 @@ class _VideoSettingsPageState extends State<VideoSettingsPage> {
 
   TargetPlatform get _platform => widget.platformOverride ?? defaultTargetPlatform;
   bool get _isAndroid => _platform == TargetPlatform.android;
+
   /// 鸿蒙由长时任务 + AVSession 承担后台播放，能力对齐 Android，因此同样放出开关。
   bool get _isOhos => PlatformUtils.isOhos;
   bool get _isWindows => _platform == TargetPlatform.windows;

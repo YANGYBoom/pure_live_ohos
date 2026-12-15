@@ -7,7 +7,7 @@ import 'package:pure_live/domains/account/presentation/account/bilibili/web_logi
 import 'package:pure_live/core/config/exit_settings_controller.dart';
 
 class DesktopExitFlow {
-static Future<bool>? _activeExitFlow;
+  static Future<bool>? _activeExitFlow;
 
   static Future<void> exitDesktopApplication() async {
     if (!Platform.isWindows && !Platform.isLinux && !Platform.isMacOS) return;

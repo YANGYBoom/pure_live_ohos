@@ -1,25 +1,46 @@
 import 'package:pure_live/core/index.dart';
+import 'package:pure_live/features/browser/browser_preferences.dart';
 
 class BrowserSite {
-  const BrowserSite({required this.name, required this.url, this.pinned = false, this.iconUrl = ''});
+  const BrowserSite({
+    required this.name,
+    required this.url,
+    this.pinned = false,
+    this.iconUrl = '',
+    this.prefs = BrowserSitePrefs.defaults,
+  });
   final String name;
   final String url;
   final bool pinned;
   final String iconUrl;
 
-  BrowserSite copyWith({String? name, String? url, bool? pinned, String? iconUrl}) => BrowserSite(
-    name: name ?? this.name,
-    url: url ?? this.url,
-    pinned: pinned ?? this.pinned,
-    iconUrl: iconUrl ?? this.iconUrl,
-  );
+  /// 站点级浏览配置；未设置项跟随全局。
+  final BrowserSitePrefs prefs;
 
-  Map<String, dynamic> toJson() => {'name': name, 'url': url, 'pinned': pinned, 'iconUrl': iconUrl};
+  BrowserSite copyWith({String? name, String? url, bool? pinned, String? iconUrl, BrowserSitePrefs? prefs}) =>
+      BrowserSite(
+        name: name ?? this.name,
+        url: url ?? this.url,
+        pinned: pinned ?? this.pinned,
+        iconUrl: iconUrl ?? this.iconUrl,
+        prefs: prefs ?? this.prefs,
+      );
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'url': url,
+    'pinned': pinned,
+    'iconUrl': iconUrl,
+    'prefs': prefs.toJson(),
+  };
   factory BrowserSite.fromJson(Map<String, dynamic> json) => BrowserSite(
     name: json['name'] as String? ?? '',
     url: json['url'] as String? ?? '',
     pinned: json['pinned'] as bool? ?? false,
     iconUrl: json['iconUrl'] as String? ?? '',
+    prefs: BrowserSitePrefs.fromJson(
+      json['prefs'] is Map ? Map<String, dynamic>.from(json['prefs'] as Map) : const <String, dynamic>{},
+    ),
   );
 }
 
@@ -52,7 +73,7 @@ class BrowserSiteController extends GetxController {
         .toList(),
     toJson: (items) => {'list': items.map((site) => site.toJson()).toList()},
   );
-  final RxInt columns = hiveInt('browserSiteColumns', 3);
+  final RxInt columns = hiveInt('browserSiteColumns', 4);
   final RxDouble iconSize = hiveDouble('browserSiteIconSize', 56);
 
   @override
@@ -75,7 +96,31 @@ class BrowserSiteController extends GetxController {
   /// 顺序就是列表里保存的顺序，用户在站点管理里拖动后立即生效。
   List<BrowserSite> get ordered => sites.v;
 
-  void saveSite({required String name, required String url, String iconUrl = '', String? oldUrl}) {
+  /// 按主机名找已保存站点，用于应用站点级配置。
+  BrowserSite? siteForHost(String? host) {
+    final target = host?.trim().toLowerCase() ?? '';
+    if (target.isEmpty) return null;
+    for (final site in sites.v) {
+      if (Uri.tryParse(site.url)?.host.toLowerCase() == target) return site;
+    }
+    return null;
+  }
+
+  void updateSitePrefs(BrowserSite site, BrowserSitePrefs prefs) {
+    final next = List<BrowserSite>.from(sites.v);
+    final index = next.indexWhere((item) => item.url == site.url);
+    if (index < 0) return;
+    next[index] = next[index].copyWith(prefs: prefs);
+    sites.v = next;
+  }
+
+  void saveSite({
+    required String name,
+    required String url,
+    String iconUrl = '',
+    String? oldUrl,
+    BrowserSitePrefs? prefs,
+  }) {
     final uri = BrowserControllerAddress.parse(url);
     if (uri == null || name.trim().isEmpty) return;
     final next = List<BrowserSite>.from(sites.v);
@@ -87,6 +132,8 @@ class BrowserSiteController extends GetxController {
       url: uri,
       pinned: previous?.pinned ?? false,
       iconUrl: iconUrl.trim(),
+      // 编辑时未传配置就保留原值，避免顺手把站点设置清空。
+      prefs: prefs ?? previous?.prefs ?? BrowserSitePrefs.defaults,
     );
     if (index >= 0) {
       // 编辑已有站点时保持它当前的位置，避免顺手把顺序打乱。
@@ -122,12 +169,37 @@ class BrowserSiteController extends GetxController {
     sites.v = next;
   }
 
+  /// 起始页长按拖动后的新顺序。
+  void applyOrder(List<BrowserSite> next) => sites.v = next;
+
   void setGrid({int? columns, double? iconSize}) {
     if (columns != null) this.columns.value = columns.clamp(2, 6);
     if (iconSize != null) this.iconSize.value = iconSize.clamp(40, 88);
   }
 
   void remove(BrowserSite site) => sites.v = sites.v.where((item) => item.url != site.url).toList();
+
+  /// 备份用：导出的字段名。
+  static Map<String, dynamic> extractConfig(Map<String, dynamic>? data) =>
+      const {'list': <dynamic>[], 'columns': 4, 'iconSize': 56.0};
+
+  Map<String, dynamic> toJson() => {
+    'list': sites.v.map((site) => site.toJson()).toList(),
+    'columns': columns.v,
+    'iconSize': iconSize.v,
+  };
+
+  void fromJson(Map<String, dynamic> json) {
+    sites.v = (json['list'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => BrowserSite.fromJson(Map<String, dynamic>.from(item)))
+        .where((site) => site.url.isNotEmpty)
+        .toList();
+    final nextColumns = json['columns'];
+    if (nextColumns is num) columns.value = nextColumns.toInt().clamp(2, 6);
+    final nextIconSize = json['iconSize'];
+    if (nextIconSize is num) iconSize.value = nextIconSize.toDouble().clamp(40, 88);
+  }
 }
 
 class BrowserControllerAddress {

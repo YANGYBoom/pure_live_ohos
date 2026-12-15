@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:pure_live/features/browser/browser_preferences.dart';
+import 'package:pure_live/get/get.dart';
 
 abstract interface class BrowserEngine {
   Future<void> load(Uri uri);
@@ -28,16 +30,35 @@ abstract interface class BrowserEngine {
 
 enum BrowserBackDisposition { stayOnPage, closePage }
 
+/// 地址栏输入解析结果。
+class BrowserAddressInput {
+  const BrowserAddressInput({this.uri, this.query});
+
+  /// 可直接加载的地址；为空表示输入无效。
+  final Uri? uri;
+
+  /// 非空表示这次输入按搜索词处理，用于记录首页搜索历史。
+  final String? query;
+
+  bool get isSearch => query != null;
+}
+
 class BrowserController extends ChangeNotifier {
-  BrowserController({String? initialAddress}) {
-    final initial = initialAddress == null ? null : normalizeAddress(initialAddress);
+  static final RxBool isShowingWebsite = false.obs;
+
+  BrowserController({String? initialAddress, BrowserSearchConfig search = BrowserSearchConfig.defaults})
+    : _searchConfig = search {
+    final initial = initialAddress == null ? null : normalizeAddress(initialAddress, search: search);
     if (initialAddress != null && initial != null) {
       address = initial.toString();
       currentUri = initial;
     }
   }
 
-  static final Uri _searchEndpoint = Uri.parse('https://www.google.com/search');
+  BrowserSearchConfig _searchConfig;
+
+  /// 搜索引擎设置变化后由页面下发，下一次输入搜索词时立即生效。
+  set searchConfig(BrowserSearchConfig value) => _searchConfig = value;
 
   BrowserEngine? _engine;
   bool _disposed = false;
@@ -59,14 +80,21 @@ class BrowserController extends ChangeNotifier {
   /// 期间继续盖着起始页，避免先闪一下上一轮访问的站点。
   bool awaitingFirstPaint = false;
 
-  static Uri? normalizeAddress(String input) {
+  static Uri? normalizeAddress(String input, {BrowserSearchConfig search = BrowserSearchConfig.defaults}) =>
+      resolveInput(input, search: search).uri;
+
+  /// 地址栏输入解析结果：[query] 非空表示这次输入被当成搜索词。
+  static BrowserAddressInput resolveInput(
+    String input, {
+    BrowserSearchConfig search = BrowserSearchConfig.defaults,
+  }) {
     final value = input.trim();
-    if (value.isEmpty) return null;
+    if (value.isEmpty) return const BrowserAddressInput();
 
     final parsed = Uri.tryParse(value);
     if (parsed != null && (parsed.scheme == 'http' || parsed.scheme == 'https')) {
-      if (parsed.host.isEmpty || parsed.userInfo.isNotEmpty) return null;
-      return parsed;
+      if (parsed.host.isEmpty || parsed.userInfo.isNotEmpty) return const BrowserAddressInput();
+      return BrowserAddressInput(uri: parsed);
     }
 
     // Explicit non-web schemes (javascript:, file:, data:, etc.) are never
@@ -75,18 +103,39 @@ class BrowserController extends ChangeNotifier {
       final schemeLikeHost =
           !value.contains(' ') &&
           (value.startsWith('localhost') || value.startsWith('127.0.0.1') || value.contains('.'));
-      if (!schemeLikeHost) return _search(value);
+      if (!schemeLikeHost) return BrowserAddressInput(uri: _search(value, search), query: value);
     }
 
-    if (value.contains(RegExp(r'\s'))) return _search(value);
+    if (value.contains(RegExp(r'\s'))) return BrowserAddressInput(uri: _search(value, search), query: value);
     final candidate = Uri.tryParse('https://$value');
-    if (candidate != null && candidate.host.isNotEmpty && candidate.userInfo.isEmpty) {
-      return candidate;
+    if (candidate != null &&
+        candidate.host.isNotEmpty &&
+        candidate.userInfo.isEmpty &&
+        _looksLikeHost(value)) {
+      return BrowserAddressInput(uri: candidate);
     }
-    return _search(value);
+    return BrowserAddressInput(uri: _search(value, search), query: value);
   }
 
-  static Uri _search(String query) => _searchEndpoint.replace(queryParameters: {'q': query});
+  /// 只把看起来像域名/IP 的输入当网址，纯数字或单个单词交给搜索。
+  ///
+  /// 否则 `123` 会被 Uri 规范化成 `https://0.188.9.51/` 这种 IP 地址并加载失败。
+  static bool _looksLikeHost(String value) {
+    if (value.contains('/') || value.contains('?') || value.contains('#')) return true;
+    final host = value.split(':').first;
+    if (host == 'localhost' || host.startsWith('127.0.0.1')) return true;
+    if (RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(host)) return true;
+    final labels = host.split('.');
+    if (labels.length < 2 || labels.any((label) => label.isEmpty)) return false;
+    // 以纯数字结尾的（例如 123.456）仍然按搜索处理。
+    return !RegExp(r'^\d+$').hasMatch(labels.last);
+  }
+
+  static Uri _search(String query, BrowserSearchConfig config) {
+    // 自定义模板不合法时退回默认搜索，至少不会让输入框点了没反应。
+    final endpoint = config.buildQuery(query) ?? BrowserSearchConfig.defaults.buildQuery(query)!;
+    return endpoint;
+  }
 
   Future<void> attachEngine(BrowserEngine engine, {bool loadInitial = true}) async {
     if (_disposed) {
@@ -108,7 +157,7 @@ class BrowserController extends ChangeNotifier {
   }
 
   Future<bool> submitAddress(String input) async {
-    final uri = normalizeAddress(input);
+    final uri = normalizeAddress(input, search: _searchConfig);
     if (uri == null) {
       errorMessage = 'browser_invalid_address';
       notifyListeners();

@@ -230,6 +230,12 @@ dependencies:
 
 # 依赖覆盖（强制指定版本）
 dependency_overrides:
+  # file_picker_platform_interface 4.5 adds allowedExtensions to saveFile.
+  # Keep the Android implementation aligned with the resolved interface.
+  android_file_picker: 2.4.0
+  file_picker_darwin: 2.7.0
+  file_picker_web: 4.3.0
+  windows_file_picker: 2.2.0
   # CPF-Flutter 适配版主包（含 ohos 平台声明）。better_player_plus 要求 ^2.1.6，
   # 适配分支为 2.1.5，故用 override 覆盖版本约束。
   path_provider:
@@ -250,7 +256,7 @@ dependency_overrides:
   analyzer: 14.4.0
   cli_util: 0.6.0
   dbus: 0.8.0
-  file_picker_linux: 2.0.1
+  file_picker_linux: 2.1.0
   material_color_utilities: 0.13.1
   nm: 0.6.0
   source_gen: 4.3.0

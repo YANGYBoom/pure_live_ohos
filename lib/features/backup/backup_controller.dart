@@ -25,6 +25,10 @@ import 'package:pure_live/core/config/volume_settings_controller.dart';
 import 'package:pure_live/core/config/cookie_settings_controller.dart';
 import 'package:pure_live/core/config/danmaku_settings_controller.dart';
 import 'package:pure_live/core/config/room_card_settings_controller.dart';
+import 'package:pure_live/features/browser/browser_history_controller.dart';
+import 'package:pure_live/features/browser/browser_settings_controller.dart';
+import 'package:pure_live/features/browser/browser_site_controller.dart';
+import 'package:pure_live/features/browser/web_bookmark_controller.dart';
 
 class BackupController extends GetxController {
   static BackupController get to => Get.find();
@@ -79,6 +83,12 @@ class BackupController extends GetxController {
       'page': Get.find<PageSettingsController>().toJson(),
       'background': Get.find<BackgroundController>().toJson(),
     };
+
+    // 站点浏览器数据：设置、收藏、站点宫格与浏览记录，密码与站点登录态不进备份。
+    data['browserSettings'] = _ensureBrowser(BrowserSettingsController.new).toJson();
+    data['browserBookmarks'] = _ensureBrowser(WebBookmarkController.new).toJson();
+    data['browserSites'] = _ensureBrowser(BrowserSiteController.new).toJson();
+    data['browserHistory'] = _ensureBrowser(BrowserHistoryController.new).toJson();
 
     if (includeSensitiveData) {
       data['webdav'] = Get.find<WebDavController>().toJson();
@@ -162,6 +172,10 @@ class BackupController extends GetxController {
     'refresh': RefreshConfigController.extractConfig(null).keys.toSet(),
     'page': PageSettingsController.extractConfig(null).keys.toSet(),
     'background': BackgroundController.extractConfig(null).keys.toSet(),
+    'browserSettings': BrowserSettingsController.extractConfig(null).keys.toSet(),
+    'browserBookmarks': WebBookmarkController.extractConfig(null).keys.toSet(),
+    'browserSites': BrowserSiteController.extractConfig(null).keys.toSet(),
+    'browserHistory': BrowserHistoryController.extractConfig(null).keys.toSet(),
     'tags': {'tags', 'roomTagsMap'},
   };
 
@@ -317,6 +331,8 @@ class BackupController extends GetxController {
       Get.find<BackgroundController>().fromJson(Map<String, dynamic>.from(data['background'] ?? {}));
     }
 
+    _importBrowserSections(data);
+
     if (!Get.isRegistered<TagManagementController>()) {
       Get.put(TagManagementController());
     }
@@ -325,6 +341,34 @@ class BackupController extends GetxController {
     if (tagsData is Map) {
       Get.find<TagManagementController>().importFromJson(Map<String, dynamic>.from(tagsData));
     }
+  }
+
+  /// 站点浏览器分区：每条都只在备份里真的存在时才覆盖。
+  void _importBrowserSections(Map<String, dynamic> data) {
+    if (data['browserSettings'] is Map) {
+      _ensureBrowser(BrowserSettingsController.new).fromJson(
+        Map<String, dynamic>.from(data['browserSettings'] as Map),
+      );
+    }
+    if (data['browserBookmarks'] is Map) {
+      _ensureBrowser(WebBookmarkController.new).fromJson(
+        Map<String, dynamic>.from(data['browserBookmarks'] as Map),
+      );
+    }
+    if (data['browserSites'] is Map) {
+      _ensureBrowser(BrowserSiteController.new).fromJson(Map<String, dynamic>.from(data['browserSites'] as Map));
+    }
+    if (data['browserHistory'] is Map) {
+      _ensureBrowser(BrowserHistoryController.new).fromJson(
+        Map<String, dynamic>.from(data['browserHistory'] as Map),
+      );
+    }
+  }
+
+  /// 浏览器控制器平时按需创建，备份/恢复时需要确保它们已经注册。
+  static T _ensureBrowser<T extends GetxController>(T Function() create) {
+    if (Get.isRegistered<T>()) return Get.find<T>();
+    return Get.put(create());
   }
 
   /// Reject malformed sections before any controller persists an earlier one.
@@ -350,6 +394,10 @@ class BackupController extends GetxController {
       'refresh',
       'page',
       'background',
+      'browserSettings',
+      'browserBookmarks',
+      'browserSites',
+      'browserHistory',
       'tags',
     ];
     for (final name in sections) {
