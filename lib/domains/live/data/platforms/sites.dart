@@ -517,6 +517,21 @@ class Sites {
   }
 }
 
+/// 平台显示名。
+///
+/// 内置平台查翻译；Angel 插件平台的 id 是 `angel_<pluginId>`，没有翻译键，
+/// 直接用插件 manifest 里的名字，避免界面把内部 id（`site_angel_xiaoxinxin`）
+/// 当标题画出来。
+String platformDisplayName(String platformId) {
+  final String normalizedId = platformId.trim().toLowerCase();
+  final AngelPluginSiteHandle? handle = AngelPluginCatalog.instance.handleFor(normalizedId);
+  final String pluginName = handle?.displayName.trim() ?? '';
+  if (pluginName.isNotEmpty) {
+    return pluginName;
+  }
+  return i18nOr('site_$normalizedId', normalizedId);
+}
+
 class Site {
   final String id;
   final String _fallbackName;

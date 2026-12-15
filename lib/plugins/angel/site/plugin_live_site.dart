@@ -26,6 +26,7 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
     required String displayName,
     required this.invoker,
     this.supportsHomeFeed = false,
+    this.hiddenAreaGroupIds = const <String>{},
     this.playbackCacheTtl = const Duration(seconds: 20),
   }) {
     id = siteId;
@@ -35,12 +36,18 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
   final AngelPluginInvoker invoker;
   final bool supportsHomeFeed;
 
+  /// 不展示的分区组 id（聚合类插件里用来砍掉不需要的子平台/分组）。
+  final Set<String> hiddenAreaGroupIds;
+
   /// 房间详情和清晰度列表都会要播放信息。插件一次取流可能带签名和风控，
   /// 短期内重复调用既慢又容易触发限流，所以缓存一小段时间。
   final Duration playbackCacheTtl;
 
   final Map<String, _PlaybackCacheEntry> _playbackCache = <String, _PlaybackCacheEntry>{};
   List<LiveArea>? _categoryAreas;
+
+  /// 单次插件调用的最长等待时间，超时按失败处理，避免界面无限转圈。
+  static const Duration _callTimeout = Duration(seconds: 15);
 
   /// 房间号 → 主播 user id。插件弹幕要用它拿鉴权/入组参数，而 `start()` 只拿得到
   /// `danmakuData`（房间号），所以在这里留一份最近一次列表/详情的结果。
@@ -73,6 +80,7 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
         <({PluginCategoryDto group, PluginCategoryDto entry, String title})>[];
     final Set<String> seenKeys = <String>{};
     for (final PluginCategoryDto group in groups) {
+      if (hiddenAreaGroupIds.contains(group.id)) continue;
       final bool hasChildren = group.children.isNotEmpty;
       final List<PluginCategoryDto> entries = hasChildren ? group.children : <PluginCategoryDto>[group];
       final bool isSingleAllEntry =
@@ -296,7 +304,9 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
   }
 
   Future<T> _call<T>(String function, Map<String, Object?> payload, T Function(Object? json) parse) async {
-    final String raw = await invoker(function, payload);
+    // 插件里的网络请求走宿主 HTTP，遇到平台限流/接口不响应时一次调用能拖到分钟级；
+    // 播放页会一直在 loading 里出不来，所以这里限死单次调用的等待时间。
+    final String raw = await invoker(function, payload).timeout(_callTimeout);
     return parse(raw.isEmpty ? null : jsonDecode(raw));
   }
 

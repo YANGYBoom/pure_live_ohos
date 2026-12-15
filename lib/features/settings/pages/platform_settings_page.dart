@@ -81,10 +81,7 @@ class PlatformSettingsPage extends GetView<SettingsService> {
     );
   }
 
-  String _platformLabel(String id) {
-    final normalized = id.trim().toLowerCase();
-    return i18nOr('site_$normalized', normalized);
-  }
+  String _platformLabel(String id) => platformDisplayName(id);
 
   void showPreferPlatformSelectorDialog(BuildContext context) {
     showDialog<void>(context: context, builder: (_) => const _PreferPlatformSelectorDialog());

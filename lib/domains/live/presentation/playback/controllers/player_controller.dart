@@ -120,8 +120,8 @@ List<LivePlayQuality> _qualityChoicesWithConfirmation(
 @visibleForTesting
 String streamMetadataFailureKey({required Object error, required bool appProxyEnabled}) =>
     isUnreachableSiteFailure(error)
-        ? (appProxyEnabled ? 'site_unreachable_via_proxy' : 'site_unreachable')
-        : 'read_video_failed';
+    ? (appProxyEnabled ? 'site_unreachable_via_proxy' : 'site_unreachable')
+    : 'read_video_failed';
 @visibleForTesting
 List<LivePlayQuality> normalizePlayQualities(Iterable<LivePlayQuality> qualities) {
   final unique = <LivePlayQuality>[];
@@ -615,7 +615,10 @@ class PlayerController extends GetxController {
       if (!_isLoadCurrent(loadEpoch, room, site)) return;
 
       if (playQualites.isEmpty) {
-        ToastUtil.show(i18n('cannot_read_video_info'));
+        // 插件平台（angel_*）常常只有 RTC 拉流，接口里拿不到可直接播放的地址，
+        // 这时说「暂时没有可播放地址」比笼统的「无法读取视频信息」更接近事实。
+        final bool pluginSite = (room.platform ?? '').toLowerCase().startsWith('angel_');
+        ToastUtil.show(pluginSite ? i18nOr('angel_no_playable_source', '该直播间暂无可播放地址') : i18n('cannot_read_video_info'));
         _main.updateRoom(success: false);
         return;
       }
@@ -640,10 +643,9 @@ class PlayerController extends GetxController {
         name: 'PlayerController',
         stackTrace: stackTrace,
       );
-      ToastUtil.show(i18n(streamMetadataFailureKey(
-        error: error,
-        appProxyEnabled: SettingsService.to.proxy.enableAppProxy.v,
-      )));
+      ToastUtil.show(
+        i18n(streamMetadataFailureKey(error: error, appProxyEnabled: SettingsService.to.proxy.enableAppProxy.v)),
+      );
       _main.updateRoom(success: false);
     }
   }
@@ -900,10 +902,9 @@ class PlayerController extends GetxController {
             error: error,
             stackTrace: stackTrace,
           );
-          ToastUtil.show(i18n(streamMetadataFailureKey(
-            error: error,
-            appProxyEnabled: SettingsService.to.proxy.enableAppProxy.v,
-          )));
+          ToastUtil.show(
+            i18n(streamMetadataFailureKey(error: error, appProxyEnabled: SettingsService.to.proxy.enableAppProxy.v)),
+          );
         }
       }
       return false;

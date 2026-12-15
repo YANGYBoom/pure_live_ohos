@@ -111,9 +111,16 @@ class AngelWebViewJsEngine implements AngelJsEngine {
     final Completer<String> completer = Completer<String>();
     _pendingCalls[token] = completer;
     try {
-      final Object? result = await _eval(
-        '__lpInvokePlugin(${jsonEncode(function)}, ${jsonEncode(payloadJson)}, ${jsonEncode(token)})',
-      );
+      final Object? result;
+      try {
+        // evaluateJavascript 自己在鸿蒙上也可能迟迟不回（WebView 主线程被占时），
+        // 那样超时连计时都开始不了，界面就一直转圈，所以整段调用都要有超时兜底。
+        result = await _eval(
+          '__lpInvokePlugin(${jsonEncode(function)}, ${jsonEncode(payloadJson)}, ${jsonEncode(token)})',
+        ).timeout(callTimeout);
+      } on TimeoutException {
+        throw AngelPluginException(code: 'TIMEOUT', message: '插件调用超时（${callTimeout.inSeconds}s）：$function');
+      }
       if (result is String && result.startsWith('__ANGEL_EVAL_ERROR__')) {
         throw AngelPluginException(code: 'JS_ERROR', message: result);
       }

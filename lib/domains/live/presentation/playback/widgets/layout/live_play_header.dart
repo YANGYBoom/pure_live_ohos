@@ -1,5 +1,6 @@
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/widgets/common_avatar.dart';
+import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/live/presentation/playback/controllers/live_play_controller.dart';
 import 'package:pure_live/domains/recorder/presentation/widgets/record_action_button.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/button/live_play_menu_button.dart';
@@ -52,7 +53,9 @@ class LivePlayHeader extends StatelessWidget implements PreferredSizeWidget {
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 Text(
-                  area == null || area.isEmpty ? i18n('site_$platform') : '${i18n("site_$platform")} / $area',
+                  area == null || area.isEmpty
+                      ? platformDisplayName(platform)
+                      : '${platformDisplayName(platform)} / $area',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelSmall,
