@@ -25,6 +25,8 @@ class AngelWebViewJsEngine implements AngelJsEngine {
   final Map<String, Completer<String>> _pendingCalls = <String, Completer<String>>{};
   int _tokenSeq = 0;
   bool _disposed = false;
+  Timer? _pollTimer;
+  bool _draining = false;
 
   @override
   void setHostCallHandler(Future<void> Function(String id, String method, String argsJson) handler) {
@@ -41,25 +43,15 @@ class AngelWebViewJsEngine implements AngelJsEngine {
       initialData: InAppWebViewInitialData(
         data: '<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>',
       ),
-      initialSettings: InAppWebViewSettings(
-        javaScriptEnabled: true,
-        javaScriptCanOpenWindowsAutomatically: false,
-      ),
+      initialSettings: InAppWebViewSettings(javaScriptEnabled: true, javaScriptCanOpenWindowsAutomatically: false),
       onWebViewCreated: (InAppWebViewController controller) {
         _controller = controller;
-        controller.addJavaScriptHandler(
-          handlerName: 'angelRuntimeMessage',
-          callback: _onBridgeMessage,
-        );
+        controller.addJavaScriptHandler(handlerName: 'angelRuntimeMessage', callback: _onBridgeMessage);
       },
       onLoadStop: (InAppWebViewController controller, WebUri? url) {
         if (!ready.isCompleted) ready.complete();
       },
-      onReceivedError: (
-        InAppWebViewController controller,
-        WebResourceRequest request,
-        WebResourceError error,
-      ) {
+      onReceivedError: (InAppWebViewController controller, WebResourceRequest request, WebResourceError error) {
         if (!ready.isCompleted) {
           ready.completeError(StateError('Angel JS WebView failed to load: ${error.description}'));
         }
@@ -74,6 +66,7 @@ class AngelWebViewJsEngine implements AngelJsEngine {
       await ready.future.timeout(const Duration(seconds: 15));
       await _eval(_sendMessageBridge);
       await _eval(_prologue);
+      _schedulePoll();
     } on Object {
       await webView.dispose();
       rethrow;
@@ -124,12 +117,11 @@ class AngelWebViewJsEngine implements AngelJsEngine {
       if (result is String && result.startsWith('__ANGEL_EVAL_ERROR__')) {
         throw AngelPluginException(code: 'JS_ERROR', message: result);
       }
+      _schedulePoll();
       return await completer.future.timeout(
         callTimeout,
-        onTimeout: () => throw AngelPluginException(
-          code: 'TIMEOUT',
-          message: '插件调用超时（${callTimeout.inSeconds}s）：$function',
-        ),
+        onTimeout: () =>
+            throw AngelPluginException(code: 'TIMEOUT', message: '插件调用超时（${callTimeout.inSeconds}s）：$function'),
       );
     } finally {
       _pendingCalls.remove(token);
@@ -140,9 +132,7 @@ class AngelWebViewJsEngine implements AngelJsEngine {
   Future<void> settle(String callId, {required bool ok, String? payloadJson}) async {
     if (_disposed) return;
     await _ensureStarted();
-    await _eval(
-      '__lpSettle(${jsonEncode(callId)}, ${ok ? 'true' : 'false'}, ${jsonEncode(payloadJson ?? 'null')})',
-    );
+    await _eval('__lpSettle(${jsonEncode(callId)}, ${ok ? 'true' : 'false'}, ${jsonEncode(payloadJson ?? 'null')})');
   }
 
   @override
@@ -156,6 +146,8 @@ class AngelWebViewJsEngine implements AngelJsEngine {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _pollTimer?.cancel();
+    _pollTimer = null;
     for (final Completer<String> completer in _pendingCalls.values) {
       if (!completer.isCompleted) {
         completer.completeError(AngelPluginException(code: 'DISPOSED', message: '插件会话已关闭'));
@@ -175,18 +167,65 @@ class AngelWebViewJsEngine implements AngelJsEngine {
 
   Object? _onBridgeMessage(List<dynamic> args) {
     if (_disposed || args.length < 2) return null;
-    final String channel = '${args[0]}';
+    _dispatchMessage('${args[0]}', '${args[1]}');
+    return null;
+  }
+
+  /// 空闲时拉得慢一点，有调用在等结果时拉得勤一点，避免空转打扰 WebView。
+  void _schedulePoll() {
+    if (_disposed) return;
+    _pollTimer?.cancel();
+    final Duration interval = _pendingCalls.isEmpty
+        ? const Duration(milliseconds: 400)
+        : const Duration(milliseconds: 50);
+    _pollTimer = Timer(interval, () {
+      unawaited(_drainBridgeMessages());
+    });
+  }
+
+  /// 从 JS 侧队列里取走消息。
+  ///
+  /// 鸿蒙的 Headless WebView 不保证 JavaScriptProxy 可用（CEF 只会打
+  /// `native proxy object not found` 然后丢掉消息），那样插件调用永远等不到结果，
+  /// 界面就一直转圈。走队列轮询只依赖 evaluateJavascript 的返回值。
+  Future<void> _drainBridgeMessages() async {
+    if (_disposed || _draining) return;
+    final InAppWebViewController? controller = _controller;
+    if (controller == null) return;
+    _draining = true;
+    try {
+      final Object? raw = await controller.evaluateJavascript(source: '__lpDrainOutbox()');
+      if (raw is String && raw.isNotEmpty) {
+        final Object? decoded = jsonDecode(raw);
+        if (decoded is List) {
+          for (final Object? item in decoded) {
+            if (item is List && item.length >= 2) {
+              _dispatchMessage('${item[0]}', '${item[1]}');
+            }
+          }
+        }
+      }
+    } on Object catch (error) {
+      if (kDebugMode) debugPrint('[Angel JS] 拉取桥接消息失败: $error');
+    } finally {
+      _draining = false;
+      _schedulePoll();
+    }
+  }
+
+  void _dispatchMessage(String channel, String payloadJson) {
+    if (_disposed) return;
     Object? decoded;
     try {
-      decoded = jsonDecode('${args[1]}');
+      decoded = jsonDecode(payloadJson);
     } on FormatException {
-      return null;
+      return;
     }
-    if (decoded is! List) return null;
+    if (decoded is! List) return;
 
     if (channel == 'angelHostCall' && decoded.length >= 3) {
       final Future<void> Function(String, String, String)? handler = _hostCallHandler;
-      if (handler == null) return null;
+      if (handler == null) return;
       final String id = '${decoded[0]}';
       final String method = '${decoded[1]}';
       final String argsJson = '${decoded[2]}';
@@ -199,7 +238,7 @@ class AngelWebViewJsEngine implements AngelJsEngine {
       });
     } else if (channel == 'angelEngineResolve' && decoded.length >= 3) {
       final Completer<String>? completer = _pendingCalls['${decoded[0]}'];
-      if (completer == null) return null;
+      if (completer == null) return;
       final bool ok = decoded[1] == true;
       final String payload = '${decoded[2]}';
       Future<void>.microtask(() {
@@ -211,7 +250,6 @@ class AngelWebViewJsEngine implements AngelJsEngine {
         }
       });
     }
-    return null;
   }
 
   Future<Object?> _eval(String script) async {
@@ -243,11 +281,20 @@ class AngelWebViewJsEngine implements AngelJsEngine {
   }
 
   static const String _sendMessageBridge = '''
-    if (!globalThis.flutter_inappwebview || typeof globalThis.flutter_inappwebview.callHandler !== 'function') {
-      throw new Error('Angel WebView message bridge missing');
-    }
+    // 鸿蒙 Headless WebView 的 JavaScriptProxy 不稳（CEF 只报
+    // "native proxy object not found" 就把消息丢掉），所以 JS 侧只排队，
+    // 由 Dart 定时调用 __lpDrainOutbox 取走，只依赖 evaluateJavascript 的返回值。
+    globalThis.__lpOutbox = globalThis.__lpOutbox || [];
     globalThis.sendMessage = function (channel, message) {
-      globalThis.flutter_inappwebview.callHandler('angelRuntimeMessage', String(channel), String(message));
+      globalThis.__lpOutbox.push([String(channel), String(message)]);
+    };
+    globalThis.__lpDrainOutbox = function () {
+      var queue = globalThis.__lpOutbox || [];
+      if (queue.length === 0) {
+        return '';
+      }
+      globalThis.__lpOutbox = [];
+      return JSON.stringify(queue);
     };
   ''';
 
