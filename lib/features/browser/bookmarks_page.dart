@@ -66,7 +66,12 @@ class _BookmarksPageState extends State<BookmarksPage> {
       ],
     ),
     body: AnimatedBuilder(
-      animation: widget.controller.bookmarks,
+      // 文件夹顺序与置顶状态也参与布局，三者任一变化都要重绘。
+      animation: Listenable.merge([
+        widget.controller.bookmarks,
+        widget.controller.folderOrder,
+        widget.controller.pinnedFolders,
+      ]),
       builder: (context, _) {
         final groups = widget.controller.groups;
         // 文件夹被重命名或删除后，当前筛选自动回到「全部」。
@@ -126,6 +131,27 @@ class _BookmarksPageState extends State<BookmarksPage> {
                             ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       ),
                     )
+                  : grouped
+                  ? ReorderableListView.builder(
+                      // 内容不足一屏时也保持回弹反馈，避免出现无边界下拉的手感。
+                      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                      padding: const EdgeInsets.only(bottom: 24),
+                      // 拖动把手由行内提供：文件夹用显式把手，书签长按整行拖动。
+                      buildDefaultDragHandles: false,
+                      itemCount: rows.length,
+                      onReorderItem: (oldIndex, newIndex) => _reorder(rows, oldIndex, newIndex),
+                      itemBuilder: (context, index) {
+                        final row = rows[index];
+                        return switch (row) {
+                          _FolderRow folder => _folderHeader(context, folder, index),
+                          _BookmarkRow bookmark => ReorderableDelayedDragStartListener(
+                            key: ValueKey('bookmark-drag-${bookmark.item.id}-${bookmark.item.group}'),
+                            index: index,
+                            child: _bookmarkTile(context, bookmark.item, grouped: grouped),
+                          ),
+                        };
+                      },
+                    )
                   : ListView.builder(
                       // 内容不足一屏时也保持回弹反馈，避免出现无边界下拉的手感。
                       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
@@ -134,7 +160,7 @@ class _BookmarksPageState extends State<BookmarksPage> {
                       itemBuilder: (context, index) {
                         final row = rows[index];
                         return switch (row) {
-                          _FolderRow folder => _folderHeader(context, folder),
+                          _FolderRow folder => _folderHeader(context, folder, index),
                           _BookmarkRow bookmark => _bookmarkTile(context, bookmark.item, grouped: grouped),
                         };
                       },
@@ -152,12 +178,11 @@ class _BookmarksPageState extends State<BookmarksPage> {
     for (final item in items) {
       buckets.putIfAbsent(item.group, () => []).add(item);
     }
-    final paths = buckets.keys.toList()
-      ..sort((a, b) {
-        if (a.isEmpty) return 1;
-        if (b.isEmpty) return -1;
-        return a.compareTo(b);
-      });
+    // 文件夹顺序跟随用户拖动/置顶后的顺序，「未分组」始终排最后。
+    final paths = [
+      ...widget.controller.groups.where(buckets.containsKey),
+      if (buckets.containsKey('')) '',
+    ];
     return [
       for (final path in paths) ...[
         _FolderRow(path: path, count: buckets[path]!.length),
@@ -167,11 +192,61 @@ class _BookmarksPageState extends State<BookmarksPage> {
     ];
   }
 
-  Widget _folderHeader(BuildContext context, _FolderRow row) {
+  /// 拖拽排序：文件夹只调整顺序；书签可跨文件夹拖动，顺带改分组。
+  /// [newIndex] 已由 onReorderItem 按移除后的位置修正。
+  void _reorder(List<_Row> rows, int oldIndex, int newIndex) {
+    final list = List<_Row>.from(rows);
+    final moved = list.removeAt(oldIndex);
+    final target = newIndex;
+    list.insert(target, moved);
+
+    if (moved is _FolderRow) {
+      final paths = <String>[];
+      for (final row in list) {
+        if (row is _FolderRow && !paths.contains(row.path)) paths.add(row.path);
+      }
+      widget.controller.reorderFolders(paths.where((path) => path.isNotEmpty).toList());
+      return;
+    }
+
+    // 书签：向上找最近的文件夹标题，决定落在哪个分组。
+    var group = (moved as _BookmarkRow).item.group;
+    for (var i = target; i >= 0; i--) {
+      final row = list[i];
+      if (row is _FolderRow) {
+        group = row.path;
+        break;
+      }
+    }
+    final buckets = <String, List<WebBookmark>>{};
+    final visible = <String>{};
+    for (final row in list) {
+      if (row is! _BookmarkRow) continue;
+      visible.add(row.item.id);
+      final isMoved = identical(row, moved);
+      final path = isMoved ? group : row.item.group;
+      final item = isMoved && group != row.item.group ? row.item.copyWith(group: group) : row.item;
+      buckets.putIfAbsent(path, () => []).add(item);
+    }
+    final paths = <String>[];
+    for (final row in list) {
+      if (row is _FolderRow && !paths.contains(row.path)) paths.add(row.path);
+    }
+    widget.controller.applyOrder([
+      for (final path in paths) ...?buckets.remove(path),
+      for (final rest in buckets.values) ...rest,
+      // 收起文件夹里的书签不参与本次排序，原样保留在末尾（显示仍会归到各自文件夹）。
+      ...widget.controller.bookmarks.v.where((item) => !visible.contains(item.id)),
+    ]);
+  }
+
+  Widget _folderHeader(BuildContext context, _FolderRow row, int index) {
     final theme = Theme.of(context);
     final expanded = _expandedGroups.contains(row.path);
+    final pinned = widget.controller.isFolderPinned(row.path);
     // 不用 InkWell：展开收起时不要留下按压高亮/水波纹背景。
     return GestureDetector(
+      key: ValueKey('folder-${row.path}'),
       behavior: HitTestBehavior.opaque,
       onTap: () => setState(() {
         if (expanded) {
@@ -184,20 +259,35 @@ class _BookmarksPageState extends State<BookmarksPage> {
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
         child: Row(
           children: [
-            Icon(
-              expanded ? Icons.folder_open_rounded : Icons.folder_outlined,
-              size: 18,
-              color: theme.colorScheme.primary,
-            ),
-            const SizedBox(width: 8),
+            // 长按删除只作用在名称区域：右侧把手与菜单不吞掉长按拖动。
             Expanded(
-              child: Text(
-                row.path.isEmpty ? i18n('browser_bookmarks_ungrouped') : row.path,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onLongPress: row.path.isEmpty ? null : () => unawaited(_deleteFolder(row.path)),
+                child: Row(
+                  children: [
+                    Icon(
+                      expanded ? Icons.folder_open_rounded : Icons.folder_outlined,
+                      size: 18,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        row.path.isEmpty ? i18n('browser_bookmarks_ungrouped') : row.path,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
+            if (pinned) ...[
+              Icon(Icons.push_pin_rounded, size: 14, color: theme.colorScheme.primary),
+              const SizedBox(width: 4),
+            ],
             Text('${row.count}', style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
             const SizedBox(width: 4),
             Icon(
@@ -207,19 +297,32 @@ class _BookmarksPageState extends State<BookmarksPage> {
             ),
             if (row.path.isEmpty)
               const SizedBox(width: 12)
-            else
+            else ...[
               PopupMenuButton<String>(
                 tooltip: i18n('browser_more'),
                 icon: const Icon(Icons.more_vert_rounded, size: 20),
                 onSelected: (value) {
                   if (value == 'rename') unawaited(_renameFolder(row.path));
+                  if (value == 'pin') widget.controller.pinFolder(row.path, !pinned);
                   if (value == 'delete') unawaited(_deleteFolder(row.path));
                 },
                 itemBuilder: (context) => [
                   PopupMenuItem(value: 'rename', child: Text(i18n('browser_bookmark_folder_rename'))),
+                  PopupMenuItem(
+                    value: 'pin',
+                    child: Text(pinned ? i18n('browser_unpin') : i18n('browser_pin_to_top')),
+                  ),
                   PopupMenuItem(value: 'delete', child: Text(i18n('browser_bookmark_folder_delete'))),
                 ],
               ),
+              ReorderableDragStartListener(
+                index: index,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Icon(Icons.drag_handle_rounded, size: 20, color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -247,10 +350,25 @@ class _BookmarksPageState extends State<BookmarksPage> {
           overflow: TextOverflow.ellipsis,
         ),
         onTap: () => Navigator.pop(context, item.url),
-        trailing: IconButton(
-          icon: const Icon(Icons.edit_outlined),
-          tooltip: i18n('edit'),
-          onPressed: () => unawaited(_editBookmark(item)),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: item.pinned ? i18n('browser_unpin') : i18n('browser_pin_to_top'),
+              visualDensity: VisualDensity.compact,
+              onPressed: () => widget.controller.pinBookmark(item, !item.pinned),
+              icon: Icon(
+                item.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                size: 20,
+                color: item.pinned ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.edit_outlined),
+              tooltip: i18n('edit'),
+              onPressed: () => unawaited(_editBookmark(item)),
+            ),
+          ],
         ),
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:pure_live/core/index.dart';
+import 'package:pure_live/core/source_check/source_check_result_store.dart';
 import 'package:pure_live/domains/live/presentation/areas/category_artwork.dart';
 import 'package:pure_live/domains/live/presentation/area_rooms/area_rooms_controller.dart';
 import 'package:pure_live/core/network/image_cache_manager.dart';
@@ -9,6 +10,7 @@ import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
 import 'package:pure_live/domains/live/presentation/widgets/room_card.dart';
 import 'package:pure_live/domains/live/presentation/widgets/room_card_layout.dart';
+import 'package:pure_live/domains/live/presentation/widgets/source_check_status.dart';
 
 class AreasRoomPage extends StatefulWidget {
   final Site site;
@@ -21,6 +23,9 @@ class AreasRoomPage extends StatefulWidget {
 }
 
 class _AreasRoomPageState extends State<AreasRoomPage> {
+  /// 直播源检测的分类筛选，null 表示「全部」。
+  final Rx<SourceCheckCategory?> _checkFilter = Rxn<SourceCheckCategory>();
+
   BasePageScrollAndStateBone<LiveRoom> get controller =>
       Get.find<BasePageScrollAndStateBone<LiveRoom>>(tag: areaRoomsControllerTag(widget.site, widget.subCategory));
 
@@ -28,6 +33,12 @@ class _AreasRoomPageState extends State<AreasRoomPage> {
   void initState() {
     super.initState();
     controller.refreshData();
+  }
+
+  @override
+  void dispose() {
+    _checkFilter.close();
+    super.dispose();
   }
 
   @override
@@ -49,39 +60,59 @@ class _AreasRoomPageState extends State<AreasRoomPage> {
           emptyBuilder: (context) => EmptyView(icon: Icons.live_tv_rounded, title: i18n('no_data'), subtitle: ''),
           contentBuilder: (context, list, scrollController) {
             return Obx(() {
+              final SourceCheckResultStore checkStore = SourceCheckResultStore.instance;
+              // 订阅检测结果与筛选值：检测结束或切换分类时列表立即重排。
+              checkStore.revision.value;
+              final SourceCheckCategory? category = checkStore.hasAnyResult ? _checkFilter.value : null;
+              final List<LiveRoom> rooms = checkStore.arrange(list, category: category);
               final roomCardAppearance = SettingsService.to.roomCard.resolve();
-              return LayoutBuilder(
-                builder: (context, constraint) {
-                  final width = constraint.maxWidth;
-                  final crossAxisCount = width > 1280 ? 5 : (width > 960 ? 4 : (width > 640 ? 3 : 2));
-                  final spacing = SettingsService.to.theme.liveGridCrossAxisSpacing;
-                  final mainAxisSpacing = SettingsService.to.theme.liveGridMainAxisSpacing;
-                  final itemWidth = (width - 24 - spacing * (crossAxisCount - 1)) / crossAxisCount;
-                  return GridView.builder(
-                    scrollCacheExtent: ScrollCacheExtent.pixels(width > 680 ? 480 : 320),
-                    addAutomaticKeepAlives: false,
-                    addRepaintBoundaries: true,
-                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: crossAxisCount,
-                      crossAxisSpacing: spacing,
-                      mainAxisSpacing: mainAxisSpacing,
-                      mainAxisExtent: RoomCardLayoutMetrics.gridMainAxisExtent(
-                        itemWidth: itemWidth,
-                        appearance: roomCardAppearance,
-                        dense: true,
-                        textScaler: MediaQuery.textScalerOf(context),
-                      ),
+              return Column(
+                children: [
+                  if (checkStore.hasAnyResult) SourceCheckCategoryFilterBar(selection: _checkFilter, rooms: list),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraint) {
+                        if (rooms.isEmpty) {
+                          return Center(
+                            child: Text(
+                              i18n('source_check_filter_empty'),
+                              style: AppTextStyles.t12.copyWith(color: Theme.of(context).hintColor),
+                            ),
+                          );
+                        }
+                        final width = constraint.maxWidth;
+                        final crossAxisCount = width > 1280 ? 5 : (width > 960 ? 4 : (width > 640 ? 3 : 2));
+                        final spacing = SettingsService.to.theme.liveGridCrossAxisSpacing;
+                        final mainAxisSpacing = SettingsService.to.theme.liveGridMainAxisSpacing;
+                        final itemWidth = (width - 24 - spacing * (crossAxisCount - 1)) / crossAxisCount;
+                        return GridView.builder(
+                          scrollCacheExtent: ScrollCacheExtent.pixels(width > 680 ? 480 : 320),
+                          addAutomaticKeepAlives: false,
+                          addRepaintBoundaries: true,
+                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: crossAxisCount,
+                            crossAxisSpacing: spacing,
+                            mainAxisSpacing: mainAxisSpacing,
+                            mainAxisExtent: RoomCardLayoutMetrics.gridMainAxisExtent(
+                              itemWidth: itemWidth,
+                              appearance: roomCardAppearance,
+                              dense: true,
+                              textScaler: MediaQuery.textScalerOf(context),
+                            ),
+                          ),
+                          padding: const EdgeInsets.fromLTRB(12, 6, 12, 80),
+                          controller: scrollController,
+                          itemCount: rooms.length,
+                          itemBuilder: (context, index) {
+                            final room = rooms[index];
+                            return RoomCard(key: ValueKey('${room.platform}:${room.roomId}'), room: room, dense: true);
+                          },
+                        );
+                      },
                     ),
-                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 80),
-                    controller: scrollController,
-                    itemCount: list.length,
-                    itemBuilder: (context, index) {
-                      final room = list[index];
-                      return RoomCard(key: ValueKey('${room.platform}:${room.roomId}'), room: room, dense: true);
-                    },
-                  );
-                },
+                  ),
+                ],
               );
             });
           },

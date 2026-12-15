@@ -59,6 +59,9 @@ class RoutePath {
   /// kToolbox
   static const kToolbox = "/tool_box";
 
+  /// Live source / platform directory checker.
+  static const kSourceCheck = "/source_check";
+
   static const kHuyaCookie = "/huya_cookie";
 
   static const kDouyuAccountCookie = "/douyu_account_cookie";

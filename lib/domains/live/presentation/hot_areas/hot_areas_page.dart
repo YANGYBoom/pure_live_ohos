@@ -1,6 +1,7 @@
 import 'package:remixicon/remixicon.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/domains/live/presentation/hot_areas/hot_areas_controller.dart';
+import 'package:pure_live/domains/live/presentation/widgets/platform_tab.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
 
 class HotAreasPage extends GetView<HotAreasController> {
@@ -89,7 +90,7 @@ class HotAreasPage extends GetView<HotAreasController> {
                                   children: [title, const SizedBox(height: 6), controls],
                                 )
                               : title,
-                          leading: Image.asset(item.logo, width: 24, height: 24),
+                          leading: PlatformLogo(site: item, size: 24),
                           trailing: stackControls ? null : controls,
                         );
                       },

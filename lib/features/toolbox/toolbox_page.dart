@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:remixicon/remixicon.dart';
 import 'package:pure_live/core/index.dart';
+import 'package:pure_live/core/source_check/source_check_feature.dart';
 import 'package:pure_live/features/toolbox/toolbox_controller.dart';
 
 class ToolBoxPage extends GetView<ToolBoxController> {
@@ -18,6 +19,17 @@ class ToolBoxPage extends GetView<ToolBoxController> {
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
         physics: const PureLiveScrollPhysics(),
         children: [
+          if (SourceCheckFeature.enabled)
+            _buildEntryCard(
+              context,
+              title: i18n('source_check_title'),
+              subtitle: i18n('source_check_subtitle'),
+              icon: Remix.radar_line,
+              onTap: () => Get.toNamed(RoutePath.kSourceCheck),
+            ),
+
+          if (SourceCheckFeature.enabled) const SizedBox(height: 16),
+
           // Section 1: Jump to Room
           _buildToolCard(
             context,
@@ -45,6 +57,30 @@ class ToolBoxPage extends GetView<ToolBoxController> {
             extraFooter: _buildDescription(),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildEntryCard(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(12.0),
+        boxShadow: Get.isDarkMode ? [] : [BoxShadow(blurRadius: 10, color: Colors.black.withValues(alpha: .05))],
+      ),
+      child: ListTile(
+        leading: Icon(icon, color: Theme.of(context).primaryColor),
+        title: Text(title, style: AppTextStyles.t12.copyWith(fontWeight: FontWeight.bold)),
+        subtitle: Text(subtitle, style: AppTextStyles.t12.copyWith(color: Theme.of(context).hintColor)),
+        trailing: const Icon(Remix.arrow_right_s_line, size: 18),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.0)),
+        onTap: onTap,
       ),
     );
   }

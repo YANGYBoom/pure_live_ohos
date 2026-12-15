@@ -11,6 +11,7 @@ import 'package:pure_live/features/backup/backup_page.dart';
 import 'package:pure_live/features/version/version_page.dart';
 import 'package:pure_live/features/web_dav/web_dav_page.dart';
 import 'package:pure_live/features/toolbox/toolbox_page.dart';
+import 'package:pure_live/features/source_check/source_check_page.dart';
 import 'package:pure_live/domains/account/presentation/account/account_page.dart';
 import 'package:pure_live/domains/live/presentation/popular/popular_page.dart';
 import 'package:pure_live/domains/live/presentation/history/history_page.dart';
@@ -115,6 +116,12 @@ class AppPages {
     GetPage(name: RoutePath.kVersionHistory, page: _smoothPage(() => const VersionHistoryPage())),
 
     GetPage(name: RoutePath.kToolbox, page: _smoothPage(() => const ToolBoxPage()), bindings: [ToolBoxBinding()]),
+
+    GetPage(
+      name: RoutePath.kSourceCheck,
+      page: _smoothPage(() => const SourceCheckPage()),
+      bindings: [SourceCheckBinding()],
+    ),
 
     GetPage(
       name: RoutePath.kFavoriteAreas,

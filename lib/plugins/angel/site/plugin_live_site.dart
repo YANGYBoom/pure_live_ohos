@@ -65,7 +65,13 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
       const <String, Object?>{},
       (Object? json) => _asList(json).map(PluginCategoryDto.fromJson).toList(),
     );
-    final List<LiveArea> areas = <LiveArea>[];
+
+    // 先算出「要展示哪些分区」，再统一决定名字：聚合类插件（例如直播聚合）
+    // 会把同名标签挂在多个父分组下（女主播/情侣/男主播/跨性别 各有一份「新主播」），
+    // 直接摊平会让分区页出现大量重名项。
+    final List<({PluginCategoryDto group, PluginCategoryDto entry, String title})> planned =
+        <({PluginCategoryDto group, PluginCategoryDto entry, String title})>[];
+    final Set<String> seenKeys = <String>{};
     for (final PluginCategoryDto group in groups) {
       final bool hasChildren = group.children.isNotEmpty;
       final List<PluginCategoryDto> entries = hasChildren ? group.children : <PluginCategoryDto>[group];
@@ -73,18 +79,40 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
           entries.length == 1 &&
           (entries.single.title.trim().toLowerCase() == '全部' || entries.single.title.trim().toLowerCase() == 'all');
       for (final PluginCategoryDto entry in entries) {
-        areas.add(
-          LiveArea(
-            platform: id,
-            areaType: group.id.isNotEmpty ? group.id : group.parentId,
-            typeName: name,
-            areaId: entry.id.isNotEmpty ? entry.id : group.id,
-            areaName: isSingleAllEntry ? group.title : entry.title,
-            areaPic: entry.icon.isNotEmpty ? entry.icon : group.icon,
-            shortName: isSingleAllEntry ? group.title : entry.title,
-          ),
-        );
+        final String areaId = entry.id.isNotEmpty ? entry.id : group.id;
+        final String parent = group.id.isNotEmpty ? group.id : group.parentId;
+        // 只有「父分组 + 子项」的组合才唯一：同名标签在不同性别分组下是不同内容。
+        if (!seenKeys.add('$parent|$areaId')) continue;
+        planned.add((group: group, entry: entry, title: isSingleAllEntry ? group.title : entry.title));
       }
+    }
+
+    final Map<String, int> nameCounts = <String, int>{};
+    for (final ({PluginCategoryDto group, PluginCategoryDto entry, String title}) item in planned) {
+      nameCounts[item.title] = (nameCounts[item.title] ?? 0) + 1;
+    }
+
+    final List<LiveArea> areas = <LiveArea>[];
+    for (final ({PluginCategoryDto group, PluginCategoryDto entry, String title}) item in planned) {
+      final PluginCategoryDto group = item.group;
+      final PluginCategoryDto entry = item.entry;
+      final String rawTitle = item.title;
+      final String groupTitle = group.title.trim();
+      // 重名时带上父分组名（「🌍女主播 · 新主播」），既保留区分度又不丢信息。
+      final String displayTitle = (nameCounts[rawTitle] ?? 0) > 1 && groupTitle.isNotEmpty && groupTitle != rawTitle
+          ? '$groupTitle · $rawTitle'
+          : rawTitle;
+      areas.add(
+        LiveArea(
+          platform: id,
+          areaType: group.id.isNotEmpty ? group.id : group.parentId,
+          typeName: name,
+          areaId: entry.id.isNotEmpty ? entry.id : group.id,
+          areaName: displayTitle,
+          areaPic: entry.icon.isNotEmpty ? entry.icon : group.icon,
+          shortName: displayTitle,
+        ),
+      );
     }
     _categoryAreas = areas;
     return areas;

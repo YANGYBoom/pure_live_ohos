@@ -146,6 +146,8 @@ class AreasController extends GetxController with GetTickerProviderStateMixin {
     if (listController.list.isEmpty) {
       await listController.loadData();
     }
+    // 每次切到该平台都校验一次板块封面（结果有缓存，不会重复请求）。
+    unawaited(listController.validateCovers());
     if (i != index || listController.list.isEmpty) return;
     _adjacentWarmTimer?.cancel();
     _adjacentWarmTimer = Timer(const Duration(milliseconds: 800), () => _warmNextPlatform(i, listController));

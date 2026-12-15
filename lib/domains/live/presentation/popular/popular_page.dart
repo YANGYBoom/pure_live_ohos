@@ -4,6 +4,8 @@ import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/widgets/common_appbar_actions.dart';
 import 'package:pure_live/domains/live/presentation/popular/popular_controller.dart';
 import 'package:pure_live/domains/live/presentation/widgets/platform_dropdown_selector.dart';
+import 'package:pure_live/features/source_check/source_check_auto_runner.dart';
+import 'package:pure_live/features/source_check/source_check_background_banner.dart';
 
 class PopularPage extends GetView<PopularController> {
   const PopularPage({super.key});
@@ -15,6 +17,8 @@ class PopularPage extends GetView<PopularController> {
         return Obx(() {
           final bool showAction = Get.width <= 680;
           final sites = controller.sites;
+          // 读一次后台检测状态：开始/结束时整个页面重建，状态条高度随之变化。
+          final bool sourceCheckBackgroundRunning = SourceCheckAutoRunner.instance.running.value;
 
           if (sites.isEmpty) {
             return const Scaffold();
@@ -26,6 +30,8 @@ class PopularPage extends GetView<PopularController> {
               (MediaQuery.textScalerOf(context).scale(searchStyle?.fontSize ?? 14) * (searchStyle?.height ?? 1.4))
                   .clamp(20.0, double.infinity) +
               28;
+          // 后台静默检测进行时，在平台标签下方留出状态条的高度。
+          final double bannerHeight = sourceCheckBackgroundRunning ? SourceCheckBackgroundBanner.height : 0;
           return Scaffold(
             appBar: AppBar(
               centerTitle: false,
@@ -42,7 +48,9 @@ class PopularPage extends GetView<PopularController> {
               ),
               actions: showAction ? [const CommonAppBarActions()] : null,
               bottom: PreferredSize(
-                preferredSize: Size.fromHeight(searchHeight + 14 + PlatformDropdownSelector.heightFor(context)),
+                preferredSize: Size.fromHeight(
+                  searchHeight + 14 + PlatformDropdownSelector.heightFor(context) + bannerHeight,
+                ),
                 child: Column(
                   children: [
                     Padding(
@@ -82,6 +90,7 @@ class PopularPage extends GetView<PopularController> {
                       sites: sites,
                       controller: controller.tabController,
                     ),
+                    const SourceCheckBackgroundBanner(),
                   ],
                 ),
               ),

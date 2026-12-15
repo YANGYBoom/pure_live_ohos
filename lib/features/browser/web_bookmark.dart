@@ -5,6 +5,7 @@ class WebBookmark {
     required this.url,
     this.favicon,
     this.group = '',
+    this.pinned = false,
     required this.createdAt,
   });
 
@@ -13,6 +14,7 @@ class WebBookmark {
   final String url;
   final String? favicon;
   final String group;
+  final bool pinned;
   final DateTime createdAt;
 
   factory WebBookmark.fromJson(Map<String, dynamic> json) => WebBookmark(
@@ -21,6 +23,7 @@ class WebBookmark {
     url: json['url'] as String? ?? '',
     favicon: json['favicon'] as String?,
     group: json['group'] as String? ?? '',
+    pinned: json['pinned'] as bool? ?? false,
     createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0),
   );
 
@@ -30,15 +33,17 @@ class WebBookmark {
     'url': url,
     'favicon': favicon,
     'group': group,
+    'pinned': pinned,
     'createdAt': createdAt.toIso8601String(),
   };
 
-  WebBookmark copyWith({String? title, String? url, String? favicon, String? group}) => WebBookmark(
+  WebBookmark copyWith({String? title, String? url, String? favicon, String? group, bool? pinned}) => WebBookmark(
     id: id,
     title: title ?? this.title,
     url: url ?? this.url,
     favicon: favicon ?? this.favicon,
     group: group ?? this.group,
+    pinned: pinned ?? this.pinned,
     createdAt: createdAt,
   );
 }

@@ -1,4 +1,3 @@
-import 'package:pure_live/core/utils/i18n.dart';
 import 'package:pure_live/shared/platforms/live_site.dart';
 
 // 模块内部相对导入。
@@ -23,10 +22,6 @@ class AngelPluginSiteHandle {
 
   String get siteId => plugin.siteId;
   String get displayName => plugin.manifest.displayTitle;
-
-  /// 平台列表里的名字。插件平台常和内置平台重名（都是「哔哩哔哩」），加后缀
-  /// 让用户能分清「这个页签来自插件」。
-  String get siteDisplayName => '$displayName · ${i18nOr('angel_plugin_site_suffix', '插件')}';
 
   bool get _declaresHomeFeed {
     final Object? capabilities = plugin.manifest.raw['capabilities'];

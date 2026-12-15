@@ -6,11 +6,8 @@ import 'package:pure_live/domains/live/presentation/areas/area_display_config.da
 
 LiveArea _area(String id) => LiveArea(areaId: id, areaName: id, platform: 'test');
 
-LiveCategory _category(String id, int childCount) => LiveCategory(
-  id: id,
-  name: id,
-  children: List<LiveArea>.generate(childCount, (index) => _area('$id-$index')),
-);
+LiveCategory _category(String id, int childCount) =>
+    LiveCategory(id: id, name: id, children: List<LiveArea>.generate(childCount, (index) => _area('$id-$index')));
 
 void main() {
   group('area display config', () {

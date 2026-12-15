@@ -11,15 +11,17 @@ void main() {
         home: Scaffold(
           body: ScrollableTabBar(
             controller: controller,
-            tabs: const [Tab(text: 'A'), Tab(text: 'B'), Tab(text: 'C')],
+            tabs: const [
+              Tab(text: 'A'),
+              Tab(text: 'B'),
+              Tab(text: 'C'),
+            ],
           ),
         ),
       ),
     );
 
-    final inks = tester.widgetList<InkWell>(
-      find.descendant(of: find.byType(TabBar), matching: find.byType(InkWell)),
-    );
+    final inks = tester.widgetList<InkWell>(find.descendant(of: find.byType(TabBar), matching: find.byType(InkWell)));
     expect(inks, isNotEmpty);
     for (final ink in inks) {
       expect(ink.overlayColor?.resolve(<WidgetState>{WidgetState.selected}), Colors.transparent);
@@ -40,9 +42,7 @@ void main() {
       ),
     );
 
-    final inks = tester.widgetList<InkWell>(
-      find.descendant(of: find.byType(TabBar), matching: find.byType(InkWell)),
-    );
+    final inks = tester.widgetList<InkWell>(find.descendant(of: find.byType(TabBar), matching: find.byType(InkWell)));
     expect(inks, isNotEmpty);
     for (final ink in inks) {
       expect(ink.overlayColor?.resolve(<WidgetState>{WidgetState.selected}), Colors.transparent);

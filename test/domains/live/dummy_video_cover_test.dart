@@ -31,7 +31,13 @@ Future<void> _pump(WidgetTester tester, LiveRoom room, {Size surface = const Siz
       fallbackLocale: const Locale('zh', 'CN'),
       child: GetMaterialApp(
         home: Scaffold(
-          body: Center(child: SizedBox(width: surface.width, height: surface.height, child: DummyVideoCover(room: room))),
+          body: Center(
+            child: SizedBox(
+              width: surface.width,
+              height: surface.height,
+              child: DummyVideoCover(room: room),
+            ),
+          ),
         ),
       ),
     ),
@@ -85,7 +91,10 @@ void main() {
     await _pump(tester, LiveRoom(platform: 'missevan', roomId: '123', cover: '//cdn.example.com/cover.jpg'));
     expect(find.byType(Image), findsOneWidget);
 
-    await _pump(tester, LiveRoom(platform: 'missevan', roomId: '123', cover: '', avatar: 'https://cdn.example.com/a.jpg'));
+    await _pump(
+      tester,
+      LiveRoom(platform: 'missevan', roomId: '123', cover: '', avatar: 'https://cdn.example.com/a.jpg'),
+    );
     expect(find.byType(Image), findsOneWidget);
   });
 
@@ -94,7 +103,11 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await _pump(tester, LiveRoom(platform: 'missevan', roomId: '123'), surface: const Size(400, 240));
+    await _pump(
+      tester,
+      LiveRoom(platform: 'missevan', roomId: '123'),
+      surface: const Size(400, 240),
+    );
 
     expect(find.byKey(const ValueKey('dummy-video-notice')), findsOneWidget);
     expect(tester.takeException(), isNull);

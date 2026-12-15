@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/models/live_category.dart';
+import 'package:pure_live/domains/live/presentation/areas/area_cover_validator.dart';
 import 'package:pure_live/domains/live/presentation/areas/area_display_config.dart';
 import 'package:pure_live/domains/live/presentation/areas/area_pic_mapper.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
@@ -23,6 +24,17 @@ class AreasListController extends ServerAllPageController<LiveArea> {
   late bool _flatten = isFlatAreaSite(site.id);
 
   bool get isFlatten => _flatten;
+
+  /// 切到该平台时校验板块封面：坏图自动换成精选映射里的同类图片。
+  Future<void> validateCovers() async {
+    final areas = categories.expand((category) => category.children).toList();
+    if (areas.isEmpty) return;
+    final changed = await AreaCoverValidator.sanitize(areas);
+    if (!changed || isClosed) return;
+    // 封面是对象内部字段，刷新一次才能让网格重绘。
+    categories.refresh();
+    list.refresh();
+  }
 
   @override
   bool get showInlineError => site.id == Sites.ccSite;

@@ -472,7 +472,7 @@ class Sites {
     ..._supportedSites,
     for (final AngelPluginSiteHandle handle in AngelPluginCatalog.instance.handles)
       if (handle.enabled)
-        Site(id: handle.siteId, name: handle.siteDisplayName, logo: handle.logoAsset, liveSite: handle.liveSite),
+        Site(id: handle.siteId, name: handle.displayName, logo: handle.logoAsset, liveSite: handle.liveSite),
   ];
 
   static Site of(String id) {
@@ -481,7 +481,7 @@ class Sites {
     if (pluginHandle != null) {
       return Site(
         id: pluginHandle.siteId,
-        name: pluginHandle.siteDisplayName,
+        name: pluginHandle.displayName,
         logo: pluginHandle.logoAsset,
         liveSite: pluginHandle.liveSite,
       );

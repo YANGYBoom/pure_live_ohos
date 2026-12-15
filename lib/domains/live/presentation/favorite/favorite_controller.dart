@@ -355,40 +355,32 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
     return filteredSyncedRoomsForSite(currentAvailableSites[tabSiteIndex.value].id);
   }
 
-  List<LiveRoom> filteredSyncedRoomsForSite(String siteId) {
-    List<LiveRoom> source;
-
-    switch (tabOnlineIndex.value) {
-      case 0:
-        source = onlineRooms;
-        break;
-
-      case 1:
-        source = replayRooms;
-        break;
-
-      case 2:
-        source = offlineRooms;
-        break;
-
-      default:
-        source = onlineRooms;
+  /// 关注页不再区分「已开播 / 录播 / 未开播」标签，统一按
+  /// 已开播（含录播）在前、未开播在后的顺序拼成一份列表。
+  List<LiveRoom> combinedRooms() {
+    final seen = <String>{};
+    final result = <LiveRoom>[];
+    for (final source in [onlineRooms, replayRooms, offlineRooms]) {
+      for (final room in source) {
+        if (seen.add(room.identityKey)) result.add(room);
+      }
     }
+    return result;
+  }
 
-    List<LiveRoom> siteFiltered = source;
+  List<LiveRoom> filteredSyncedRoomsForSite(String siteId) {
+    List<LiveRoom> source = combinedRooms();
 
     if (siteId != Sites.allSite) {
       final normalizedSiteId = siteId.trim().toLowerCase();
-      siteFiltered = source.where((room) {
-        return room.normalizedPlatformId == normalizedSiteId;
-      }).toList();
+      source = source.where((room) => room.normalizedPlatformId == normalizedSiteId).toList();
     }
 
     if (selectedTagId.value == TagManagementController.allTagKey) {
-      return siteFiltered;
+      return source;
     }
 
-    return siteFiltered.where((room) {
+    return source.where((room) {
       final List<String> ids = tagController.getTagsForRoom(room);
       return ids.contains(selectedTagId.value);
     }).toList();
@@ -430,24 +422,8 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
 
     if (tabSiteIndex.value >= 0 && tabSiteIndex.value < currentAvailableSites.length) {
       final activeSite = currentAvailableSites[tabSiteIndex.value];
-      List<LiveRoom> target;
-
-      switch (tabOnlineIndex.value) {
-        case 0:
-          target = nextOnline;
-          break;
-
-        case 1:
-          target = nextReplay;
-          break;
-
-        case 2:
-          target = nextOffline;
-          break;
-
-        default:
-          target = nextOnline;
-      }
+      // 关注页展示的是合并列表，标签栏也要覆盖已开播、录播与未开播的房间。
+      final target = <LiveRoom>[...nextOnline, ...nextReplay, ...nextOffline];
       final Set<String> tagIds = {};
       final normalizedSiteId = activeSite.id.trim().toLowerCase();
 
@@ -523,12 +499,7 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
       _assignIfSnapshotChanged(visibleTags, const <LiveTag>[]);
       return;
     }
-    final source = switch (tabOnlineIndex.value) {
-      0 => onlineRooms,
-      1 => replayRooms,
-      2 => offlineRooms,
-      _ => onlineRooms,
-    };
+    final source = combinedRooms();
     final siteId = sites[tabSiteIndex.value].id;
     final tagIds = <String>{};
     for (final room in source) {

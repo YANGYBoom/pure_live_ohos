@@ -11,7 +11,10 @@ import 'package:pure_live/core/utils/event_bus.dart';
 import 'package:pure_live/core/config/room_card_settings_controller.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
+import 'package:pure_live/domains/live/presentation/widgets/platform_tab.dart';
 import 'package:pure_live/domains/live/presentation/widgets/room_card_layout.dart';
+import 'package:pure_live/domains/live/presentation/widgets/source_check_status.dart';
+import 'package:pure_live/core/source_check/source_check_result_store.dart';
 
 double _roomTagTextScale(BuildContext context) {
   final style = AppTextStyles.t13;
@@ -198,7 +201,7 @@ class RoomCard extends StatelessWidget {
                   color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
                   shape: BoxShape.circle,
                 ),
-                child: Image.asset(Sites.logoForId(room.normalizedPlatformId), width: 28, height: 28),
+                child: PlatformLogoAsset(asset: Sites.logoForId(room.normalizedPlatformId), size: 28),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -907,68 +910,151 @@ class RoomCard extends StatelessWidget {
     );
   }
 
-  Widget? _buildCompactTrailing({
+  Widget _buildCompactTrailing({
     required RoomCardAppearance config,
     required bool isDark,
     required bool showAutomaticPlatformBadge,
     required double availableWidth,
     required double textScale,
   }) {
-    final minimumMetricWidth = showDelete ? 360.0 : (dense ? 260.0 : 300.0);
-    final canShowMetrics = availableWidth >= minimumMetricWidth && textScale < 1.8;
-    final children = <Widget>[];
+    return Obx(() {
+      final SourceCheckResultStore checkStore = SourceCheckResultStore.instance;
+      // 订阅检测结果版本号，让角标与列表筛选保持同步。
+      checkStore.revision.value;
+      final minimumMetricWidth = showDelete ? 360.0 : (dense ? 260.0 : 300.0);
+      final canShowMetrics = availableWidth >= minimumMetricWidth && textScale < 1.8;
+      final children = <Widget>[];
 
-    if (canShowMetrics && (config.showPlatformBadge || showAutomaticPlatformBadge)) {
-      children.add(_buildCompactPlatformBadge(isDark));
-    }
-    if (canShowMetrics) {
-      if (statusPending) {
+      if (canShowMetrics && (config.showPlatformBadge || showAutomaticPlatformBadge)) {
+        children.add(_buildCompactPlatformBadge(isDark));
+      }
+      if (checkStore.hasResult(room)) {
+        children.add(SourceCheckStatusBadge(room: room, dense: true));
+      }
+      if (canShowMetrics) {
+        if (statusPending) {
+          children.add(
+            CoverMetricBadge(
+              icon: Icons.sync_rounded,
+              value: statusPendingLabel ?? i18n('favorite_status_verifying'),
+              semanticLabel: statusPendingLabel ?? i18n('favorite_status_verifying'),
+              dense: true,
+            ),
+          );
+        } else if (config.showAudience && room.isLiveNow) {
+          children.add(_buildAudienceMetric(dense: true));
+        } else if (config.showReplayBadge && room.isRecord == true) {
+          children.add(
+            CountChip(icon: Icons.videocam_rounded, count: i18n('replay'), dense: true, color: Get.theme.primaryColor),
+          );
+        }
+      } else if (statusPending) {
         children.add(
-          CoverMetricBadge(
-            icon: Icons.sync_rounded,
-            value: statusPendingLabel ?? i18n('favorite_status_verifying'),
-            semanticLabel: statusPendingLabel ?? i18n('favorite_status_verifying'),
-            dense: true,
+          Tooltip(
+            message: statusPendingLabel ?? i18n('favorite_status_verifying'),
+            child: const Icon(Icons.sync_rounded, size: 18),
           ),
         );
-      } else if (config.showAudience && room.isLiveNow) {
-        children.add(_buildAudienceMetric(dense: true));
-      } else if (config.showReplayBadge && room.isRecord == true) {
+      }
+
+      if (showDelete) {
         children.add(
-          CountChip(icon: Icons.videocam_rounded, count: i18n('replay'), dense: true, color: Get.theme.primaryColor),
+          IconButton(
+            key: const ValueKey('room-card-delete'),
+            tooltip: deleteTooltip ?? i18n('delete'),
+            onPressed: onDelete,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: Icon(RemixIcons.delete_bin_line, size: dense ? 17 : 19),
+          ),
         );
       }
-    } else if (statusPending) {
-      children.add(
-        Tooltip(
-          message: statusPendingLabel ?? i18n('favorite_status_verifying'),
-          child: const Icon(Icons.sync_rounded, size: 18),
+      if (children.isEmpty) return const SizedBox.shrink();
+
+      return Padding(
+        padding: const EdgeInsets.only(left: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var index = 0; index < children.length; index++) ...[
+              if (index > 0) const SizedBox(width: 4),
+              children[index],
+            ],
+          ],
         ),
       );
-    }
+    });
+  }
 
-    if (showDelete) {
-      children.add(
-        IconButton(
-          key: const ValueKey('room-card-delete'),
-          tooltip: deleteTooltip ?? i18n('delete'),
-          onPressed: onDelete,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          icon: Icon(RemixIcons.delete_bin_line, size: dense ? 17 : 19),
-        ),
-      );
-    }
-    if (children.isEmpty) return null;
+  /// 标题固定占两行高度：短标题不塌陷，同一行的卡片封面、主播名保持对齐。
+  /// 标题只占一行，超出部分省略。
+  Widget _buildRoomTitle(BuildContext context, String title, {required bool dense}) {
+    return Text(
+      title,
+      key: const ValueKey('room-card-title'),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTextStyles.t13.copyWith(
+        fontSize: dense ? 13.5 : 15,
+        height: 1.35,
+        fontWeight: FontWeight.w600,
+        color: Theme.of(context).colorScheme.onSurface,
+      ),
+    );
+  }
 
-    return Padding(
-      padding: const EdgeInsets.only(left: 6),
+  /// 主播行：头像 + 昵称 + 平台归属（纯文字，不再用灰底 chip）。
+  Widget _buildAnchorRow(
+    BuildContext context,
+    LiveRoom room, {
+    required bool dense,
+    required bool showAvatar,
+    required bool showPlatform,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    final String platform = (room.platform ?? '').trim().toUpperCase();
+    return SizedBox(
+      height: dense ? 20 : 22,
       child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var index = 0; index < children.length; index++) ...[
-            if (index > 0) const SizedBox(width: 4),
-            children[index],
+        children: <Widget>[
+          if (showAvatar) ...[
+            KeyedSubtree(
+              key: const ValueKey('room-card-avatar'),
+              child: CommonAvatar(avatarUrl: room.avatar, fallbackName: room.nick, radius: dense ? 8 : 10),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Expanded(
+            // 字号与行高都固定：主播名一旦走了回退字体或受系统字号影响，
+            // 行高就会超过这里固定的 20，网格里定高的文字区会被撑破。
+            child: Text(
+              room.nick ?? '',
+              key: const ValueKey('room-card-anchor-name'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.t12.copyWith(
+                fontSize: 12,
+                height: 1.15,
+                fontWeight: FontWeight.w500,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          if (showPlatform && platform.isNotEmpty) ...[
+            const SizedBox(width: 6),
+            Text(
+              platform,
+              key: const ValueKey('room-card-platform-badge'),
+              maxLines: 1,
+              overflow: TextOverflow.fade,
+              softWrap: false,
+              style: AppTextStyles.t11.copyWith(
+                fontSize: 10.5,
+                height: 1.15,
+                fontWeight: FontWeight.w600,
+                color: colors.outline,
+              ),
+            ),
           ],
         ],
       ),
@@ -1043,7 +1129,7 @@ class RoomCard extends StatelessWidget {
                 ],
               ),
             ),
-            ?trailing,
+            trailing,
           ],
         ),
       ),
@@ -1053,6 +1139,10 @@ class RoomCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    // 有些平台（插件榜单接口常见）只给主播名不给直播间标题，用昵称顶上，避免标题留白。
+    final roomTitleText = (room.title ?? '').trim();
+    final roomNickText = (room.nick ?? '').trim();
+    final cardTitleText = roomTitleText.isEmpty ? roomNickText : roomTitleText;
 
     // GridView already inserts a RepaintBoundary around every child. Avoid a
     // second composited layer per card and keep the cover clip lightweight.
@@ -1136,6 +1226,11 @@ class RoomCard extends StatelessWidget {
                                   color: Get.theme.primaryColor,
                                 ),
                               ),
+                            Positioned(
+                              left: 8,
+                              bottom: 8,
+                              child: SourceCheckStatusBadge(room: room, dense: dense),
+                            ),
                             if (statusPending)
                               Positioned(
                                 right: 8,
@@ -1171,56 +1266,29 @@ class RoomCard extends StatelessWidget {
                               ),
                           ],
                         ),
-                        ListTile(
-                          dense: dense,
-                          minLeadingWidth: dense ? 34 : 40,
-                          contentPadding: EdgeInsets.symmetric(horizontal: dense ? 2 : 6, vertical: dense ? 6 : 8),
-                          horizontalTitleGap: dense ? 8 : 12,
-                          leading: config.showAvatar && (!dense || constraints.maxWidth >= 240)
-                              ? KeyedSubtree(
-                                  key: const ValueKey('room-card-avatar'),
-                                  child: CommonAvatar(avatarUrl: room.avatar, fallbackName: room.nick, dense: dense),
-                                )
-                              : null,
-                          title: Text(
-                            room.title ?? '',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: (dense ? AppTextStyles.t13 : AppTextStyles.t15).copyWith(
-                              height: 1.3,
-                              fontWeight: FontWeight.w600,
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
+                        // 文字区：标题（自然高度，最多两行）+ 主播行。
+                        // 不再使用 ListTile，避免它的最小高度与垂直居中在单行标题时
+                        // 把主播名推远（旧实现还会给标题预留一整行空白）。
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(dense ? 2 : 4, 8, dense ? 2 : 4, 2),
+                          child: Column(
+                            key: const ValueKey('room-card-caption'),
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _buildRoomTitle(context, cardTitleText, dense: dense),
+                              if (config.showAnchorName && roomTitleText.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                _buildAnchorRow(
+                                  context,
+                                  room,
+                                  dense: dense,
+                                  showAvatar: config.showAvatar && constraints.maxWidth >= 150,
+                                  showPlatform: showAutomaticPlatformBadge,
+                                ),
+                              ],
+                            ],
                           ),
-                          subtitle: config.showAnchorName
-                              ? Text(
-                                  room.nick ?? '',
-                                  key: const ValueKey('room-card-anchor-name'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: (dense ? AppTextStyles.t12 : AppTextStyles.t13).copyWith(
-                                    fontWeight: FontWeight.w500,
-                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                  ),
-                                )
-                              : null,
-                          trailing: showAutomaticPlatformBadge
-                              ? Container(
-                                  key: const ValueKey('room-card-platform-badge'),
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    room.platform?.toUpperCase() ?? '',
-                                    style: AppTextStyles.t11.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                )
-                              : null,
                         ),
                       ],
                     ),

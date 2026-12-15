@@ -36,6 +36,8 @@ void main() {
     final controller = WebBookmarkController();
     // 控制器共用同一个 Hive 键，每个用例先清空避免互相影响。
     controller.bookmarks.v = [];
+    controller.folderOrder.v = [];
+    controller.pinnedFolders.v = [];
     return controller;
   }
 
@@ -84,5 +86,54 @@ void main() {
     controller.importText(html);
 
     expect(controller.bookmarks.v, hasLength(3));
+  });
+
+  test('文件夹顺序按拖动结果排列，未记录的排在后面', () {
+    final controller = freshController();
+    controller.importText(html);
+
+    controller.reorderFolders(['工作/文档', '工作']);
+
+    expect(controller.groups, ['工作/文档', '工作']);
+  });
+
+  test('文件夹置顶会排到最前并记录标记', () {
+    final controller = freshController();
+    controller.importText(html);
+
+    controller.pinFolder('工作/文档', true);
+
+    expect(controller.groups.first, '工作/文档');
+    expect(controller.isFolderPinned('工作/文档'), isTrue);
+  });
+
+  test('书签置顶移到分组首位，取消置顶保持位置', () {
+    final controller = freshController();
+    controller.importText(html);
+    final target = controller.bookmarks.v.firstWhere((item) => item.title == 'C');
+
+    controller.pinBookmark(target, true);
+    expect(controller.filter(group: '').first.title, 'C');
+    expect(controller.bookmarks.v.firstWhere((item) => item.id == target.id).pinned, isTrue);
+
+    controller.pinBookmark(target, false);
+    expect(controller.filter(group: '').first.title, 'C');
+    expect(controller.bookmarks.v.firstWhere((item) => item.id == target.id).pinned, isFalse);
+  });
+
+  test('排序与置顶状态可经备份字段往返', () {
+    final controller = freshController();
+    controller.importText(html);
+    controller.reorderFolders(['工作/文档', '工作']);
+    controller.pinFolder('工作', true);
+    final target = controller.bookmarks.v.firstWhere((item) => item.title == 'C');
+    controller.pinBookmark(target, true);
+
+    final json = controller.toJson();
+    final restored = freshController()..fromJson(json);
+
+    expect(restored.groups, ['工作', '工作/文档']);
+    expect(restored.isFolderPinned('工作'), isTrue);
+    expect(restored.bookmarks.v.firstWhere((item) => item.title == 'C').pinned, isTrue);
   });
 }

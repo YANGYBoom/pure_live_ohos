@@ -27,6 +27,8 @@ import 'package:pure_live/domains/live/data/link/shared_live_link_opener.dart';
 import 'package:pure_live/domains/iptv/data/services/iptv_import_manager.dart';
 import 'package:pure_live/domains/wallpaper/domain/background_controller.dart';
 import 'package:pure_live/domains/live/presentation/favorite/favorite_controller.dart';
+import 'package:pure_live/core/source_check/source_check_feature.dart';
+import 'package:pure_live/features/source_check/source_check_auto_runner.dart';
 
 void main(List<String> args) async {
   // Flutter abbreviates every framework error after the first one. In release
@@ -105,6 +107,12 @@ class _MyAppState extends State<MyApp> with DesktopWindowMixin {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && Get.isRegistered<FavoriteController>()) {
         Get.find<FavoriteController>();
+      }
+      // 打开 App 后在后台静默检测直播源：不给任何提示，检测完成后由 runner
+      // 刷新热门 / 分区列表，并让房间卡片显示检测分类。
+      // 该功能目前整体隐藏，见 SourceCheckFeature.enabled。
+      if (SourceCheckFeature.enabled) {
+        SourceCheckAutoRunner.instance.schedule();
       }
     });
     if (PlatformUtils.isDesktop) {

@@ -907,11 +907,7 @@ class _BrowserPageState extends State<BrowserPage> {
               leading: Icon(_incognito ? Icons.visibility_off_rounded : Icons.visibility_off_outlined),
               title: Text(i18n('browser_incognito')),
               contentPadding: EdgeInsets.zero,
-              trailing: Icon(
-                _incognito ? Icons.check_rounded : null,
-                size: 18,
-                color: theme.colorScheme.primary,
-              ),
+              trailing: Icon(_incognito ? Icons.check_rounded : null, size: 18, color: theme.colorScheme.primary),
             ),
           ),
           PopupMenuItem(
@@ -1273,9 +1269,7 @@ class _BrowserPageState extends State<BrowserPage> {
       onDownloadStartRequest: (_, request) => unawaited(_handleDownloadStartRequest(request)),
       shouldOverrideUrlLoading: (_, action) async {
         final target = action.request.url?.toString();
-        return await browser.allowsNavigation(target)
-            ? NavigationActionPolicy.ALLOW
-            : NavigationActionPolicy.CANCEL;
+        return await browser.allowsNavigation(target) ? NavigationActionPolicy.ALLOW : NavigationActionPolicy.CANCEL;
       },
       initialSettings: _buildWebSettings(_runtime),
     );
@@ -1360,9 +1354,7 @@ class _BrowserPageState extends State<BrowserPage> {
                             tab.browser.address.isEmpty ? i18n('browser_start_page') : tab.browser.address,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                           ),
                           trailing: IconButton(
                             visualDensity: VisualDensity.compact,
@@ -1405,8 +1397,7 @@ class _BrowserPageState extends State<BrowserPage> {
         IndexedStack(
           index: _tabs.indexOf(_activeTab).clamp(0, _tabs.length - 1),
           children: [
-            for (final tab in _tabs)
-              KeyedSubtree(key: ValueKey(tab.id), child: _buildTabWebView(context, tab)),
+            for (final tab in _tabs) KeyedSubtree(key: ValueKey(tab.id), child: _buildTabWebView(context, tab)),
           ],
         ),
         ListenableBuilder(
@@ -1491,17 +1482,9 @@ class _BrowserPageState extends State<BrowserPage> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              _buildWordmark(context),
-                              const SizedBox(height: 28),
                               _buildSearchPill(context),
-                              if (_incognito) ...[
-                                const SizedBox(height: 12),
-                                _buildIncognitoBar(context),
-                              ],
-                              if (!compact) ...[
-                                const SizedBox(height: 30),
-                                _buildSiteGrid(context),
-                              ],
+                              if (_incognito) ...[const SizedBox(height: 12), _buildIncognitoBar(context)],
+                              if (!compact) ...[const SizedBox(height: 30), _buildSiteGrid(context)],
                             ],
                           ),
                         ),
@@ -1517,65 +1500,55 @@ class _BrowserPageState extends State<BrowserPage> {
     );
   }
 
-  /// 首页品牌字：居中大字，斜体加粗，对应奇妙浏览器的 "Magic" 位置。
-  Widget _buildWordmark(BuildContext context) {
+  /// 首页右上角按钮组：标签页（带数量角标）+ 设置。
+  /// 不带任何底色/描边，图标颜色统一用主题的次要前景色；
+  /// 点击设置直接进入站点设置页，长按设置可打开原来的菜单（书签/历史/下载/无痕）。
+  Widget _buildTopCapsule(BuildContext context) {
     final theme = Theme.of(context);
-    return Center(
-      child: Text(
-        i18n('app_name'),
-        textAlign: TextAlign.center,
-        style: theme.textTheme.displaySmall?.copyWith(
-          fontSize: 40,
-          fontWeight: FontWeight.w800,
-          fontStyle: FontStyle.italic,
-          letterSpacing: -1.4,
-          color: theme.colorScheme.onSurface,
-        ),
+    final Color iconColor = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 8, 0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          _topBarAction(
+            key: const ValueKey('browser-tabs-entry'),
+            tooltip: i18n('browser_tabs'),
+            onTap: () => unawaited(_openTabsSheet()),
+            child: Badge.count(
+              count: _tabs.length,
+              isLabelVisible: _tabs.length > 1,
+              child: Icon(Icons.filter_none_rounded, size: 19, color: iconColor),
+            ),
+          ),
+          _topBarAction(
+            key: const ValueKey('browser-menu-entry'),
+            tooltip: i18n('browser_site_settings'),
+            onTap: () => unawaited(_openSiteSettings()),
+            onLongPress: () => unawaited(_openHomeMenu()),
+            child: Icon(Icons.settings_outlined, size: 20, color: iconColor),
+          ),
+        ],
       ),
     );
   }
 
-  /// 首页右上角胶囊：标签页（带数量角标）+ 菜单。
-  /// 底部不再额外放工具栏，只保留应用自己的导航。
-  Widget _buildTopCapsule(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  key: const ValueKey('browser-tabs-entry'),
-                  tooltip: i18n('browser_tabs'),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => unawaited(_openTabsSheet()),
-                  icon: Badge.count(
-                    count: _tabs.length,
-                    isLabelVisible: _tabs.length > 1,
-                    child: Icon(Icons.filter_none_rounded, size: 19, color: theme.colorScheme.onSurface),
-                  ),
-                ),
-                IconButton(
-                  key: const ValueKey('browser-menu-entry'),
-                  tooltip: i18n('browser_menu'),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => unawaited(_openHomeMenu()),
-                  icon: Icon(Icons.menu_rounded, size: 20, color: theme.colorScheme.onSurface),
-                ),
-              ],
-            ),
-          ),
-        ],
+  /// 右上角无色块图标按钮：点击/长按都由同一个 InkWell 处理，长按才不会被吞掉。
+  Widget _topBarAction({
+    required Key key,
+    required String tooltip,
+    required VoidCallback onTap,
+    required Widget child,
+    VoidCallback? onLongPress,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkResponse(
+        key: key,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        radius: 22,
+        child: Padding(padding: const EdgeInsets.all(10), child: child),
       ),
     );
   }
@@ -1618,10 +1591,7 @@ class _BrowserPageState extends State<BrowserPage> {
                   () => ListTile(
                     leading: const Icon(Icons.download_rounded),
                     title: Text(i18n('browser_downloads')),
-                    trailing: Badge.count(
-                      count: _downloads.activeCount,
-                      isLabelVisible: _downloads.activeCount > 0,
-                    ),
+                    trailing: Badge.count(count: _downloads.activeCount, isLabelVisible: _downloads.activeCount > 0),
                     onTap: () {
                       close();
                       unawaited(showBrowserDownloadSheet(context, _downloads));
@@ -1630,9 +1600,7 @@ class _BrowserPageState extends State<BrowserPage> {
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
-                  secondary: Icon(
-                    _incognito ? Icons.visibility_off_rounded : Icons.visibility_off_outlined,
-                  ),
+                  secondary: Icon(_incognito ? Icons.visibility_off_rounded : Icons.visibility_off_outlined),
                   title: Text(i18n('browser_incognito')),
                   subtitle: Text(i18n('browser_incognito_hint')),
                   value: _incognito,
@@ -1699,75 +1667,75 @@ class _BrowserPageState extends State<BrowserPage> {
 
   Widget _buildSiteGrid(BuildContext context) {
     return Obx(() {
-          // 先在这里读取可观察量，LayoutBuilder 的回调晚于 Obx 的依赖收集，
-          // 在里面读 Rx 会触发 "improper use of a GetX" 报错。
-          final sites = _sites.ordered;
-          final preferredColumns = _sites.columns.value;
-          final iconSize = _sites.iconSize.value;
-          final tiles = [
-            for (final site in sites)
-              _siteTile(
-                context,
-                site.pinned ? Icons.push_pin : Icons.language,
-                site.name,
-                () => _openSite(site),
-                iconSize,
-                site.url,
-                site.iconUrl,
-                ValueKey('site-${site.url}'),
-                _editing ? () => _sites.remove(site) : null,
+      // 先在这里读取可观察量，LayoutBuilder 的回调晚于 Obx 的依赖收集，
+      // 在里面读 Rx 会触发 "improper use of a GetX" 报错。
+      final sites = _sites.ordered;
+      final preferredColumns = _sites.columns.value;
+      final iconSize = _sites.iconSize.value;
+      final tiles = [
+        for (final site in sites)
+          _siteTile(
+            context,
+            site.pinned ? Icons.push_pin : Icons.language,
+            site.name,
+            () => _openSite(site),
+            iconSize,
+            site.url,
+            site.iconUrl,
+            ValueKey('site-${site.url}'),
+            _editing ? () => _sites.remove(site) : null,
+          ),
+      ];
+      // 长按进入编辑态（右上角出现删除按钮），同时可拖动排序。
+      return ReorderableBuilder<BrowserSite>(
+        // 关掉拖动时默认的大范围阴影，长按后按钮样式保持不变。
+        dragChildBoxDecoration: const BoxDecoration(),
+        onDragStarted: (_) => _enterEditing(),
+        onReorder: (reorder) => _onSiteReorder(reorder(sites)),
+        builder: (children) => LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = _effectiveColumns(constraints.maxWidth, preferredColumns);
+            return GridView.builder(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: children.length + 4,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                mainAxisExtent: iconSize + 46,
+                mainAxisSpacing: 20,
               ),
-          ];
-          // 长按进入编辑态（右上角出现删除按钮），同时可拖动排序。
-          return ReorderableBuilder<BrowserSite>(
-            // 关掉拖动时默认的大范围阴影，长按后按钮样式保持不变。
-            dragChildBoxDecoration: const BoxDecoration(),
-            onDragStarted: (_) => _enterEditing(),
-            onReorder: (reorder) => _onSiteReorder(reorder(sites)),
-            builder: (children) => LayoutBuilder(
-              builder: (context, constraints) {
-                final columns = _effectiveColumns(constraints.maxWidth, preferredColumns);
-                return GridView.builder(
-                  shrinkWrap: true,
-                  padding: EdgeInsets.zero,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: children.length + 4,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    mainAxisExtent: iconSize + 46,
-                    mainAxisSpacing: 20,
-                  ),
-                  itemBuilder: (context, index) {
-                    if (index == children.length) {
-                      return _siteTile(
-                        context,
-                        Icons.add_rounded,
-                        i18n('browser_add_site'),
-                        () => _showSiteDialog(),
-                        iconSize,
-                      );
-                    }
-                    if (index > children.length) {
-                      // 站点后面的三个快捷入口，把宫格补成完整两行，也让收藏/下载/历史一步可达。
-                      final actions = [
-                        (Icons.star_border_rounded, i18n('browser_bookmarks'), () => unawaited(_openBookmarks())),
-                        (
-                          Icons.download_outlined,
-                          i18n('browser_downloads'),
-                          () => unawaited(showBrowserDownloadSheet(context, _downloads)),
-                        ),
-                        (Icons.history_rounded, i18n('browser_history'), () => unawaited(_openHistory())),
-                      ];
-                      final action = actions[index - children.length - 1];
-                      return _siteTile(context, action.$1, action.$2, action.$3, iconSize);
-                    }
-                    return children[index];
-                  },
-                );
+              itemBuilder: (context, index) {
+                if (index == children.length) {
+                  return _siteTile(
+                    context,
+                    Icons.add_rounded,
+                    i18n('browser_add_site'),
+                    () => _showSiteDialog(),
+                    iconSize,
+                  );
+                }
+                if (index > children.length) {
+                  // 站点后面的三个快捷入口，把宫格补成完整两行，也让收藏/下载/历史一步可达。
+                  final actions = [
+                    (Icons.star_border_rounded, i18n('browser_bookmarks'), () => unawaited(_openBookmarks())),
+                    (
+                      Icons.download_outlined,
+                      i18n('browser_downloads'),
+                      () => unawaited(showBrowserDownloadSheet(context, _downloads)),
+                    ),
+                    (Icons.history_rounded, i18n('browser_history'), () => unawaited(_openHistory())),
+                  ];
+                  final action = actions[index - children.length - 1];
+                  return _siteTile(context, action.$1, action.$2, action.$3, iconSize);
+                }
+                return children[index];
               },
-            ),
-            children: tiles,
-          );
+            );
+          },
+        ),
+        children: tiles,
+      );
     });
   }
 
@@ -2626,10 +2594,7 @@ class _SearchTemplateDialogState extends State<_SearchTemplateDialog> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(i18n('cancel'))),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(_controller.text),
-          child: Text(i18n('confirm')),
-        ),
+        TextButton(onPressed: () => Navigator.of(context).pop(_controller.text), child: Text(i18n('confirm'))),
       ],
     );
   }

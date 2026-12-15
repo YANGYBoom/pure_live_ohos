@@ -27,43 +27,6 @@ class FavoritePage extends GetView<FavoriteController> {
               automaticallyImplyLeading: Navigator.of(context).canPop(),
               actions: showAction ? [CommonAppBarActions()] : null,
               title: Text(i18n('favorites_title')),
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(48),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: ScrollableTabBar(
-                    key: const ValueKey('favorite-status-tabs'),
-                    controller: controller.tabController,
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    labelPadding: const EdgeInsets.only(right: 28),
-                    physics: const PureLiveBoundedScrollPhysics(),
-                    dividerColor: Colors.transparent,
-                    dividerHeight: 0,
-                    indicatorSize: TabBarIndicatorSize.label,
-                    indicatorPadding: EdgeInsets.zero,
-                    indicator: UnderlineTabIndicator(
-                      borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 3),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                    // The underline above is the only selected affordance; the
-                    // default M3 tab overlay paints a square background that
-                    // lingers for a few seconds on switch.
-                    overlayColor: ScrollableTabBar.noSelectionOverlay,
-                    splashFactory: ScrollableTabBar.noSelectionSplash,
-                    labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                    unselectedLabelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-                    labelColor: Theme.of(context).colorScheme.primary,
-                    unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                    tabs: [
-                      Tab(text: i18n("online_room_title")),
-                      Tab(text: i18n("recording_room_title")),
-                      Tab(text: i18n("offline_room_title")),
-                    ],
-                  ),
-                ),
-              ),
             ),
             body: _FavoriteSiteTabs(key: siteKey, controller: controller, availableSitesList: availableSitesList),
           );
@@ -188,6 +151,7 @@ class _FavoriteSiteTabsState extends State<_FavoriteSiteTabs> with SingleTickerP
                         siteId: site.id,
                         scrollController: _scrollControllerFor(site.id),
                         displayList: pageList,
+                        groupByLiveStatus: true,
                         emptyBuilder: (context) => _FavoriteEmptyState(controller: controller, siteId: site.id),
                       );
                     },
@@ -303,10 +267,8 @@ class _FavoriteEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final statusIndex = controller.tabOnlineIndex.value;
       final totalForSite = controller.favoriteCountForSite(siteId);
       final globalTotal = FavoriteRoomController.to.favoriteRooms.v.length;
-      final offlineForSite = controller.favoriteCountForSite(siteId, statusIndex: 2);
 
       if (globalTotal == 0) {
         return AppStatusView(
@@ -319,22 +281,16 @@ class _FavoriteEmptyState extends StatelessWidget {
         );
       }
 
-      final title = switch (statusIndex) {
-        1 => i18n('favorite_empty_recording_title'),
-        2 => i18n('favorite_empty_offline_title'),
-        _ => i18n('favorite_empty_online_title'),
-      };
       final subtitleKey = totalForSite == 0 ? 'favorite_empty_platform_subtitle' : 'favorite_empty_filter_subtitle';
       final subtitle = i18n(subtitleKey).replaceAll('{count}', totalForSite.toString());
-      final canShowOffline = statusIndex != 2 && offlineForSite > 0;
 
       return AppStatusView(
         type: AppStatusType.empty,
         icon: Remix.heart_3_fill,
-        title: title,
+        title: i18n('favorite_empty_online_title'),
         subtitle: subtitle,
-        buttonText: canShowOffline ? i18n('favorite_show_offline') : i18n('retry'),
-        onButtonPressed: canShowOffline ? () => controller.animateToStatusIndex(2) : controller.refreshData,
+        buttonText: i18n('retry'),
+        onButtonPressed: controller.refreshData,
       );
     });
   }

@@ -43,8 +43,7 @@ Widget _layout({
   PortraitLayoutMode mode = PortraitLayoutMode.balanced,
   bool adaptivePortraitHeight = true,
   bool splitBySourceOrientation = false,
-  double landscapeDanmakuHeight =
-      LivePlayNormalLayout.defaultLandscapeDanmakuHeight,
+  double landscapeDanmakuHeight = LivePlayNormalLayout.defaultLandscapeDanmakuHeight,
   // 生产代码里 expandToParent 由 `!narrowWindow` 决定，宽窗口的两种拓扑都自己
   // 控制视频框（源比例 + 弹幕保底高度）。默认跟随窗口宽度，个别窄窗口场景显式覆盖。
   bool? expandVideo,
@@ -53,8 +52,7 @@ Widget _layout({
     home: Scaffold(
       body: Builder(
         builder: (context) {
-          final wide =
-              MediaQuery.sizeOf(context).width > livePlayPortraitStackMaxWidth;
+          final wide = MediaQuery.sizeOf(context).width > livePlayPortraitStackMaxWidth;
           return LivePlayNormalLayout(
             video: _videoProbe(expand: expandVideo ?? wide),
             resolution: const SizedBox(height: _resolutionHeight),
@@ -86,94 +84,52 @@ void main() {
       expect(shouldStackPlaybackControls(width: 600, textScale: 2), isTrue);
       expect(shouldStackPlaybackControls(width: 600, textScale: 1), isFalse);
       expect(shouldStackPlaybackControls(width: 800, textScale: 1), isFalse);
-      expect(
-        playbackControlsRowHeight(
-          contentHeight: 20,
-          stacked: true,
-          showAudience: true,
-        ),
-        88,
-      );
-      expect(
-        playbackControlsRowHeight(
-          contentHeight: 40,
-          stacked: true,
-          showAudience: true,
-        ),
-        96,
-      );
-      expect(
-        playbackControlsRowHeight(
-          contentHeight: 80,
-          stacked: true,
-          showAudience: true,
-        ),
-        168,
-      );
-      expect(
-        playbackControlsRowHeight(
-          contentHeight: 80,
-          stacked: false,
-          showAudience: true,
-        ),
-        56,
-      );
-      expect(
-        playbackControlsRowHeight(
-          contentHeight: 80,
-          stacked: true,
-          showAudience: false,
-        ),
-        56,
-      );
+      expect(playbackControlsRowHeight(contentHeight: 20, stacked: true, showAudience: true), 88);
+      expect(playbackControlsRowHeight(contentHeight: 40, stacked: true, showAudience: true), 96);
+      expect(playbackControlsRowHeight(contentHeight: 80, stacked: true, showAudience: true), 168);
+      expect(playbackControlsRowHeight(contentHeight: 80, stacked: false, showAudience: true), 56);
+      expect(playbackControlsRowHeight(contentHeight: 80, stacked: true, showAudience: false), 56);
     });
 
-    testWidgets(
-      'phone-width control row gives quality and line equal usable width',
-      (tester) async {
-        _useViewport(tester, const Size(393, 800));
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: Center(
-                child: SizedBox(
-                  width: 393,
-                  height: 116,
-                  child: PlaybackControlsLayout(
-                    audience: const Text('热度 183.1万'),
-                    quality: const Text('超清 ↓'),
-                    line: const Text('线路1 ↓'),
-                    showAudience: true,
-                    stacked: true,
-                    audienceHeight: 32,
-                    selectorHeight: 56,
-                  ),
+    testWidgets('phone-width control row gives quality and line equal usable width', (tester) async {
+      _useViewport(tester, const Size(393, 800));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 393,
+                height: 116,
+                child: PlaybackControlsLayout(
+                  audience: const Text('热度 183.1万'),
+                  quality: const Text('超清 ↓'),
+                  line: const Text('线路1 ↓'),
+                  showAudience: true,
+                  stacked: true,
+                  audienceHeight: 32,
+                  selectorHeight: 56,
                 ),
               ),
             ),
           ),
-        );
+        ),
+      );
 
-        expect(tester.takeException(), isNull);
-        final quality = tester.getRect(find.text('超清 ↓'));
-        final line = tester.getRect(find.text('线路1 ↓'));
-        final audience = tester.getRect(find.text('热度 183.1万'));
-        expect(audience.top, lessThan(quality.top));
-        expect(quality.left, lessThan(line.left));
-        expect(line.left - quality.left, lessThan(220));
-      },
-    );
+      expect(tester.takeException(), isNull);
+      final quality = tester.getRect(find.text('超清 ↓'));
+      final line = tester.getRect(find.text('线路1 ↓'));
+      final audience = tester.getRect(find.text('热度 183.1万'));
+      expect(audience.top, lessThan(quality.top));
+      expect(quality.left, lessThan(line.left));
+      expect(line.left - quality.left, lessThan(220));
+    });
   });
 
   group('resolveLivePlayNormalLayout', () {
     test('窄窗口始终上下堆叠', () {
       for (final portrait in [true, false]) {
         expect(
-          resolveLivePlayNormalLayout(
-            width: 360,
-            isPortraitSource: portrait,
-            splitBySourceOrientation: true,
-          ),
+          resolveLivePlayNormalLayout(width: 360, isPortraitSource: portrait, splitBySourceOrientation: true),
           LivePlayNormalLayoutKind.portraitStack,
         );
       }
@@ -189,19 +145,11 @@ void main() {
 
     test('宽窗口按直播源方向选择分屏拓扑', () {
       expect(
-        resolveLivePlayNormalLayout(
-          width: 900,
-          isPortraitSource: true,
-          splitBySourceOrientation: true,
-        ),
+        resolveLivePlayNormalLayout(width: 900, isPortraitSource: true, splitBySourceOrientation: true),
         LivePlayNormalLayoutKind.desktopSplit,
       );
       expect(
-        resolveLivePlayNormalLayout(
-          width: 900,
-          isPortraitSource: false,
-          splitBySourceOrientation: true,
-        ),
+        resolveLivePlayNormalLayout(width: 900, isPortraitSource: false, splitBySourceOrientation: true),
         LivePlayNormalLayoutKind.landscapeStack,
       );
       expect(
@@ -215,14 +163,8 @@ void main() {
     });
 
     test('未开启源方向分屏的平台保持原有左右分屏', () {
-      expect(
-        resolveLivePlayNormalLayout(width: 900, isPortraitSource: false),
-        LivePlayNormalLayoutKind.desktopSplit,
-      );
-      expect(
-        resolveLivePlayNormalLayout(width: 900, isPortraitSource: true),
-        LivePlayNormalLayoutKind.desktopSplit,
-      );
+      expect(resolveLivePlayNormalLayout(width: 900, isPortraitSource: false), LivePlayNormalLayoutKind.desktopSplit);
+      expect(resolveLivePlayNormalLayout(width: 900, isPortraitSource: true), LivePlayNormalLayoutKind.desktopSplit);
     });
   });
 
@@ -230,11 +172,7 @@ void main() {
     test('竖屏源受 0.6 上限约束，而不是按源比例拉满', () {
       // 360 / (9/16) = 640 > 700 * 0.6 = 420
       expect(
-        resolveCompatibilityVideoHeight(
-          availableWidth: 360,
-          availableHeight: 700,
-          sourceAspectRatio: 9 / 16,
-        ),
+        resolveCompatibilityVideoHeight(availableWidth: 360, availableHeight: 700, sourceAspectRatio: 9 / 16),
         closeTo(420, 0.01),
       );
     });
@@ -242,11 +180,7 @@ void main() {
     test('横屏源沿用自身 16:9 高度', () {
       // 360 / (16/9) = 202.5 < 420
       expect(
-        resolveCompatibilityVideoHeight(
-          availableWidth: 360,
-          availableHeight: 700,
-          sourceAspectRatio: 16 / 9,
-        ),
+        resolveCompatibilityVideoHeight(availableWidth: 360, availableHeight: 700, sourceAspectRatio: 16 / 9),
         closeTo(202.5, 0.01),
       );
     });
@@ -254,11 +188,7 @@ void main() {
     test('源比例未知或非法时退回 16:9', () {
       for (final ratio in [0.0, -1.0, double.nan, double.infinity]) {
         expect(
-          resolveCompatibilityVideoHeight(
-            availableWidth: 360,
-            availableHeight: 700,
-            sourceAspectRatio: ratio,
-          ),
+          resolveCompatibilityVideoHeight(availableWidth: 360, availableHeight: 700, sourceAspectRatio: ratio),
           closeTo(202.5, 0.01),
           reason: 'ratio=$ratio',
         );
@@ -276,14 +206,7 @@ void main() {
     });
 
     test('零宽返回 0 而不是 NaN', () {
-      expect(
-        resolveCompatibilityVideoHeight(
-          availableWidth: 0,
-          availableHeight: 700,
-          sourceAspectRatio: 9 / 16,
-        ),
-        0,
-      );
+      expect(resolveCompatibilityVideoHeight(availableWidth: 0, availableHeight: 700, sourceAspectRatio: 9 / 16), 0);
     });
   });
 
@@ -300,14 +223,8 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      expect(
-        find.byKey(const ValueKey('live-play-compatibility-video')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('live-play-portrait-danmaku')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('live-play-compatibility-video')), findsOneWidget);
+      expect(find.byKey(const ValueKey('live-play-portrait-danmaku')), findsOneWidget);
 
       final video = tester.getSize(find.byKey(_videoKey));
       final danmaku = tester.getSize(find.byKey(_danmakuKey));
@@ -334,10 +251,7 @@ void main() {
       expect(tester.takeException(), isNull);
       final video = tester.getSize(find.byKey(_videoKey));
       expect(video.height, closeTo(202.5, 0.01));
-      expect(
-        tester.getSize(find.byKey(_danmakuKey)).height,
-        closeTo(700 - 202.5 - _resolutionHeight - 1, 0.01),
-      );
+      expect(tester.getSize(find.byKey(_danmakuKey)).height, closeTo(700 - 202.5 - _resolutionHeight - 1, 0.01));
     });
 
     testWidgets('T11 源尺寸未知：使用稳定回退且不溢出', (tester) async {
@@ -351,18 +265,11 @@ void main() {
         ),
       );
       expect(tester.takeException(), isNull);
-      expect(
-        tester.getSize(find.byKey(_videoKey)).height,
-        closeTo(202.5, 0.01),
-      );
+      expect(tester.getSize(find.byKey(_videoKey)).height, closeTo(202.5, 0.01));
     });
 
     testWidgets('T16 极端窗口尺寸不溢出', (tester) async {
-      for (final size in const [
-        Size(320, 240),
-        Size(240, 180),
-        Size(900, 260),
-      ]) {
+      for (final size in const [Size(320, 240), Size(240, 180), Size(900, 260)]) {
         _useViewport(tester, size);
         await tester.pumpWidget(
           _layout(
@@ -381,23 +288,12 @@ void main() {
     testWidgets('T2/T3 弹幕区高度变化时视频区用剩余空间重算', (tester) async {
       const size = Size(360, 700);
       _useViewport(tester, size);
-      await tester.pumpWidget(
-        _layout(
-          isPortraitSource: true,
-          sourceAspectRatio: 9 / 16,
-          expandVideo: true,
-        ),
-      );
+      await tester.pumpWidget(_layout(isPortraitSource: true, sourceAspectRatio: 9 / 16, expandVideo: true));
       expect(tester.takeException(), isNull);
 
-      final range = portraitPanelRange(
-        size.height,
-        PortraitLayoutMode.balanced,
-      );
+      final range = portraitPanelRange(size.height, PortraitLayoutMode.balanced);
 
-      double sheetHeight() => tester
-          .getSize(find.byKey(const ValueKey('live-play-portrait-sheet')))
-          .height;
+      double sheetHeight() => tester.getSize(find.byKey(const ValueKey('live-play-portrait-sheet'))).height;
       double videoHeight() => tester.getSize(find.byKey(_videoKey)).height;
 
       // 初始：视频区 + 弹幕面板正好占满页面，二者不重叠。
@@ -405,10 +301,7 @@ void main() {
       expect(videoHeight(), closeTo(size.height - range.initial, 0.01));
 
       // T2 弹幕区调大：视频区相应收缩。
-      await tester.drag(
-        find.byKey(const ValueKey('live-play-portrait-sheet-handle')),
-        const Offset(0, -120),
-      );
+      await tester.drag(find.byKey(const ValueKey('live-play-portrait-sheet-handle')), const Offset(0, -120));
       await tester.pumpAndSettle();
       final grownSheet = sheetHeight();
       final shrunkVideo = videoHeight();
@@ -417,10 +310,7 @@ void main() {
       expect(shrunkVideo + grownSheet, closeTo(size.height, 0.01));
 
       // T3 弹幕区调小：视频区相应扩大，且连续调整不回弹到旧尺寸。
-      await tester.drag(
-        find.byKey(const ValueKey('live-play-portrait-sheet-handle')),
-        const Offset(0, 120),
-      );
+      await tester.drag(find.byKey(const ValueKey('live-play-portrait-sheet-handle')), const Offset(0, 120));
       await tester.pumpAndSettle();
       final shrunkSheet = sheetHeight();
       final grownVideo = videoHeight();
@@ -433,23 +323,12 @@ void main() {
     testWidgets('T2 弹幕面板不会覆盖视频区', (tester) async {
       const size = Size(360, 700);
       _useViewport(tester, size);
-      await tester.pumpWidget(
-        _layout(
-          isPortraitSource: true,
-          sourceAspectRatio: 9 / 16,
-          expandVideo: true,
-        ),
-      );
-      await tester.drag(
-        find.byKey(const ValueKey('live-play-portrait-sheet-handle')),
-        const Offset(0, -160),
-      );
+      await tester.pumpWidget(_layout(isPortraitSource: true, sourceAspectRatio: 9 / 16, expandVideo: true));
+      await tester.drag(find.byKey(const ValueKey('live-play-portrait-sheet-handle')), const Offset(0, -160));
       await tester.pumpAndSettle();
 
       final videoRect = tester.getRect(find.byKey(_videoKey));
-      final sheetRect = tester.getRect(
-        find.byKey(const ValueKey('live-play-portrait-sheet')),
-      );
+      final sheetRect = tester.getRect(find.byKey(const ValueKey('live-play-portrait-sheet')));
       expect(videoRect.bottom, lessThanOrEqualTo(sheetRect.top + 0.01));
       expect(videoRect.height, greaterThan(0));
     });
@@ -465,20 +344,12 @@ void main() {
           expandVideo: true,
         ),
       );
-      final range = portraitPanelRange(
-        size.height,
-        PortraitLayoutMode.immersive,
-      );
+      final range = portraitPanelRange(size.height, PortraitLayoutMode.immersive);
       expect(
-        tester
-            .getSize(find.byKey(const ValueKey('live-play-portrait-sheet')))
-            .height,
+        tester.getSize(find.byKey(const ValueKey('live-play-portrait-sheet'))).height,
         closeTo(range.minimum, 0.01),
       );
-      expect(
-        tester.getSize(find.byKey(_videoKey)).height,
-        closeTo(size.height - range.minimum, 0.01),
-      );
+      expect(tester.getSize(find.byKey(_videoKey)).height, closeTo(size.height - range.minimum, 0.01));
     });
   });
 
@@ -486,20 +357,10 @@ void main() {
     testWidgets('T4 展开 + 竖屏源：保持左右分屏，画面按竖屏比例撑满高度', (tester) async {
       _useViewport(tester, const Size(900, 700));
       await tester.pumpWidget(
-        _layout(
-          isPortraitSource: true,
-          sourceAspectRatio: 9 / 16,
-          splitBySourceOrientation: true,
-        ),
+        _layout(isPortraitSource: true, sourceAspectRatio: 9 / 16, splitBySourceOrientation: true),
       );
-      expect(
-        find.byKey(const ValueKey('live-play-desktop-split')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('live-play-landscape-stack')),
-        findsNothing,
-      );
+      expect(find.byKey(const ValueKey('live-play-desktop-split')), findsOneWidget);
+      expect(find.byKey(const ValueKey('live-play-landscape-stack')), findsNothing);
 
       final videoRect = tester.getRect(find.byKey(_videoKey));
       final danmakuRect = tester.getRect(find.byKey(_danmakuKey));
@@ -517,11 +378,7 @@ void main() {
     testWidgets('T14 展开 + 竖屏源 + 旋转成宽扁窗口：左区按比例收窄且不溢出', (tester) async {
       _useViewport(tester, const Size(1100, 450));
       await tester.pumpWidget(
-        _layout(
-          isPortraitSource: true,
-          sourceAspectRatio: 9 / 16,
-          splitBySourceOrientation: true,
-        ),
+        _layout(isPortraitSource: true, sourceAspectRatio: 9 / 16, splitBySourceOrientation: true),
       );
       expect(tester.takeException(), isNull);
       final videoRect = tester.getRect(find.byKey(_videoKey));
@@ -530,39 +387,24 @@ void main() {
       // 弹幕区至少保留最小宽度。
       expect(
         tester.getRect(find.byKey(_danmakuKey)).width,
-        greaterThanOrEqualTo(
-          LivePlayNormalLayout.minimumDesktopSplitPanelWidth - 0.01,
-        ),
+        greaterThanOrEqualTo(LivePlayNormalLayout.minimumDesktopSplitPanelWidth - 0.01),
       );
     });
 
     testWidgets('T5 展开 + 横屏源：改为上下分屏，弹幕区拿到保底高度', (tester) async {
       _useViewport(tester, const Size(900, 700));
       await tester.pumpWidget(
-        _layout(
-          isPortraitSource: false,
-          sourceAspectRatio: 16 / 9,
-          splitBySourceOrientation: true,
-        ),
+        _layout(isPortraitSource: false, sourceAspectRatio: 16 / 9, splitBySourceOrientation: true),
       );
-      expect(
-        find.byKey(const ValueKey('live-play-landscape-stack')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('live-play-desktop-split')),
-        findsNothing,
-      );
+      expect(find.byKey(const ValueKey('live-play-landscape-stack')), findsOneWidget);
+      expect(find.byKey(const ValueKey('live-play-desktop-split')), findsNothing);
 
       final videoRect = tester.getRect(find.byKey(_videoKey));
       final danmakuRect = tester.getRect(find.byKey(_danmakuKey));
       expect(videoRect.bottom, lessThanOrEqualTo(danmakuRect.top + 0.01));
       // 默认保底 220，视频拿剩下的高度。
       expect(danmakuRect.height, closeTo(220, 0.01));
-      expect(
-        videoRect.height,
-        closeTo(700 - 220 - _resolutionHeight - 1, 0.01),
-      );
+      expect(videoRect.height, closeTo(700 - 220 - _resolutionHeight - 1, 0.01));
       expect(tester.takeException(), isNull);
     });
 
@@ -583,10 +425,7 @@ void main() {
       final danmakuRect = tester.getRect(find.byKey(_danmakuKey));
       expect(danmakuRect.height, closeTo(240, 0.01));
       expect(videoRect.bottom, lessThanOrEqualTo(danmakuRect.top + 0.01));
-      expect(
-        videoRect.height,
-        closeTo(450 - 240 - _resolutionHeight - 1, 0.01),
-      );
+      expect(videoRect.height, closeTo(450 - 240 - _resolutionHeight - 1, 0.01));
       // 视频在剩余高度里按 16:9 内缩，宽度不再撑满整页。
       expect(videoRect.width, lessThanOrEqualTo(1100 + 0.01));
       expect(videoRect.width / videoRect.height, closeTo(16 / 9, 0.01));
@@ -604,18 +443,9 @@ void main() {
             expandVideo: portrait,
           ),
         );
-        expect(
-          find.byKey(const ValueKey('live-play-desktop-split')),
-          findsNothing,
-        );
-        expect(
-          find.byKey(const ValueKey('live-play-landscape-stack')),
-          findsNothing,
-        );
-        expect(
-          find.byKey(const ValueKey('live-play-portrait-stack')),
-          findsOneWidget,
-        );
+        expect(find.byKey(const ValueKey('live-play-desktop-split')), findsNothing);
+        expect(find.byKey(const ValueKey('live-play-landscape-stack')), findsNothing);
+        expect(find.byKey(const ValueKey('live-play-portrait-stack')), findsOneWidget);
       }
     });
 
@@ -623,74 +453,37 @@ void main() {
       // 折叠态（窄窗口）先建立上下堆叠，再展开成宽窗口，布局必须重算。
       _useViewport(tester, const Size(360, 700));
       await tester.pumpWidget(
-        _layout(
-          isPortraitSource: false,
-          sourceAspectRatio: 16 / 9,
-          splitBySourceOrientation: true,
-        ),
+        _layout(isPortraitSource: false, sourceAspectRatio: 16 / 9, splitBySourceOrientation: true),
       );
-      expect(
-        find.byKey(const ValueKey('live-play-portrait-stack')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('live-play-portrait-stack')), findsOneWidget);
 
       tester.view.physicalSize = const Size(900, 700);
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('live-play-landscape-stack')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('live-play-portrait-stack')),
-        findsNothing,
-      );
+      expect(find.byKey(const ValueKey('live-play-landscape-stack')), findsOneWidget);
+      expect(find.byKey(const ValueKey('live-play-portrait-stack')), findsNothing);
     });
 
     testWidgets('T8 直播源方向变化后重新选择拓扑', (tester) async {
       _useViewport(tester, const Size(900, 700));
       await tester.pumpWidget(
-        _layout(
-          isPortraitSource: false,
-          sourceAspectRatio: 16 / 9,
-          splitBySourceOrientation: true,
-        ),
+        _layout(isPortraitSource: false, sourceAspectRatio: 16 / 9, splitBySourceOrientation: true),
       );
-      expect(
-        find.byKey(const ValueKey('live-play-landscape-stack')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('live-play-landscape-stack')), findsOneWidget);
 
       await tester.pumpWidget(
-        _layout(
-          isPortraitSource: true,
-          sourceAspectRatio: 9 / 16,
-          splitBySourceOrientation: true,
-        ),
+        _layout(isPortraitSource: true, sourceAspectRatio: 9 / 16, splitBySourceOrientation: true),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('live-play-desktop-split')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('live-play-landscape-stack')),
-        findsNothing,
-      );
+      expect(find.byKey(const ValueKey('live-play-desktop-split')), findsOneWidget);
+      expect(find.byKey(const ValueKey('live-play-landscape-stack')), findsNothing);
     });
 
     testWidgets('T13 非 Android 宽窗口不受源方向分屏影响', (tester) async {
       _useViewport(tester, const Size(900, 700));
       await tester.pumpWidget(
-        _layout(
-          isPortraitSource: false,
-          sourceAspectRatio: 16 / 9,
-          splitBySourceOrientation: false,
-        ),
+        _layout(isPortraitSource: false, sourceAspectRatio: 16 / 9, splitBySourceOrientation: false),
       );
-      expect(
-        find.byKey(const ValueKey('live-play-desktop-split')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('live-play-desktop-split')), findsOneWidget);
     });
   });
 }

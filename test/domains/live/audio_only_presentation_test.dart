@@ -11,13 +11,7 @@ import 'package:pure_live/core/storage/hive_pref_util.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/audio_only_presentation.dart';
 import 'package:pure_live/get/get.dart';
 
-final LiveRoom _room = LiveRoom(
-  platform: 'sixroom',
-  roomId: '58018',
-  title: '深夜电台 · 一起听歌',
-  nick: '主播名字',
-  avatar: '',
-);
+final LiveRoom _room = LiveRoom(platform: 'sixroom', roomId: '58018', title: '深夜电台 · 一起听歌', nick: '主播名字', avatar: '');
 
 Future<void> _pump(WidgetTester tester, {required Size surface}) async {
   await tester.pumpWidget(

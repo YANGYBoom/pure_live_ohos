@@ -4,6 +4,7 @@ import 'package:pure_live/core/widgets/common_avatar.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
 import 'package:pure_live/domains/live/data/history_controller.dart';
+import 'package:pure_live/domains/live/presentation/widgets/platform_tab.dart';
 
 enum _PickerSource { favorites, history }
 
@@ -171,7 +172,7 @@ class _RoomTileLeading extends StatelessWidget {
                 color: Theme.of(context).colorScheme.surfaceContainerLowest,
                 shape: BoxShape.circle,
               ),
-              child: Image.asset(Sites.logoForId(platform), width: 14, height: 14),
+              child: PlatformLogoAsset(asset: Sites.logoForId(platform), size: 14),
             ),
           ),
       ],

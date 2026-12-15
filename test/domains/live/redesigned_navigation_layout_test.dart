@@ -125,7 +125,7 @@ void main() {
     expect(HomeMenu.mobileIds(['browser', 'areas', 'settings']), ['browser', 'areas', 'settings']);
   });
 
-  test('cover grids reserve two title lines at accessibility text scales', () {
+  test('cover grids reserve one title line at accessibility text scales', () {
     for (final dense in [true, false]) {
       for (final scale in [1.0, 1.5, 2.0, 3.0]) {
         const width = 160.0;
@@ -135,7 +135,7 @@ void main() {
           dense: dense,
           textScaler: TextScaler.linear(scale),
         );
-        final textHeight = (dense ? 13 : 15) * scale * 2.6 + (dense ? 12 : 13) * scale * 1.2;
+        final textHeight = (dense ? 13.5 : 15) * scale * 1.35 + (dense ? 12 : 13) * scale * 1.2;
         expect(extent - width * 9 / 16, greaterThanOrEqualTo(textHeight + 16));
       }
     }

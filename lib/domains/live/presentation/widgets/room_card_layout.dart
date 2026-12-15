@@ -31,19 +31,28 @@ abstract final class RoomCardLayoutMetrics {
     if (appearance.layout == RoomCardLayout.compact) {
       return compactHeight(appearance: appearance, dense: dense, textScaler: textScaler);
     }
+    return math.max(0, itemWidth) * 9 / 16 +
+        captionHeight(appearance: appearance, dense: dense, textScaler: textScaler);
+  }
 
-    final baseCaptionHeight = dense ? 72.0 : 84.0;
-    // A two-line title plus a subtitle makes ListTile enter its compact
-    // layout (list_tile.dart:1650-1665): its height becomes
-    // 2 * minVerticalPadding + titleHeight + subtitleHeight, plus the tile's
-    // vertical contentPadding and baseline alignment slack. The old 16/20px
-    // allowance covered only the raw text, so every card overflowed by a few
-    // pixels and Flutter painted the yellow "BOTTOM OVERFLOWED" banner.
-    // 36/40 covers the measured compact-mode ListTile height at 1x/1.5x/2x.
-    final scaledCaptionHeight =
-        _textHeight(appearance: appearance, dense: dense, textScaler: textScaler) + (dense ? 36.0 : 40.0);
-    final captionHeight = math.max(baseCaptionHeight, scaledCaptionHeight);
-    return math.max(0, itemWidth) * 9 / 16 + captionHeight;
+  /// 封面下方文字区高度：单行标题 + 主播行。
+  ///
+  /// 与 `RoomCard` 里的实际布局一一对应（上下内边距 8/2、标题一行、行间距 6、
+  /// 主播行 20/22）。标题只显示一行，超出部分省略。
+  static double captionHeight({
+    required RoomCardAppearance appearance,
+    required bool dense,
+    TextScaler textScaler = TextScaler.noScaling,
+  }) {
+    final double titleLineHeight = textScaler.scale(dense ? 13.5 : 15) * 1.35;
+    double height = titleLineHeight + 8 + 2;
+    if (appearance.showAnchorName) {
+      final double anchorRowHeight = math.max(dense ? 20.0 : 22.0, textScaler.scale(12) * 1.4);
+      height += 6 + anchorRowHeight;
+    }
+    // 额外留 2px 兜底：不同字体（含回退字体与系统字号）的行高取整会在个别卡片上
+    // 超出计算值 1–2px，网格是定高的，差一点就会画出溢出提示条。
+    return height + 2;
   }
 
   static double _textHeight({

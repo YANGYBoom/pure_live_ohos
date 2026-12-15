@@ -49,8 +49,11 @@ class _AreaGridViewState extends State<AreaGridView> with TickerProviderStateMix
         _tabController!.dispose();
         _tabController = null;
         widget.controller.bindActiveScrollController(null);
-        if (mounted) setState(() {});
       }
+      // 插件平台首次返回目录时才会变成扁平模式（只有一个栏目），此时可能
+      // 根本没有二级 tab 需要销毁，但界面必须重建，否则仍停留在“目录为空”
+      // 的分支上，表现为切过去一片空白、切走再回来才正常。
+      if (mounted) setState(() {});
       // The per-category controllers only ever back tabbed PageView children.
       _retireRemovedCategories(const <String>{});
       return;

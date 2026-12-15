@@ -22,6 +22,7 @@ import 'package:pure_live/domains/live/presentation/multiview/widgets/multiview_
 import 'package:pure_live/domains/live/presentation/multiview/danmaku/multiview_danmaku_settings_source.dart';
 import 'package:pure_live/domains/live/domain/global_player_service.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
+import 'package:pure_live/domains/live/presentation/widgets/platform_tab.dart';
 
 enum _DisplayMode { normal, immersive, fullscreen }
 
@@ -1143,7 +1144,10 @@ class _RoomNameChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (hasLogo) ...[Image.asset(Sites.logoForId(platform), width: 13, height: 13), const SizedBox(width: 5)],
+          if (hasLogo) ...[
+            PlatformLogoAsset(asset: Sites.logoForId(platform), size: 13),
+            const SizedBox(width: 5),
+          ],
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 120),
             child: Text(

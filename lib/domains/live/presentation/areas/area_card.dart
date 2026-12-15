@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:pure_live/core/index.dart';
@@ -33,11 +34,35 @@ class AreaCard extends StatefulWidget {
 }
 
 class _AreaCardState extends State<AreaCard> {
+  bool _coverRequested = false;
+
+  /// 平台给的封面加载失败后置位，改走精选映射/兜底，避免一直显示破图。
+  bool _coverFailed = false;
+
   String _getFinalUrl() {
-    if (widget.category.areaPic != null && widget.category.areaPic!.isNotEmpty) {
+    if (!_coverFailed && widget.category.areaPic != null && widget.category.areaPic!.isNotEmpty) {
       return widget.category.areaPic!;
     }
-    return AreaPicMapper.getPic(widget.category.areaName);
+    final mapped = AreaPicMapper.getPic(widget.category.areaName);
+    if (mapped.isNotEmpty) return mapped;
+    // 平台和内置图库都没图时，用该分类第一个直播间的封面兜底。
+    return AreaPicMapper.getAutoCover(widget.category.platform, widget.category.areaId) ?? '';
+  }
+
+  /// 分类没有封面时，异步取该分类第一个直播间的封面，让卡片显示真实内容。
+  Future<void> _ensureCoverFromRooms(String platform) async {
+    if (_coverRequested) return;
+    _coverRequested = true;
+    try {
+      final rooms = await Sites.of(platform).liveSite.getCategoryRooms(widget.category, page: 1, pageSize: 1);
+      if (!mounted) return;
+      final cover = rooms.map((room) => room.cover ?? '').firstWhere((url) => url.isNotEmpty, orElse: () => '');
+      if (cover.isEmpty) return;
+      AreaPicMapper.setAutoCover(widget.category.platform, widget.category.areaId, cover);
+      setState(() {});
+    } on Object {
+      // 取不到就保留首字占位，不打断分类页。
+    }
   }
 
   Widget _buildNetworkImage(String imageUrl) {
@@ -66,19 +91,45 @@ class _AreaCardState extends State<AreaCard> {
                 child: Icon(Icons.live_tv_rounded, color: Theme.of(context).disabledColor.withValues(alpha: 0.3)),
               ),
             ),
-            errorWidget: (context, url, error) => ColoredBox(
-              color: Theme.of(context).colorScheme.surfaceContainerLow,
-              child: Center(child: Icon(Icons.broken_image_rounded, color: Theme.of(context).disabledColor)),
-            ),
+            errorWidget: (context, url, error) {
+              // 平台封面失效：先切到精选映射重试，仍失败则显示首字占位。
+              if (!_coverFailed) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) setState(() => _coverFailed = true);
+                });
+              }
+              return _buildInitialArtwork(context, widget.category.areaName ?? '');
+            },
           );
         },
       );
     });
   }
 
+  /// 平台没给分类封面时的占位：用分类名首字，避免整块只剩一个通用图标。
+  Widget _buildInitialArtwork(BuildContext context, String name) {
+    final scheme = Theme.of(context).colorScheme;
+    final initial = name.isEmpty ? '·' : name.substring(0, 1);
+    return ColoredBox(
+      color: scheme.primaryContainer.withValues(alpha: 0.35),
+      child: Center(
+        child: Text(
+          initial,
+          style: AppTextStyles.t20.copyWith(fontWeight: FontWeight.w700, color: scheme.primary),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final displayImageUrl = normalizeNetworkImageUrl(_getFinalUrl());
+    final platform = widget.category.platform;
+    if (displayImageUrl.isEmpty && platform != null && platform.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_ensureCoverFromRooms(platform));
+      });
+    }
     final officialEntry = CCCatalog.isOfficialEntry(widget.category);
     final rawName = widget.category.areaName?.trim() ?? '';
     final displayName = rawName.isEmpty ? i18n('unnamed_area') : rawName;
@@ -124,7 +175,7 @@ class _AreaCardState extends State<AreaCard> {
                   color: Colors.white,
                   child: displayImageUrl.isNotEmpty
                       ? _buildNetworkImage(displayImageUrl)
-                      : const Icon(Icons.live_tv_rounded, color: Colors.black, size: 38),
+                      : _buildInitialArtwork(context, displayName),
                 ),
               ),
             ),

@@ -1,15 +1,10 @@
-import 'dart:async';
-import 'dart:math' as math;
-
 import 'package:remixicon/remixicon.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
 import 'package:pure_live/domains/live/presentation/favorite/favorite_page.dart';
 import 'package:pure_live/core/index.dart';
-import 'package:pure_live/core/platform/external_url.dart';
-import 'package:pure_live/core/release/update_check_ui.dart';
 import 'package:pure_live/core/platform/glass_nav_bar.dart';
+import 'package:pure_live/core/source_check/source_check_feature.dart';
 import 'package:pure_live/domains/iptv/presentation/iptv_page.dart';
-import 'package:pure_live/features/about/about_page.dart';
 import 'package:pure_live/domains/live/presentation/history/history_page.dart';
 import 'package:pure_live/features/backup/backup_page.dart';
 import 'package:pure_live/features/settings/pages/refresh_settings_page.dart';
@@ -24,13 +19,6 @@ import 'package:pure_live/features/settings/pages/cache_data_settings_page.dart'
 import 'package:pure_live/features/settings/pages/network_proxy_settings_page.dart';
 import 'package:pure_live/features/settings/pages/player_kernel_settings_page.dart';
 import 'package:pure_live/features/settings/pages/local_interaction_settings_page.dart';
-
-/// 社区入口。电报链接与 QQ 群号由项目维护者提供，改动只需改这里。
-const String kTelegramChannelUrl = 'https://t.me/+MheuD3AFyaA0MTk9';
-const String kTelegramGroupUrl = 'https://t.me/+_w9VDuO78-s5MmQ1';
-const String kQqGroupUrl = 'https://qm.qq.com/q/EXgMpPuJhe';
-const String kQqGroupQrAsset = 'assets/images/community/qq_group.jpg';
-const String kRewardQrAsset = 'assets/images/community/reward_qr.jpg';
 
 /// Personal library and utility entry points; settings stay one route away.
 class MyPage extends StatelessWidget {
@@ -127,6 +115,13 @@ class MyPage extends StatelessWidget {
           const SizedBox(height: 24),
           context.buildGroupTitle(i18n('my_tools')),
           context.buildModernCard([
+            if (SourceCheckFeature.enabled)
+              context.buildTile(
+                icon: Remix.radar_line,
+                title: i18n('source_check_title'),
+                subtitle: i18n('source_check_subtitle'),
+                onTap: () => Get.toNamed(RoutePath.kSourceCheck),
+              ),
             context.buildTile(
               icon: Remix.link,
               title: i18n('open_link'),
@@ -323,143 +318,9 @@ class SettingsPage extends GetView<SettingsService> {
             ),
           ]),
 
-          // 粉丝群 / 赞赏：原左上角菜单里的入口已收进本页，社区链接集中在这里。
-          const SizedBox(height: 20),
-          context.buildGroupTitle(i18n("join_community")),
-          context.buildModernCard([
-            context.buildTile(
-              icon: Remix.telegram_line,
-              title: i18n("telegram_channel"),
-              subtitle: i18n("telegram_channel_desc"),
-              onTap: () => _openExternalLink(kTelegramChannelUrl),
-            ),
-            context.buildTile(
-              icon: Remix.telegram_line,
-              title: i18n("telegram_group"),
-              subtitle: i18n("telegram_group_desc"),
-              onTap: () => _openExternalLink(kTelegramGroupUrl),
-            ),
-            context.buildTile(
-              icon: Remix.qq_line,
-              title: i18n("qq_group"),
-              subtitle: i18n("qq_group_desc"),
-              onTap: () => _showQrDialog(
-                context,
-                title: i18n("qq_group"),
-                hint: i18n("qq_group_scan_hint"),
-                assetPath: kQqGroupQrAsset,
-                actionLabel: i18n("open_link"),
-                actionUrl: kQqGroupUrl,
-              ),
-            ),
-          ]),
-
-          const SizedBox(height: 20),
-          context.buildGroupTitle(i18n("support_donate")),
-          context.buildModernCard([
-            context.buildTile(
-              icon: Remix.hand_heart_line,
-              title: i18n("reward_code"),
-              subtitle: i18n("reward_code_desc"),
-              onTap: () => _showQrDialog(
-                context,
-                title: i18n("reward_code"),
-                hint: i18n("reward_scan_hint"),
-                assetPath: kRewardQrAsset,
-              ),
-            ),
-          ]),
-
-          const SizedBox(height: 20),
-          context.buildGroupTitle(i18n("about")),
-          context.buildModernCard([
-            context.buildTile(
-              icon: Remix.information_line,
-              title: i18n("about"),
-              subtitle: i18n("app_name"),
-              onTap: () => Get.to(() => const AboutPage()),
-            ),
-            context.buildTile(
-              icon: Remix.refresh_line,
-              title: i18n("check_update"),
-              subtitle: 'v${VersionUtil.version}',
-              onTap: () => unawaited(checkForUpdateAndPrompt(context)),
-            ),
-          ]),
           const SizedBox(height: 32),
         ],
       ),
     );
   }
-}
-
-/// 用系统浏览器 / 对应 App 打开外链；失败时提示，不做静默失败。
-///
-/// 走 [ExternalUrl]：鸿蒙上 url_launcher 没有实现，直接调会静默失败。
-Future<void> _openExternalLink(String url) async {
-  final bool ok = await ExternalUrl.open(url);
-  if (!ok) ToastUtil.show(i18n('open_link_failed'));
-}
-
-/// 二维码弹窗：群二维码 / 赞赏码共用，图片按弹窗可用空间等比缩放。
-Future<void> _showQrDialog(
-  BuildContext context, {
-  required String title,
-  required String hint,
-  required String assetPath,
-  String? actionLabel,
-  String? actionUrl,
-}) {
-  return showDialog<void>(
-    context: context,
-    builder: (BuildContext dialogContext) {
-      final theme = Theme.of(dialogContext);
-      final Size screen = MediaQuery.of(dialogContext).size;
-      return AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        titlePadding: const EdgeInsets.only(top: 20, left: 24, right: 24, bottom: 8),
-        contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-        title: Text(title, style: AppTextStyles.t16.copyWith(fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: ColoredBox(
-                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                child: Padding(
-                  padding: const EdgeInsets.all(6),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: math.min(screen.width * 0.66, 280.0),
-                      maxHeight: screen.height * 0.52,
-                    ),
-                    child: Image.asset(assetPath, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              hint,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.t12.copyWith(color: theme.hintColor, height: 1.4),
-            ),
-          ],
-        ),
-        actions: [
-          if (actionUrl != null)
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                _openExternalLink(actionUrl);
-              },
-              child: Text(actionLabel ?? i18n('open_link')),
-            ),
-          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(i18n('confirm'))),
-        ],
-      );
-    },
-  );
 }
