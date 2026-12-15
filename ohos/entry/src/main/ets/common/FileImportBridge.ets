@@ -38,16 +38,20 @@ export class FileImportBridge {
     this.channel = new MethodChannel(engine.dartExecutor.getBinaryMessenger(), CHANNEL_NAME);
     this.channel.setMethodCallHandler({
       onMethodCall: (call: MethodCall, result: MethodResult): void => {
-        if (call.method !== 'pickText') {
-          result.notImplemented();
+        if (call.method === 'pickText') {
+          this.handlePick(call.args as string, result, false);
           return;
         }
-        this.handlePick(call.args as string, result);
+        if (call.method === 'pickFile') {
+          this.handlePick(call.args as string, result, true);
+          return;
+        }
+        result.notImplemented();
       }
     });
   }
 
-  private async handlePick(raw: string, result: MethodResult): Promise<void> {
+  private async handlePick(raw: string, result: MethodResult, returnPath: boolean): Promise<void> {
     try {
       const request = JSON.parse(raw) as PickTextRequest;
       const context = this.context;
@@ -68,13 +72,19 @@ export class FileImportBridge {
         return;
       }
 
-      // 选择器返回的是 URI，先复制到缓存目录再用 readTextSync 读取。
-      const temp = `${context.cacheDir}/import_${Date.now()}.txt`;
+      // 选择器返回的是 URI，先复制到缓存目录再读取。
+      const suffix = returnPath ? 'zip' : 'txt';
+      const temp = `${context.cacheDir}/import_${Date.now()}.${suffix}`;
       const input = fs.openSync(uris[0], fs.OpenMode.READ_ONLY);
       try {
         fs.copyFileSync(input.fd, temp, 0);
       } finally {
         fs.closeSync(input);
+      }
+      // 二进制文件（插件 ZIP）把缓存路径直接交给 Dart，由它自己解压读取。
+      if (returnPath) {
+        result.success(temp);
+        return;
       }
       let content = '';
       try {

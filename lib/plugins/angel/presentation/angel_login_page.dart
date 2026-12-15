@@ -145,9 +145,7 @@ class _AngelLoginPageState extends State<AngelLoginPage> {
 
   /// 按 `cookieDomains` 逐个域名读 Cookie；缺省时用登录页自己的域名。
   Future<Map<String, String>> _readCookies() async {
-    final List<String> domains = <String>[
-      ...?_flow?.cookieDomains,
-    ];
+    final List<String> domains = <String>[...?_flow?.cookieDomains];
     // 登录页实际停留在哪个域也要读：有些平台把 host-only Cookie 种在
     // passport/登录子域上，只按 manifest 的根域读会漏掉。
     final String currentHost = _currentUrl?.host ?? '';

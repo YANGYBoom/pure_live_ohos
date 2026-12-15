@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/platform/app_path_manager.dart';
+import 'package:pure_live/core/platform/import_file_picker.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
 import 'package:pure_live/plugins/angel/install/plugin_credentials.dart';
 import 'package:pure_live/plugins/angel/install/plugin_settings.dart';
@@ -81,13 +81,9 @@ class _AngelPluginPageState extends State<AngelPluginPage> {
     if (_installing) {
       return;
     }
-    // file_picker 13 的静态 API：pickFile 返回单个 PlatformFile。
-    final PlatformFile? picked = await FilePicker.pickFile(
-      dialogTitle: i18n('angel_plugin_install'),
-      type: FileType.custom,
-      allowedExtensions: const <String>['zip'],
-    );
-    final String? path = picked?.path;
+    // 鸿蒙没有 file_picker 实现，统一走 ImportFilePicker：鸿蒙用原生选择器把
+    // ZIP 复制到缓存目录后返回路径，其它平台回落到 file_picker。
+    final String? path = await ImportFilePicker.pickFilePath(extensions: const <String>['zip']);
     if (path == null) {
       return;
     }
@@ -117,24 +113,13 @@ class _AngelPluginPageState extends State<AngelPluginPage> {
     if (_installing) {
       return;
     }
-    final TextEditingController controller = TextEditingController();
+    // controller 交给弹窗自己持有：showDialog 的 future 在 pop 时就完成，但路由还要
+    // 播完退场动画，这时外面立刻 dispose 会让仍在树上的 TextField 用到已销毁的对象
+    // （framework.dart 的 `_dependents.isEmpty` 断言）。
     final String? url = await showDialog<String>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text(i18n('angel_plugin_install_url')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.url,
-          decoration: InputDecoration(hintText: i18n('angel_plugin_install_url_hint')),
-        ),
-        actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(i18n('cancel'))),
-          FilledButton(onPressed: () => Navigator.of(context).pop(controller.text.trim()), child: Text(i18n('confirm'))),
-        ],
-      ),
+      builder: (BuildContext context) => const _InstallUrlDialog(),
     );
-    controller.dispose();
     if (url == null || url.isEmpty) {
       return;
     }
@@ -299,10 +284,12 @@ class _AngelPluginPageState extends State<AngelPluginPage> {
         physics: const PureLiveScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         children: <Widget>[
-          if (_busy) const Padding(
-            padding: EdgeInsets.symmetric(vertical: 48),
-            child: Center(child: CircularProgressIndicator()),
-          ) else ...<Widget>[
+          if (_busy)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 48),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else ...<Widget>[
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -422,7 +409,10 @@ class _PluginTile extends StatelessWidget {
         '${i18n('angel_plugin_missing_preloads')}: ${handle.plugin.missingPreloadScripts.join('、')}',
     ];
     return ListTile(
-      leading: ClipRRect(borderRadius: BorderRadius.circular(6), child: SizedBox(width: 40, height: 40, child: leading)),
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: SizedBox(width: 40, height: 40, child: leading),
+      ),
       title: Text(handle.displayName),
       subtitle: Text(
         'v${handle.plugin.version} · ${handle.siteId}'
@@ -440,11 +430,7 @@ class _PluginTile extends StatelessWidget {
         children: <Widget>[
           Switch(value: handle.enabled, onChanged: onToggle),
           if (canLogin)
-            IconButton(
-              tooltip: i18n('angel_plugin_login'),
-              onPressed: onLogin,
-              icon: const Icon(Icons.login_rounded),
-            ),
+            IconButton(tooltip: i18n('angel_plugin_login'), onPressed: onLogin, icon: const Icon(Icons.login_rounded)),
           IconButton(
             tooltip: i18n('delete'),
             onPressed: onRemove,
@@ -452,6 +438,49 @@ class _PluginTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 「从链接安装」弹窗：自己持有输入框的 controller。
+///
+/// 之前 controller 由页面创建、`showDialog` 一返回就 dispose，但弹窗路由那时还在播
+/// 退场动画、TextField 仍在使用它，点「取消」会触发 framework 的
+/// `_dependents.isEmpty` 断言。交给弹窗自己的 State 销毁，时机才正确。
+class _InstallUrlDialog extends StatefulWidget {
+  const _InstallUrlDialog();
+
+  @override
+  State<_InstallUrlDialog> createState() => _InstallUrlDialogState();
+}
+
+class _InstallUrlDialogState extends State<_InstallUrlDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() => Navigator.of(context).pop(_controller.text.trim());
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(i18n('angel_plugin_install_url')),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.url,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _submit(),
+        decoration: InputDecoration(hintText: i18n('angel_plugin_install_url_hint')),
+      ),
+      actions: <Widget>[
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(i18n('cancel'))),
+        FilledButton(onPressed: _submit, child: Text(i18n('confirm'))),
+      ],
     );
   }
 }

@@ -53,8 +53,7 @@ class AngelHttpTransport {
     final Duration timeout = Duration(seconds: _asInt(request['timeout'], fallback: 20));
     final String? platformId = (envelope['platformId'] as String?) ?? (request['platformId'] as String?);
     final String authMode = (envelope['authMode'] as String?) ?? 'none';
-    final String transactionId =
-        (envelope['transactionId'] as String?) ?? (request['transactionId'] as String?) ?? '';
+    final String transactionId = (envelope['transactionId'] as String?) ?? (request['transactionId'] as String?) ?? '';
 
     Map<String, String> headers = _asHeaders(request['headers']);
     final bool alreadyHasCookie = headers.keys.any((String key) => key.toLowerCase() == 'cookie');
@@ -162,7 +161,8 @@ class AngelHttpTransport {
     return utf8.decode(bytes, allowMalformed: true);
   }
 
-  int _asInt(Object? value, {required int fallback}) {    if (value is int) {
+  int _asInt(Object? value, {required int fallback}) {
+    if (value is int) {
       return value;
     }
     if (value is num) {

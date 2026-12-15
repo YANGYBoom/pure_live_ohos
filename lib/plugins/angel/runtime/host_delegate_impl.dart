@@ -15,8 +15,7 @@ import 'host_http_transport.dart';
 /// `eventSink` 由 [AngelPluginRunner] 在引擎建好后注入，避免代理层反过来依赖
 /// 具体引擎实现。
 class AngelHostDelegateImpl implements AngelHostDelegate {
-  AngelHostDelegateImpl({AngelHttpTransport? httpTransport})
-    : _http = httpTransport ?? AngelHttpTransport();
+  AngelHostDelegateImpl({AngelHttpTransport? httpTransport}) : _http = httpTransport ?? AngelHttpTransport();
 
   final AngelHttpTransport _http;
 
@@ -43,9 +42,7 @@ class AngelHostDelegateImpl implements AngelHostDelegate {
         _log(args);
         return Future<AngelHostResult>.value(const AngelHostResult.success(<String, Object?>{'ok': true}));
       default:
-        return Future<AngelHostResult>.value(
-          AngelHostResult.failure(code: 'UNSUPPORTED', message: '宿主不认识的方法 $method'),
-        );
+        return Future<AngelHostResult>.value(AngelHostResult.failure(code: 'UNSUPPORTED', message: '宿主不认识的方法 $method'));
     }
   }
 
@@ -190,9 +187,7 @@ class _SocketSession {
           return;
         }
         if (data is List<int>) {
-          onEvent(
-            jsonEncode(<String, Object?>{'type': 'binary', 'bytesBase64': base64Encode(data)}),
-          );
+          onEvent(jsonEncode(<String, Object?>{'type': 'binary', 'bytesBase64': base64Encode(data)}));
           return;
         }
         onEvent(jsonEncode(<String, Object?>{'type': 'text', 'text': '$data'}));
@@ -202,7 +197,9 @@ class _SocketSession {
           return;
         }
         _closed = true;
-        onEvent(jsonEncode(<String, Object?>{'type': 'closed', 'code': channel.closeCode, 'reason': channel.closeReason}));
+        onEvent(
+          jsonEncode(<String, Object?>{'type': 'closed', 'code': channel.closeCode, 'reason': channel.closeReason}),
+        );
       },
       onError: (Object error) {
         if (_closed) {

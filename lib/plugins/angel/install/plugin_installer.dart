@@ -86,8 +86,10 @@ class PluginInstaller {
       throw PluginInstallException('MISSING_ENTRY', '缺少入口脚本 ${manifest.entry}');
     }
 
-    final Directory target = Directory('${root.path}${Platform.pathSeparator}${manifest.pluginId}'
-        '${Platform.pathSeparator}${manifest.version}');
+    final Directory target = Directory(
+      '${root.path}${Platform.pathSeparator}${manifest.pluginId}'
+      '${Platform.pathSeparator}${manifest.version}',
+    );
     // 同版本重装：先清掉旧目录，避免残留上一版的脚本。
     if (target.existsSync()) {
       target.deleteSync(recursive: true);
@@ -103,8 +105,10 @@ class PluginInstaller {
       if (relative.isEmpty) {
         continue;
       }
-      final File output = File('${target.path}${Platform.pathSeparator}'
-          '${relative.replaceAll('/', Platform.pathSeparator)}');
+      final File output = File(
+        '${target.path}${Platform.pathSeparator}'
+        '${relative.replaceAll('/', Platform.pathSeparator)}',
+      );
       output.parent.createSync(recursive: true);
       output.writeAsBytesSync(entry.value.readBytes() ?? <int>[]);
     }

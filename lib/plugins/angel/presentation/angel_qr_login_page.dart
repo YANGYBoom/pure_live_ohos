@@ -151,10 +151,7 @@ class _AngelQrLoginPageState extends State<AngelQrLoginPage> {
                     child: Text(i18nOr('angel_plugin_web_login', '用网页登录')),
                   ),
                 const SizedBox(width: 12),
-                OutlinedButton(
-                  onPressed: () => Get.back<void>(),
-                  child: Text(i18nOr('cancel', '取消')),
-                ),
+                OutlinedButton(onPressed: () => Get.back<void>(), child: Text(i18nOr('cancel', '取消'))),
               ],
             ),
           ],
@@ -182,7 +179,8 @@ class _AngelQrLoginPageState extends State<AngelQrLoginPage> {
       return;
     }
     _refreshes += 1;
-    final String transactionId = '$_txnPrefix-${widget.handle.plugin.pluginId}-'
+    final String transactionId =
+        '$_txnPrefix-${widget.handle.plugin.pluginId}-'
         '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(0x7fffffff)}';
     setState(() {
       _busy = true;

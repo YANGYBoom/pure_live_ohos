@@ -196,10 +196,7 @@ class PluginDanmaku implements LiveDanmaku {
       return;
     }
     if (data is String) {
-      await _invokeDanmaku('onDanmakuFrame', <String, Object?>{
-        'connectionId': _connectionId,
-        'text': data,
-      });
+      await _invokeDanmaku('onDanmakuFrame', <String, Object?>{'connectionId': _connectionId, 'text': data});
     }
   }
 

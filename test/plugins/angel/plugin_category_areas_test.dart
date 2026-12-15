@@ -79,4 +79,33 @@ void main() {
     final List<String> names = await _areaNames(site);
     expect(names, <String>['新主播']);
   });
+
+  test('hiddenAreaGroupIds 里的分组整组不展示', () async {
+    final site = AngelPluginLiveSite(
+      siteId: 'liveall',
+      displayName: '直播聚合',
+      invoker: (String function, Map<String, Object?> payload) async => jsonEncode(<Map<String, Object?>>[
+        <String, Object?>{'id': 'laixiu', 'title': '🎤来秀直播'},
+        <String, Object?>{'id': 'panda', 'title': '🐼PandaTV'},
+        <String, Object?>{
+          'id': 'sports1',
+          'title': '⚽体育直播',
+          'subList': <Map<String, Object?>>[
+            <String, Object?>{'id': 'sports1_live', 'title': '正在直播'},
+          ],
+        },
+        <String, Object?>{
+          'id': 'stripchat_girls',
+          'title': '🌍女主播',
+          'subList': <Map<String, Object?>>[
+            <String, Object?>{'id': 'tag1', 'title': '新主播'},
+          ],
+        },
+      ]),
+      hiddenAreaGroupIds: const <String>{'sports1', 'stripchat_girls'},
+    );
+
+    final List<String> names = await _areaNames(site);
+    expect(names, <String>['🎤来秀直播', '🐼PandaTV']);
+  });
 }

@@ -26,17 +26,12 @@ class AngelPluginRuntime {
   AngelPluginRuntime({
     // 扫码登录走 login_transaction + loginChallenge 协议（协议版本 1）。
     // loginTransaction 打开后插件才会认为宿主支持临时 Cookie 罐。
-    this.capabilities = const AngelHostCapabilities(
-      loginTransaction: true,
-      loginChallengeProtocol: 1,
-    ),
+    this.capabilities = const AngelHostCapabilities(loginTransaction: true, loginChallengeProtocol: 1),
     this.cookieProvider,
   });
 
   /// 全局单例，供启动流程调用。
-  static final AngelPluginRuntime instance = AngelPluginRuntime(
-    cookieProvider: AngelCookieBridge.snapshot,
-  );
+  static final AngelPluginRuntime instance = AngelPluginRuntime(cookieProvider: AngelCookieBridge.snapshot);
 
   /// 刻意保持全关：能力位打开意味着插件会走更复杂的登录路径，而登录还没实现。
   final AngelHostCapabilities capabilities;
@@ -93,10 +88,8 @@ class AngelPluginRuntime {
     if (pluginRoot == null) {
       throw StateError('AngelPluginRuntime 还没 bootstrap，不知道插件目录');
     }
-    final LoadedPlugin plugin = await PluginInstaller(pluginRoot).installZipBytes(
-      await zip.readAsBytes(),
-      fileName: zip.path,
-    );
+    final LoadedPlugin plugin = await PluginInstaller(pluginRoot)
+        .installZipBytes(await zip.readAsBytes(), fileName: zip.path);
     await _syncPinToInstalled(pluginRoot, plugin);
     await bootstrap(pluginRoot);
     return plugin;
@@ -114,17 +107,18 @@ class AngelPluginRuntime {
     }
     final Response<List<int>> response = await HttpClient.instance.dio.get<List<int>>(
       uri.toString(),
-      options: Options(responseType: ResponseType.bytes, followRedirects: true, validateStatus: (int? code) => code == 200),
+      options: Options(
+        responseType: ResponseType.bytes,
+        followRedirects: true,
+        validateStatus: (int? code) => code == 200,
+      ),
     );
     final List<int>? bytes = response.data;
     if (bytes == null || bytes.isEmpty) {
       throw PluginInstallException('EMPTY_BODY', '下载到的内容是空的');
     }
-    final LoadedPlugin plugin = await PluginInstaller(pluginRoot).installZipBytes(
-      bytes,
-      fileName: uri.path,
-      expectedSha256: sha256,
-    );
+    final LoadedPlugin plugin = await PluginInstaller(pluginRoot)
+        .installZipBytes(bytes, fileName: uri.path, expectedSha256: sha256);
     await _syncPinToInstalled(pluginRoot, plugin);
     await bootstrap(pluginRoot);
     return plugin;
@@ -168,11 +162,7 @@ class AngelPluginRuntime {
 /// 会话启动失败（语法错误、缺预加载脚本、manifest 版本不符）时，把错误留在
 /// 首次调用处抛出，交给界面按「这个平台暂时不可用」处理，而不是让整个扫描失败。
 class AngelPluginRunner {
-  AngelPluginRunner({
-    required this.plugin,
-    required this.capabilities,
-    this.cookieProvider,
-  });
+  AngelPluginRunner({required this.plugin, required this.capabilities, this.cookieProvider});
 
   final LoadedPlugin plugin;
   final AngelHostCapabilities capabilities;

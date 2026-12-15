@@ -45,7 +45,28 @@ class AngelPluginSiteHandle {
     displayName: displayName,
     invoker: invoker,
     supportsHomeFeed: _declaresHomeFeed,
+    hiddenAreaGroupIds: hiddenAreaGroupsFor(siteId),
   );
+}
+
+/// 聚合类插件里要隐藏的分区组。
+///
+/// 「直播聚合」（liveall）把 9 个平台拼成一个目录：PandaTV 之后的体育直播、
+/// 蜘蛛直播与四个 Stripchat 性别分组内容高度重复，且小平台大多拿不到可播地址，
+/// 所以按需求先只保留到 PandaTV。改这里即可增减，不需要动插件本身。
+const Map<String, Set<String>> kHiddenAngelAreaGroups = <String, Set<String>>{
+  'liveall': <String>{'sports1', 'sports2', 'stripchat_girls', 'stripchat_couples', 'stripchat_men', 'stripchat_trans'},
+};
+
+/// 站点 id 可能是插件 id，也可能带 `angel_` 前缀（宿主站点 id 约定），两种都认。
+Set<String> hiddenAreaGroupsFor(String siteId) {
+  final String id = siteId.toLowerCase();
+  if (kHiddenAngelAreaGroups.containsKey(id)) return kHiddenAngelAreaGroups[id]!;
+  const String prefix = 'angel_';
+  if (id.startsWith(prefix)) {
+    return kHiddenAngelAreaGroups[id.substring(prefix.length)] ?? const <String>{};
+  }
+  return const <String>{};
 }
 
 /// 插件站点注册表。
