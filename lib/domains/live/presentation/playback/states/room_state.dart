@@ -10,7 +10,18 @@ class RoomState {
   final bool isLoading;
   final String? loadError;
 
-  const RoomState({this.detail, this.isLiving = true, this.success = false, this.isLoading = false, this.loadError});
+  /// 只能用网页播放器播的房间（例如声网 RTC 直播间）的网页地址。
+  /// 非空时播放页把视频区域换成内嵌 WebView，不再走内置播放器。
+  final String webPlaybackUrl;
+
+  const RoomState({
+    this.detail,
+    this.isLiving = true,
+    this.success = false,
+    this.isLoading = false,
+    this.loadError,
+    this.webPlaybackUrl = '',
+  });
 
   bool get hasRoom => detail != null;
 
@@ -20,6 +31,7 @@ class RoomState {
     bool? success,
     bool? isLoading,
     Object? loadError = _notProvided,
+    Object? webPlaybackUrl = _notProvided,
   }) {
     return RoomState(
       detail: detail ?? this.detail,
@@ -27,10 +39,18 @@ class RoomState {
       success: success ?? this.success,
       isLoading: isLoading ?? this.isLoading,
       loadError: identical(loadError, _notProvided) ? this.loadError : loadError as String?,
+      webPlaybackUrl: identical(webPlaybackUrl, _notProvided) ? this.webPlaybackUrl : webPlaybackUrl as String,
     );
   }
 
   RoomState clearError() {
-    return RoomState(detail: detail, isLiving: isLiving, success: success, isLoading: isLoading, loadError: null);
+    return RoomState(
+      detail: detail,
+      isLiving: isLiving,
+      success: success,
+      isLoading: isLoading,
+      loadError: null,
+      webPlaybackUrl: webPlaybackUrl,
+    );
   }
 }

@@ -28,7 +28,6 @@ import 'package:pure_live/domains/live/presentation/playback/widgets/video_playe
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/live/domain/global_player_service.dart';
 import 'package:pure_live/shared/platforms/current_live_room.dart';
-import 'package:pure_live/core/widgets/app_prompt_dialogs.dart';
 import 'package:pure_live/plugins/angel/site/plugin_live_site.dart';
 
 typedef StreamSourceOpener = Future<void> Function(
@@ -159,7 +158,14 @@ abstract interface class PlayerSessionHost {
 
   bool get isClosed;
 
-  void updateRoom({LiveRoom? liveroom, bool? isLiving, bool? success, bool? isLoading, String? loadError});
+  void updateRoom({
+    LiveRoom? liveroom,
+    bool? isLiving,
+    bool? success,
+    bool? isLoading,
+    String? loadError,
+    String? webPlaybackUrl,
+  });
 
   void updatePlayer({
     VideoController? videoController,
@@ -657,10 +663,10 @@ class PlayerController extends GetxController {
     }
   }
 
-  /// 插件平台没有可播地址时，给一个可点击的去处：用应用内浏览器打开网页直播间。
+  /// 插件平台没有可播地址时，把网页直播间地址放进房间状态。
   ///
-  /// 只有插件导出了网页地址才会弹窗；拿不到地址时仍按旧行为提示一句，避免弹一个
-  /// 点了也没用的空对话框。
+  /// 播放页看到这个地址就把视频区域换成内嵌 WebView：不跳转站点、不弹框询问，
+  /// 用户退出直播间时随页面一起销毁，不会把人留在网页上。
   Future<void> _offerExternalPlayback(Site site, LiveRoom room, int loadEpoch) async {
     final Object liveSite = site.liveSite;
     final String? externalUrl = liveSite is AngelPluginLiveSite ? await liveSite.externalPlaybackUrl(room) : null;
@@ -671,16 +677,7 @@ class PlayerController extends GetxController {
       ToastUtil.show(i18nOr('angel_no_playable_source', '该直播间暂无可播放地址'));
       return;
     }
-    final bool open = await AppPromptDialogs.showAlertDialog(
-      i18nOr('angel_external_playback_hint', '该平台使用实时音视频（RTC）播放，内置播放器无法直接取流。可以在应用内浏览器中打开网页直播间观看。'),
-      title: i18nOr('angel_no_playable_source', '该直播间暂无可播放地址'),
-      confirm: i18nOr('angel_open_in_browser', '在浏览器中打开'),
-      cancel: i18n('cancel'),
-    );
-    if (!open || _closed || isClosed || _main.isClosed) {
-      return;
-    }
-    Get.toNamed<void>(RoutePath.kWebview, arguments: externalUrl);
+    _main.updateRoom(webPlaybackUrl: externalUrl);
   }
 
   Future<void> _setDefaultResolution(List<LivePlayQuality> playQualites, {required bool Function() isCurrent}) async {

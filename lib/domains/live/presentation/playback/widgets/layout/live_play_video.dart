@@ -4,6 +4,7 @@ import 'package:pure_live/core/index.dart';
 import 'package:pure_live/domains/live/presentation/playback/states/room_state.dart';
 import 'package:pure_live/domains/live/presentation/playback/controllers/live_play_controller.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/video_player.dart';
+import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/web_playback_view.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/video_loading.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/placeholder/not_living_video_widget.dart';
 import 'package:pure_live/core/player/core/portrait_stream_support.dart';
@@ -32,6 +33,10 @@ class LivePlayVideo extends StatelessWidget {
         color: transparentSurface ? Colors.transparent : Colors.black,
         child: Obx(() {
           final state = controller.state.value;
+          // 只有网页播放器能播的房间：视频区域直接内嵌网页，不跳站点、不弹框。
+          if (state.room.webPlaybackUrl.isNotEmpty) {
+            return WebPlaybackView(url: state.room.webPlaybackUrl);
+          }
           final videoController = state.player.videoController;
           if (videoController == null) {
             return switch (livePlayPlaceholderFor(state.room)) {

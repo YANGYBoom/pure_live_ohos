@@ -419,8 +419,10 @@ class LivePlayController extends GetxController
   /// out of this pre-pop path prevents a failed gesture from leaving the room
   /// visible after its player listeners have already been removed.
   Future<void> exitPresentationForSystemBack() async {
-    plTrace('[presentation] exit requested handling=$_handlingSystemBackPresentation '
-        'closed=$isClosed/${_ownerClosed} mode=${state.value.ui.screenMode}');
+    plTrace(
+      '[presentation] exit requested handling=$_handlingSystemBackPresentation '
+      'closed=$isClosed/${_ownerClosed} mode=${state.value.ui.screenMode}',
+    );
     if (_handlingSystemBackPresentation || isClosed || _ownerClosed) return;
     _handlingSystemBackPresentation = true;
 
@@ -459,14 +461,25 @@ class LivePlayController extends GetxController
   }
 
   @override
-  void updateRoom({LiveRoom? liveroom, bool? isLiving, bool? success, bool? isLoading, String? loadError}) {
+  void updateRoom({
+    LiveRoom? liveroom,
+    bool? isLiving,
+    bool? success,
+    bool? isLoading,
+    String? loadError,
+    String? webPlaybackUrl,
+  }) {
+    final RoomState current = state.value.room;
+    final bool roomChanged = liveroom != null && !(current.detail?.hasSameIdentity(liveroom) ?? false);
     state.value = state.value.copyWith(
-      room: state.value.room.copyWith(
+      room: current.copyWith(
         detail: liveroom,
         isLiving: isLiving,
         success: success,
         isLoading: isLoading,
         loadError: loadError,
+        // 换房间时上一间房的网页地址必须清掉，否则新房间会继续放旧房间的内容。
+        webPlaybackUrl: webPlaybackUrl ?? (roomChanged ? '' : current.webPlaybackUrl),
       ),
     );
   }
