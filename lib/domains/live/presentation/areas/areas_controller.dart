@@ -4,6 +4,7 @@ import 'package:pure_live/core/index.dart';
 import 'package:pure_live/domains/live/presentation/areas/areas_list_controller.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
+import 'package:pure_live/plugins/angel/site/plugin_live_site.dart';
 
 class AreasController extends GetxController with GetTickerProviderStateMixin {
   late TabController tabController;
@@ -24,6 +25,20 @@ class AreasController extends GetxController with GetTickerProviderStateMixin {
     _initTabController(isFirstLoad: true);
 
     _hotAreasWorker = ever(FavoriteRoomController.to.hotAreasList, (_) => _refreshTabs());
+    AngelAreaInvalidation.addListener(_handleAngelAreaInvalidation);
+  }
+
+  /// 插件平台的分区集合变了（例如刚发现某个分区是空的），立刻重新拉取，
+  /// 用户从分区房间页返回时网格已经是新的。
+  void _handleAngelAreaInvalidation(String siteId) {
+    if (!Get.isRegistered<AreasListController>(tag: siteId)) {
+      return;
+    }
+    final AreasListController controller = Get.find<AreasListController>(tag: siteId);
+    if (controller.isClosed) {
+      return;
+    }
+    unawaited(controller.refreshData());
   }
 
   @override
@@ -31,6 +46,7 @@ class AreasController extends GetxController with GetTickerProviderStateMixin {
     _settledTabLoadTimer?.cancel();
     _adjacentWarmTimer?.cancel();
     _hotAreasWorker?.dispose();
+    AngelAreaInvalidation.removeListener(_handleAngelAreaInvalidation);
     if (_isTabControllerInitialized) {
       tabController.removeListener(_handleTabChange);
       tabController.dispose();

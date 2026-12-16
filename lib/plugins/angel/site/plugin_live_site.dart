@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:pure_live/core/models/live_area.dart';
 import 'package:pure_live/core/models/live_category.dart';
 import 'package:pure_live/core/models/live_play_quality.dart';
 import 'package:pure_live/core/models/live_room.dart';
+import 'package:pure_live/core/storage/hive_pref_util.dart';
 import 'package:pure_live/shared/platforms/live_danmaku.dart';
 import 'package:pure_live/shared/platforms/live_site.dart';
 
@@ -27,6 +29,7 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
     required this.invoker,
     this.supportsHomeFeed = false,
     this.hiddenAreaGroupIds = const <String>{},
+    this.hiddenAreaIds = const <String>{},
     this.playbackCacheTtl = const Duration(seconds: 20),
   }) {
     id = siteId;
@@ -39,6 +42,10 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
   /// 不展示的分区组 id（聚合类插件里用来砍掉不需要的子平台/分组）。
   final Set<String> hiddenAreaGroupIds;
 
+  /// 不展示的单个分区：既认分区 id，也认 `父分组|分区` 组合，
+  /// 用来删掉某个平台下的单个二级分区（例如来秀的「男主播」）。
+  final Set<String> hiddenAreaIds;
+
   /// 房间详情和清晰度列表都会要播放信息。插件一次取流可能带签名和风控，
   /// 短期内重复调用既慢又容易触发限流，所以缓存一小段时间。
   final Duration playbackCacheTtl;
@@ -46,8 +53,56 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
   final Map<String, _PlaybackCacheEntry> _playbackCache = <String, _PlaybackCacheEntry>{};
   List<LiveArea>? _categoryAreas;
 
+  /// 首次目录装配后是否已经做过一次静默复查（每个进程一次）。
+  bool _catalogueRevalidated = false;
+
   /// 单次插件调用的最长等待时间，超时按失败处理，避免界面无限转圈。
   static const Duration _callTimeout = Duration(seconds: 15);
+
+  /// 空分区的记忆时间。分区动辄上百个（Stripchat 每个性别分组下都有几十个标签），
+  /// 逐个探测会让分区页慢上好几秒，所以只做「打开时发现是空就记一笔」：
+  /// 记过的分区在 [emptyAreaTtl] 内不再出现在分区页。
+  static const Duration emptyAreaTtl = Duration(hours: 6);
+
+  String get _emptyAreaPrefKey => 'angelEmptyAreas_$id';
+
+  Map<String, Object?> _readEmptyAreas() {
+    final String? raw = HivePrefUtil.getString(_emptyAreaPrefKey);
+    if (raw == null || raw.isEmpty) {
+      return <String, Object?>{};
+    }
+    try {
+      final Object? decoded = jsonDecode(raw);
+      return decoded is Map ? Map<String, Object?>.from(decoded) : <String, Object?>{};
+    } on FormatException {
+      return <String, Object?>{};
+    }
+  }
+
+  Set<String> _activeEmptyAreas() {
+    final int now = DateTime.now().millisecondsSinceEpoch;
+    final Set<String> active = <String>{};
+    _readEmptyAreas().forEach((String key, Object? value) {
+      final int at = value is int ? value : int.tryParse('$value') ?? 0;
+      if (now - at < emptyAreaTtl.inMilliseconds) {
+        active.add(key);
+      }
+    });
+    return active;
+  }
+
+  /// 打开分区发现一条房间都没有时记一笔，下次分区页就不再展示它。
+  void _rememberEmptyArea(String areaType, String areaId) {
+    if (areaId.isEmpty) {
+      return;
+    }
+    final Map<String, Object?> known = _readEmptyAreas();
+    known['$areaType|$areaId'] = DateTime.now().millisecondsSinceEpoch;
+    unawaited(HivePrefUtil.setString(_emptyAreaPrefKey, jsonEncode(known)));
+    _categoryAreas = null;
+    // 分区页可能正停在后台：通知它立刻重新拉取，返回时就不用再看一眼空分区。
+    AngelAreaInvalidation.notify(id);
+  }
 
   /// 房间号 → 主播 user id。插件弹幕要用它拿鉴权/入组参数，而 `start()` 只拿得到
   /// `danmakuData`（房间号），所以在这里留一份最近一次列表/详情的结果。
@@ -67,6 +122,56 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
       return cached;
     }
 
+    final List<LiveArea> areas = await _fetchAreas();
+    _categoryAreas = areas;
+    // 冷启动时插件引擎/插件目录可能还没最终就绪，第一次 getCategories 拿到的
+    // 目录会偏薄（Stripchat 只剩每个分组的一条「全部」，标签要等下一次调用才
+    // 回来），页面就会一直显示不完整，直到用户手动刷新。这里在首次装配后补一次
+    // 静默复查：结果有变化才替换并通知分区页，用户不需要自己刷。
+    if (!_catalogueRevalidated) {
+      _catalogueRevalidated = true;
+      unawaited(_revalidateCatalogue(areas));
+    }
+    return areas;
+  }
+
+  /// 首次装好目录后的静默复查，防止冷启动时的半成品目录被缓存住。
+  ///
+  /// 冷启动时插件引擎、插件目录都可能还在就位过程中，第一次 `getCategories`
+  /// 回来的目录会偏薄（Stripchat 只剩每个分组的一条「全部」，标签要等下一次
+  /// 调用才回来），缓存住之后分区页就一直显示不全，用户只能手动下拉刷新。
+  /// 这里最多复查 3 次、每次间隔 2 秒：一旦和上一次一致就停，有变化就替换缓存
+  /// 并通知分区页重绘，所以既不会漏掉稍后才就位的目录，也不会无限调用插件。
+  Future<void> _revalidateCatalogue(List<LiveArea> first) async {
+    List<LiveArea> current = first;
+    for (int attempt = 0; attempt < 3; attempt++) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      if (_categoryAreas == null) {
+        return;
+      }
+      final List<LiveArea> again;
+      try {
+        again = await _fetchAreas();
+      } on Object catch (error) {
+        debugPrint('catalogue revalidate failed for $id: $error');
+        return;
+      }
+      if (_categoryAreas == null) {
+        return;
+      }
+      if (listEquals(_areaKeys(current), _areaKeys(again))) {
+        return;
+      }
+      _categoryAreas = again;
+      current = again;
+      AngelAreaInvalidation.notify(id);
+    }
+  }
+
+  static List<String> _areaKeys(List<LiveArea> areas) =>
+      areas.map((LiveArea area) => area.identityKey ?? '').toList(growable: false);
+
+  Future<List<LiveArea>> _fetchAreas() async {
     final List<PluginCategoryDto> groups = await _call<List<PluginCategoryDto>>(
       'getCategories',
       const <String, Object?>{},
@@ -79,6 +184,11 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
     final List<({PluginCategoryDto group, PluginCategoryDto entry, String title})> planned =
         <({PluginCategoryDto group, PluginCategoryDto entry, String title})>[];
     final Set<String> seenKeys = <String>{};
+    // 同一个分区被多个父分组重复挂载时只留第一份：Stripchat 这类插件把一整套
+    // 标签（新主播/学生/…）同时挂在女主播、情侣、男主播、跨性别四个分组下，
+    // 直接摊平就是四份一模一样的卡片。父分组内的去重交给 seenKeys。
+    final Set<String> seenAreaIds = <String>{};
+    final Set<String> emptyAreas = _activeEmptyAreas();
     for (final PluginCategoryDto group in groups) {
       if (hiddenAreaGroupIds.contains(group.id)) continue;
       final bool hasChildren = group.children.isNotEmpty;
@@ -91,6 +201,12 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
         final String parent = group.id.isNotEmpty ? group.id : group.parentId;
         // 只有「父分组 + 子项」的组合才唯一：同名标签在不同性别分组下是不同内容。
         if (!seenKeys.add('$parent|$areaId')) continue;
+        // 只对自带 id 的子项去重：没有 id 时 areaId 会退回父分组 id，
+        // 那样会把同一分组里的其它分区一起吞掉。
+        if (entry.id.isNotEmpty && !seenAreaIds.add(areaId)) continue;
+        // 打开过、确认没有内容的分区先不展示。
+        if (emptyAreas.contains('$parent|$areaId')) continue;
+        if (hiddenAreaIds.contains(areaId) || hiddenAreaIds.contains('$parent|$areaId')) continue;
         planned.add((group: group, entry: entry, title: isSingleAllEntry ? group.title : entry.title));
       }
     }
@@ -122,7 +238,6 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
         ),
       );
     }
-    _categoryAreas = areas;
     return areas;
   }
 
@@ -133,6 +248,10 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
       'parentId': category.areaType ?? '',
       'page': page,
     }, (Object? json) => _asList(json).map(PluginRoomDto.fromJson).toList());
+    // 第一页为空说明这个分区当前没有内容，记下来，下次分区页就不再展示。
+    if (rooms.isEmpty && page <= 1) {
+      _rememberEmptyArea(category.areaType ?? '', category.areaId ?? '');
+    }
     return rooms.map(_toRoom).toList();
   }
 
@@ -223,8 +342,10 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
       'roomId': liveroom.roomId ?? '',
     }, PluginRoomDto.fromJson);
     // 播放头必须挂在房间上：插件的每条线路都可能要求独立的 UA / Referer，
-    // 而纯播放层只从 LiveRoom.httpHeaders 取。
-    final List<PluginPlaybackDto> playback = await _playbackFor(liveroom.roomId ?? '', force: true);
+    // 而纯播放层只从 LiveRoom.httpHeaders 取。这里走缓存（TTL 见
+    // playbackCacheTtl）：进房时缓存本来就是空的，仍然会真实解析一次；
+    // 但刷新/重进同一个房间不必再让插件把所有线路重新探测一遍。
+    final List<PluginPlaybackDto> playback = await _playbackFor(liveroom.roomId ?? '');
     return _merge(liveroom, detail, _headersOf(playback));
   }
 
@@ -307,12 +428,12 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
     }
   }
 
-  Future<List<PluginPlaybackDto>> _playbackFor(String roomId, {bool force = false}) async {
+  Future<List<PluginPlaybackDto>> _playbackFor(String roomId) async {
     if (roomId.isEmpty) {
       return const <PluginPlaybackDto>[];
     }
     final _PlaybackCacheEntry? cached = _playbackCache[roomId];
-    if (!force && cached != null && cached.isFresh(playbackCacheTtl)) {
+    if (cached != null && cached.isFresh(playbackCacheTtl)) {
       return cached.playback;
     }
     final List<PluginPlaybackDto> playback = await _call<List<PluginPlaybackDto>>('getPlayback', <String, Object?>{
@@ -410,6 +531,7 @@ class AngelPluginLiveSite extends LiveSite implements LiveSiteRoomRefresher {
     }
     switch (value) {
       case '0':
+      case '3': // 小心心等插件：1=直播中，3=未开播/已下播
       case 'close':
       case 'closed':
       case 'off':
@@ -445,3 +567,23 @@ Map<String, Object?> _asMap(Object? json) {
 }
 
 List<Object?> _asList(Object? json) => json is List ? json : const <Object?>[];
+
+/// 分区列表失效通知。
+///
+/// 插件站点没有现成的「数据变了」信号：用户在分区房间页发现某个分区是空的，
+/// 这个结论只有 [AngelPluginLiveSite] 知道，而分区页可能是后台存活的状态。
+/// 用一个极轻量的监听器把「哪个平台的分区变了」传过去，分区页据此重新拉取，
+/// 比等下一轮进页刷新更符合直觉。
+abstract final class AngelAreaInvalidation {
+  static final Set<void Function(String siteId)> _listeners = <void Function(String siteId)>{};
+
+  static void addListener(void Function(String siteId) listener) => _listeners.add(listener);
+
+  static void removeListener(void Function(String siteId) listener) => _listeners.remove(listener);
+
+  static void notify(String siteId) {
+    for (final void Function(String siteId) listener in _listeners.toList(growable: false)) {
+      listener(siteId);
+    }
+  }
+}
