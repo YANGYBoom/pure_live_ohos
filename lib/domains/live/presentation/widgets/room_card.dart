@@ -55,6 +55,7 @@ class RoomCard extends StatelessWidget {
     this.onDelete,
     this.deleteTooltip,
     this.settingsViewport,
+    this.forceCoverPlatformBadge = false,
   });
   final LiveRoom room;
   final bool dense;
@@ -64,6 +65,9 @@ class RoomCard extends StatelessWidget {
   final VoidCallback? onDelete;
   final String? deleteTooltip;
   final RoomCardViewport? settingsViewport;
+
+  /// 关注页要无条件在封面左上角标出平台，不能被卡片外观设置关掉。
+  final bool forceCoverPlatformBadge;
   Widget _buildCover(BuildContext context, bool isDark, double availableWidth) {
     final coverUrl = normalizeNetworkImageUrl(room.cover);
 
@@ -889,6 +893,42 @@ class RoomCard extends StatelessWidget {
     });
   }
 
+  /// 封面左上角的平台标识：图标 + 本地化平台名，比原始 id 更好认。
+  /// 关注页由 [forceCoverPlatformBadge] 强制打开，不受卡片外观设置影响。
+  Widget _buildCoverPlatformBadge({required bool dense}) {
+    final platformId = room.normalizedPlatformId;
+    return ConstrainedBox(
+      key: const ValueKey('room-card-cover-platform-badge'),
+      constraints: const BoxConstraints(maxWidth: 132),
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: dense ? 6 : 8, vertical: dense ? 3 : 4),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.58),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PlatformLogoAsset(asset: Sites.logoForId(platformId), size: dense ? 12 : 14),
+            SizedBox(width: dense ? 4 : 5),
+            Flexible(
+              child: Text(
+                platformDisplayName(platformId),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.t11.copyWith(
+                  fontSize: dense ? 10 : 11,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildCompactPlatformBadge(bool isDark) {
     return Container(
       key: const ValueKey('room-card-platform-badge'),
@@ -1204,26 +1244,11 @@ class RoomCard extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            if (config.showPlatformBadge)
+                            if (config.showPlatformBadge || forceCoverPlatformBadge)
                               Positioned(
-                                key: const ValueKey('room-card-platform-badge'),
                                 left: 8,
                                 top: 8,
-                                child: Container(
-                                  padding: EdgeInsets.symmetric(horizontal: dense ? 6 : 8, vertical: dense ? 3 : 4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.58),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    room.platform?.toUpperCase() ?? '',
-                                    style: AppTextStyles.t11.copyWith(
-                                      fontSize: dense ? 10 : null,
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
+                                child: _buildCoverPlatformBadge(dense: dense),
                               ),
                             if (config.showReplayBadge && room.isRecord == true)
                               Positioned(

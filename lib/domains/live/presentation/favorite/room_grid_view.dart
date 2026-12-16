@@ -123,6 +123,8 @@ class _RoomGridViewState extends State<RoomGridView> {
               statusPendingLabel: isVerifyingFavorites
                   ? i18n('favorite_status_verifying')
                   : i18n('favorite_status_unknown'),
+              // 关注页每个封面的左上角都要能看出来自哪个平台。
+              forceCoverPlatformBadge: true,
             );
 
             // 关注页：已开播（含录播）在上，未开播在下，各带分组标题。
