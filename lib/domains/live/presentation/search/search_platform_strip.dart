@@ -5,6 +5,9 @@ import 'package:pure_live/domains/live/presentation/widgets/platform_tab.dart';
 const double searchPlatformStripHeight = 56;
 const ScrollPhysics searchPlatformStripPhysics = PureLiveBoundedScrollPhysics();
 
+double searchPlatformStripHeightFor(BuildContext context) =>
+    (MediaQuery.textScalerOf(context).scale(14) * 1.4 + 24).clamp(searchPlatformStripHeight, double.infinity);
+
 /// A bounded, independently controlled platform selector for the search page.
 ///
 /// Flutter's scrollable [TabBar] owns a private scroll position and can move
@@ -77,7 +80,7 @@ class _SearchPlatformStripState extends State<SearchPlatformStrip> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SizedBox(
-      height: searchPlatformStripHeight,
+      height: searchPlatformStripHeightFor(context),
       child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(overscroll: false, scrollbars: false),
         child: ListView.separated(
@@ -101,7 +104,14 @@ class _SearchPlatformStripState extends State<SearchPlatformStrip> {
                 selected: selected,
                 showCheckmark: false,
                 materialTapTargetSize: MaterialTapTargetSize.padded,
-                side: BorderSide(color: selected ? theme.colorScheme.primary : theme.colorScheme.outlineVariant),
+                backgroundColor: theme.colorScheme.surfaceContainerLow,
+                selectedColor: theme.colorScheme.primaryContainer,
+                labelStyle: TextStyle(
+                  color: selected ? theme.colorScheme.onPrimaryContainer : theme.colorScheme.onSurfaceVariant,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+                shape: const StadiumBorder(),
+                side: BorderSide.none,
                 onSelected: (_) => widget.onSelected(itemIndex),
               ),
             );

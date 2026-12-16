@@ -15,6 +15,9 @@ class LivePlayHeader extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return AppBar(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
       titleSpacing: 0,
       title: _buildTitle(context),
       actions: [
@@ -58,7 +61,9 @@ class LivePlayHeader extends StatelessWidget implements PreferredSizeWidget {
                       : '${platformDisplayName(platform)} / $area',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             );

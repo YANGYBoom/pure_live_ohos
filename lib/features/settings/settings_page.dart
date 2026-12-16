@@ -46,7 +46,10 @@ class MyPage extends StatelessWidget {
         children: [
           Container(
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(24)),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainer,
+              borderRadius: BorderRadius.circular(20),
+            ),
             child: Row(
               children: [
                 CircleAvatar(
@@ -62,14 +65,14 @@ class MyPage extends StatelessWidget {
                       Text(
                         'Pure Live',
                         style: theme.textTheme.titleLarge?.copyWith(
-                          color: colors.onPrimaryContainer,
+                          color: colors.onSurface,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 6),
                       Text(
                         i18n('my_library_subtitle'),
-                        style: theme.textTheme.bodySmall?.copyWith(color: colors.onPrimaryContainer),
+                        style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                       ),
                     ],
                   ),

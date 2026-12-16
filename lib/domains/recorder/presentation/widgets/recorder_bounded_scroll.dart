@@ -16,6 +16,8 @@ class RecorderStatusSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = DefaultTabController.of(context);
     final theme = Theme.of(context);
+    final labelStyle = theme.textTheme.labelMedium;
+    final labelHeight = MediaQuery.textScalerOf(context).scale(labelStyle?.fontSize ?? 12) * (labelStyle?.height ?? 1.4);
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = constraints.maxWidth >= 900
@@ -41,20 +43,20 @@ class RecorderStatusSelector extends StatelessWidget {
                     builder: (context, _) {
                       final selected = controller.index == index;
                       return Material(
-                        color: selected ? theme.colorScheme.primaryContainer : theme.colorScheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(11),
+                        color: selected ? theme.colorScheme.primaryContainer : theme.colorScheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(20),
                         clipBehavior: Clip.hardEdge,
                         child: InkWell(
                           key: ValueKey('recorder-status-$index'),
                           onTap: () => controller.animateTo(index),
                           child: SizedBox(
-                            height: kMinInteractiveDimension,
+                            height: (labelHeight + 20).clamp(kMinInteractiveDimension, double.infinity),
                             child: Center(
                               child: Text(
                                 labels[index],
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelMedium?.copyWith(
+                                style: labelStyle?.copyWith(
                                   color: selected
                                       ? theme.colorScheme.onPrimaryContainer
                                       : theme.colorScheme.onSurfaceVariant,

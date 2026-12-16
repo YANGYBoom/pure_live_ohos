@@ -1,6 +1,7 @@
 import 'package:remixicon/remixicon.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/platform/glass_nav_bar.dart';
+import 'package:pure_live/core/platform/platform_utils.dart';
 import 'package:pure_live/core/network/image_cache_manager.dart';
 import 'package:pure_live/core/utils/live_quality_label.dart';
 import 'package:pure_live/domains/recorder/domain/models/record_status.dart';
@@ -55,6 +56,22 @@ class RecorderPage extends GetView<RecorderController> {
         ),
         body: Column(
           children: [
+            if (PlatformUtils.isOhos)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(
+                  i18n('recorder_harmony_ffmpeg_unavailable'),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSecondaryContainer,
+                  ),
+                ),
+              ),
             RecorderStatusSelector(labels: tabs.map(i18n).toList(growable: false)),
             const Divider(height: 1),
             Expanded(

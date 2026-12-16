@@ -21,7 +21,8 @@ double areaCardGridMainAxisExtent(BuildContext context, double itemWidth) {
   final subtitleStyle = AppTextStyles.t11;
   final titleHeight = scaler.scale(titleStyle.fontSize ?? 12) * (titleStyle.height ?? 1.25);
   final subtitleHeight = scaler.scale(subtitleStyle.fontSize ?? 11) * (subtitleStyle.height ?? 1.25);
-  final detailsHeight = math.max(56.0, titleHeight + subtitleHeight + 24);
+  // Allow for paragraph pixel rounding at fractional device and text scales.
+  final detailsHeight = math.max(56.0, titleHeight + subtitleHeight + 26);
   return itemWidth + detailsHeight;
 }
 
@@ -145,7 +146,7 @@ class _AreaCardState extends State<AreaCard> {
 
     return Card(
       margin: EdgeInsets.zero,
-      color: Colors.transparent,
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       elevation: 0,
       shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
@@ -187,7 +188,7 @@ class _AreaCardState extends State<AreaCard> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(2, 10, 2, 10),
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

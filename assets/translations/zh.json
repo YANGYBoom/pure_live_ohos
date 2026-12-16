@@ -717,6 +717,7 @@
   "recorder_task_already_running": "任务已在队列或运行中",
   "recorder_task_starting": "任务正在启动中，请稍候...",
   "recorder_title": "录制中心",
+  "recorder_harmony_ffmpeg_unavailable": "鸿蒙版暂不支持 FFmpeg 录制和转封装。",
   "recording": "录制中",
   "recording_mode_notice": "当前主播未开播，正在轮播录像",
   "recover_backup": "恢复备份",

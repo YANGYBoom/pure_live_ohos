@@ -107,8 +107,8 @@ class PlatformDropdownSelector extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          color: selected ? colors.primary.withValues(alpha: 0.12) : Colors.transparent,
-                          borderRadius: BorderRadius.circular(10),
+                          color: selected ? colors.primaryContainer : colors.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -118,7 +118,7 @@ class PlatformDropdownSelector extends StatelessWidget {
                             Text(
                               sites[index].name,
                               style: const TextStyle(fontSize: 14, height: 1.4).copyWith(
-                                color: selected ? colors.primary : colors.onSurfaceVariant,
+                                color: selected ? colors.onPrimaryContainer : colors.onSurfaceVariant,
                                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                               ),
                             ),

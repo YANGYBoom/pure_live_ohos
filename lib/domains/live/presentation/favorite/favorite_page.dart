@@ -234,19 +234,14 @@ class FavoriteTagStrip extends StatelessWidget {
                   maxLines: 1,
                   style: effectiveLabelStyle.copyWith(
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    color: isSelected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurfaceVariant,
+                    color: isSelected ? theme.colorScheme.onPrimaryContainer : theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
                 selected: isSelected,
-                selectedColor: theme.colorScheme.primary,
-                backgroundColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: BorderSide(
-                    color: isSelected ? Colors.transparent : theme.dividerColor.withValues(alpha: 0.04),
-                    width: 0.5,
-                  ),
-                ),
+                selectedColor: theme.colorScheme.primaryContainer,
+                backgroundColor: theme.colorScheme.surfaceContainerLow,
+                shape: const StadiumBorder(),
+                side: BorderSide.none,
                 onSelected: (_) => onSelected(tagId),
               ),
             );

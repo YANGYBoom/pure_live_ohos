@@ -335,6 +335,8 @@ window.__plWebPlay = function () {
     style.textContent =
       '.tag_box{display:none!important;}' +
       '.say_box_wrap{display:none!important;}' +
+      // 小心心网页内的主播信息和在线人数与应用标题栏重复，隐藏这两块覆盖层。
+      '.top_live_info .userAvatarBox,.top_live_info .online_num{display:none!important;}' +
       '.recommend{display:none!important;}' +
       '.live_room_wrap{display:none!important;}' +
       // 隐藏上面这些区块后页面底部会剩一条空白（输入条/推荐列表的占位），

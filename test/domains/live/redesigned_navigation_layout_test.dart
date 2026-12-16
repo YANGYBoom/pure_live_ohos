@@ -7,8 +7,76 @@ import 'package:pure_live/domains/live/presentation/widgets/room_card_layout.dar
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/core/widgets/scrollable_tab_bar.dart';
 import 'package:pure_live/domains/live/presentation/widgets/platform_dropdown_selector.dart';
+import 'package:pure_live/domains/live/presentation/search/search_platform_strip.dart';
+import 'package:pure_live/domains/live/presentation/favorite/favorite_page.dart';
+import 'package:pure_live/domains/live/presentation/tags/live_tag.dart';
+import 'package:pure_live/get/get.dart';
 
 void main() {
+  testWidgets('favorite tags preserve reactive selection in both themes', (tester) async {
+    for (final brightness in Brightness.values) {
+      final tags = <LiveTag>[LiveTag(id: 'fixture', name: '游戏')].obs;
+      final selected = ''.obs;
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.green, brightness: brightness)),
+        home: Scaffold(body: Align(
+          alignment: Alignment.topLeft,
+          child: FavoriteTagStrip(
+            tags: tags,
+            selectedTagId: selected,
+            allLabel: '全部',
+            labelStyle: const TextStyle(fontSize: 12),
+            onSelected: (id) => selected.value = id,
+          ),
+        )),
+      ));
+      await tester.tap(find.byKey(const ValueKey('favorite_tag_fixture')));
+      await tester.pumpAndSettle();
+      expect(selected.value, 'fixture');
+      expect(tester.widget<ChoiceChip>(find.byKey(const ValueKey('favorite_tag_fixture'))).selected, isTrue);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      tags.close();
+      selected.close();
+    }
+  });
+
+  testWidgets('search platform chips fit larger text and remain selectable in both themes', (tester) async {
+    for (final brightness in Brightness.values) {
+      var selected = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.green, brightness: brightness)),
+          home: MediaQuery(
+            data: const MediaQueryData(size: Size(360, 800), textScaler: TextScaler.linear(2)),
+            child: Scaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) => Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(
+                    width: 360,
+                    child: SearchPlatformStrip(
+                      labels: const ['全部', '斗鱼'],
+                      logos: const ['', ''],
+                      selectedIndex: selected,
+                      onSelected: (index) => setState(() => selected = index),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byType(SearchPlatformStrip)).height, greaterThan(searchPlatformStripHeight));
+      await tester.tap(find.byKey(const ValueKey('search-platform-1')));
+      await tester.pumpAndSettle();
+      expect(selected, 1);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('platform labels remain visible at startup and after selection in both themes', (tester) async {
     final sites = List.generate(
       8,
@@ -92,7 +160,10 @@ void main() {
         .whereType<BoxDecoration>()
         .toList();
     expect(chipDecorations, isNotEmpty);
-    expect(chipDecorations.first.borderRadius, BorderRadius.circular(10));
+    expect(chipDecorations.first.borderRadius, BorderRadius.circular(20));
+    final colors = Theme.of(tester.element(find.byType(PlatformDropdownSelector))).colorScheme;
+    expect(chipDecorations.first.color, colors.primaryContainer);
+    expect(chipDecorations[1].color, colors.surfaceContainerLow);
 
     // Both self-drawn-selection tab strips (platform filter and area category)
     // share these helpers; a rectangular selected overlay must never appear.

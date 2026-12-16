@@ -5,6 +5,8 @@ import 'package:pure_live/core/platform/glass_nav_bar.dart';
 import 'package:pure_live/core/source_check/source_check_result_store.dart';
 import 'package:pure_live/domains/live/presentation/widgets/room_card.dart';
 import 'package:pure_live/domains/live/presentation/widgets/source_check_status.dart';
+import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
+import 'package:pure_live/domains/live/presentation/popular/favorite_room_rail.dart';
 
 class PopularGridView extends StatefulWidget {
   final String tag;
@@ -25,6 +27,17 @@ class _PopularGridViewState extends State<PopularGridView> {
   void dispose() {
     _checkFilter.close();
     super.dispose();
+  }
+
+  Widget _buildFavoriteRail() {
+    return Obx(() {
+      final favorites = FavoriteRoomController.to;
+      return FavoriteRoomRail(
+        rooms: selectFavoriteRailRooms(favorites.favoriteRooms.v, favorites.hotAreasList, widget.tag),
+        title: i18n('favorites_title'),
+        onRoomTap: (room) => AppNavigator.toLiveRoomDetail(liveRoom: room),
+      );
+    });
   }
 
   Widget _buildFeaturedHeading(BuildContext context, LiveRoom room) {
@@ -94,13 +107,16 @@ class _PopularGridViewState extends State<PopularGridView> {
                 showScrollToTopBtn: SettingsService.to.page.showScrollToTopBtn.v,
                 pageSizeOptions: SettingsService.to.page.pageSizeOptions,
                 showPageSizeSelector: SettingsService.to.page.showPageSizeSelector.v,
-                emptyBuilder: (c) => AppStatusView(
-                  type: AppStatusType.empty,
-                  icon: RemixIcons.fire_fill,
-                  title: i18n("empty_live_title"),
-                  subtitle: i18n("empty_live_subtitle"),
-                  buttonText: i18n('refresh'),
-                  onButtonPressed: () => controller.refreshData(),
+                emptyBuilder: (c) => FavoriteRailEmptyState(
+                  rail: _buildFavoriteRail(),
+                  status: AppStatusView(
+                      type: AppStatusType.empty,
+                      icon: RemixIcons.fire_fill,
+                      title: i18n("empty_live_title"),
+                      subtitle: i18n("empty_live_subtitle"),
+                      buttonText: i18n('refresh'),
+                      onButtonPressed: () => controller.refreshData(),
+                  ),
                 ),
                 contentBuilder: (context, list, scrollController) {
                   // contentBuilder 在 LayoutBuilder 中执行，不属于 BasePageView 的 Obx
@@ -134,6 +150,7 @@ class _PopularGridViewState extends State<PopularGridView> {
                               ),
                             ),
                           ),
+                        SliverToBoxAdapter(child: _buildFavoriteRail()),
                         if (featuredCount > 0)
                           SliverPadding(
                             padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),

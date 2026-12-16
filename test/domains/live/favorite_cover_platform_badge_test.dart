@@ -10,8 +10,12 @@ import 'package:pure_live/core/config/font_settings_controller.dart';
 import 'package:pure_live/core/config/room_card_settings_controller.dart';
 import 'package:pure_live/core/config/settings_service.dart';
 import 'package:pure_live/core/models/live_room.dart';
+import 'package:pure_live/core/models/live_area.dart';
 import 'package:pure_live/core/storage/hive_pref_util.dart';
+import 'package:pure_live/core/widgets/app_status_view.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
+import 'package:pure_live/domains/live/presentation/popular/favorite_room_rail.dart';
+import 'package:pure_live/domains/live/presentation/areas/area_card.dart';
 import 'package:pure_live/domains/live/presentation/widgets/room_card.dart';
 import 'package:pure_live/get/get.dart';
 
@@ -91,5 +95,58 @@ void main() {
 
     expect(find.byKey(const ValueKey('room-card-cover-platform-badge')), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('首页空状态在父滚动容器中保留关注与真实刷新按钮', (tester) async {
+    _ensureControllers();
+    var refreshed = false;
+    final room = LiveRoom(platform: 'huya', roomId: '1', nick: '主播');
+    await tester.pumpWidget(GetMaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 500),
+        child: Center(child: FavoriteRailEmptyState(
+          rail: FavoriteRoomRail(rooms: [room], title: '关注', onRoomTap: (_) {}),
+          status: AppStatusView(
+            type: AppStatusType.empty,
+            title: '暂无直播',
+            subtitle: '请刷新',
+            buttonText: '刷新',
+            onButtonPressed: () => refreshed = true,
+          ),
+        )),
+      ),
+    ))));
+    await tester.pumpAndSettle();
+    expect(find.text('主播'), findsOneWidget);
+    await tester.ensureVisible(find.text('刷新'));
+    await tester.tap(find.text('刷新'));
+    expect(refreshed, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('分区卡片在双主题和大字体下适配固定网格高度', (tester) async {
+    for (final brightness in Brightness.values) {
+      for (final scale in [1.0, 1.5, 2.0, 3.0]) {
+        _ensureControllers();
+        await tester.pumpWidget(GetMaterialApp(
+          theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.green, brightness: brightness)),
+          home: MediaQuery(
+            data: MediaQueryData(size: const Size(320, 640), textScaler: TextScaler.linear(scale)),
+            child: Scaffold(body: Builder(builder: (context) => Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 140,
+                height: areaCardGridMainAxisExtent(context, 140),
+                child: AreaCard(category: LiveArea(platform: '', areaName: 'zxq-fixture', typeName: '分类')),
+              ),
+            ))),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        expect(find.text('zxq-fixture'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    }
   });
 }

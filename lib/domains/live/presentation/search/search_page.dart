@@ -51,7 +51,7 @@ class SearchPage extends GetView<pure_live.SearchController> {
           },
         ),
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(searchPlatformStripHeight),
+          preferredSize: Size.fromHeight(searchPlatformStripHeightFor(context)),
           child: Obx(
             () => SearchPlatformStrip(
               labels: [i18n('site_all'), ...controller.sites.map((site) => site.name)],

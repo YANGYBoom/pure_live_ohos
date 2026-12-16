@@ -714,6 +714,7 @@
   "recorder_task_already_running": "Task is already queued or running",
   "recorder_task_starting": "Task is starting, please wait...",
   "recorder_title": "Recorder",
+  "recorder_harmony_ffmpeg_unavailable": "FFmpeg recording and remuxing are not yet supported on HarmonyOS.",
   "recording": "Recording",
   "recording_mode_notice": "Streamer is offline, playing recorded stream",
   "recover_backup": "Recover",
