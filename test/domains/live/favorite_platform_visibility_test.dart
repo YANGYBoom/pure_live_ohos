@@ -34,6 +34,21 @@ void main() {
     expect(favoriteSiteIdsForRooms(rooms, <String>['douyu', 'bilibili']), <String>{'douyu', 'bilibili'});
   });
 
+  test('启动校验只跑显示中的平台，未显示的平台留到重新打开后再验', () {
+    final List<LiveRoom> rooms = <LiveRoom>[_room('douyu', '1'), _room('bilibili', '2'), _room('angel_stripchat', '3')];
+    expect(
+      favoriteStartupRefreshRooms(rooms, <String>['douyu', 'bilibili']).map((room) => room.roomId).toList(),
+      <String>['1', '2'],
+    );
+    expect(
+      favoriteStartupRefreshRooms(rooms, <String>[
+        'douyu',
+        'bilibili',
+      ], selectedPlatformId: 'bilibili').map((room) => room.roomId).toList(),
+      <String>['2'],
+    );
+  });
+
   test('一键置顶把平台移到最前面，其余顺序不变', () {
     expect(movePlatformIdToTop(<String>['douyu', 'huya', 'bilibili'], 'bilibili'), <String>[
       'bilibili',

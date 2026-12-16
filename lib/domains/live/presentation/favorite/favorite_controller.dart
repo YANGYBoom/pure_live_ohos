@@ -41,6 +41,24 @@ Set<String> favoriteSiteIdsForRooms(Iterable<LiveRoom> rooms, Iterable<String> s
       .toSet();
 }
 
+/// 启动时只校验当前显示中的平台：关掉显示的平台不参与这一轮请求，
+/// 用户重新打开后再按需补验。房间很多时这一轮也走已有的并发上限。
+List<LiveRoom> favoriteStartupRefreshRooms(
+  Iterable<LiveRoom> rooms,
+  Iterable<String> shownPlatformIds, {
+  String selectedPlatformId = '',
+}) {
+  final Set<String> shown = favoriteShownPlatformIds(shownPlatformIds);
+  final String selected = selectedPlatformId.trim().toLowerCase();
+  return rooms
+      .where((LiveRoom room) {
+        final String platform = room.normalizedPlatformId;
+        if (!shown.contains(platform)) return false;
+        return selected.isEmpty || selected == Sites.allSite || platform == selected;
+      })
+      .toList(growable: false);
+}
+
 class FavoriteController extends LocalReactivePageController<LiveRoom>
     with GetTickerProviderStateMixin, WidgetsBindingObserver {
   final TagManagementController tagController = Get.find<TagManagementController>();
@@ -70,6 +88,7 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
   Future<void>? _startupRefresh;
   Future<void>? _activeRoomRefresh;
   FavoriteVerificationPreview? _verificationPreview;
+  final Set<String> _verifiedRoomKeys = <String>{};
   final Map<String, DateTime> _refreshFailureCooldown = {};
   static const Duration _refreshFailureRetryAfter = Duration(minutes: 5);
   // Treat returning to the app as a fresh launch after a short debounce.  A
@@ -312,6 +331,7 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
     _selectionTransaction = false;
     currentPage = 1;
     applyLocalFilter(resyncSource: false);
+    _verifyPlatformIfNeeded(nextPlatformId);
   }
 
   void selectStatusIndex(int index) {
@@ -345,6 +365,22 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
     selectedTagId.value = tagId;
   }
 
+  /// 切到某个平台（或重新打开平台显示）时补验本会话还没校验过的房间。
+  /// 启动时只跑可见平台，其余保持 unknown，不再让昨天的开播状态冒充现状。
+  void _verifyPlatformIfNeeded(String platformId, {bool ignoreStartup = false}) {
+    if (isClosed || platformId.isEmpty || platformId == Sites.allSite) return;
+    if (!ignoreStartup && _startupRefresh != null) return;
+    final List<LiveRoom> pending = FavoriteRoomController.to.favoriteRooms.v
+        .where(
+          (LiveRoom room) =>
+              room.normalizedPlatformId == platformId && !_verifiedRoomKeys.contains(favoriteRoomIdentity(room)),
+        )
+        .toList(growable: false);
+    if (pending.isEmpty) return;
+    _verifiedRoomKeys.addAll(pending.map(favoriteRoomIdentity));
+    unawaited(_runRoomRefresh(pending, showLoading: false, emitFinish: false, invalidateUnverified: true));
+  }
+
   /// 「平台显示」开关变化后：选中的平台可能已被关掉，先校正标签索引再重算列表。
   void _handleShownPlatformsChanged() {
     final List<Site> sites = availableFavoriteSites;
@@ -361,6 +397,10 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
       _selectionTransaction = false;
     }
     applyLocalFilter();
+    // 平台重新打开后，之前跳过的房间要补验，不能一直是 unknown。
+    for (final Site site in sites) {
+      _verifyPlatformIfNeeded(site.id);
+    }
   }
 
   List<LiveRoom> getAllRooms() {
@@ -701,6 +741,15 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
 
   Future<void> _refreshPersistedRoomsOnStartupInternal() async {
     final persisted = List<LiveRoom>.from(FavoriteRoomController.to.favoriteRooms.v);
+    // 关掉显示的平台不参与启动校验；legacy 数据也不会在这里被旧状态覆盖。
+    final List<LiveRoom> toVerify = favoriteStartupRefreshRooms(
+      persisted,
+      FavoriteRoomController.to.hotAreasList,
+      selectedPlatformId: selectedPlatformId,
+    );
+    _verifiedRoomKeys
+      ..clear()
+      ..addAll(toVerify.map(favoriteRoomIdentity));
     _verificationPreview = buildFavoriteVerificationPreview(persisted);
     isVerifyingFavorites.value = true;
     if (persisted.isNotEmpty) {
@@ -714,13 +763,27 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
     }
     try {
       await _runRoomRefresh(
-        persisted,
+        toVerify,
         showLoading: true,
         emitFinish: false,
         markFullRefresh: true,
         invalidateUnverified: true,
         bypassFailureCooldown: true,
       );
+      // 本轮没校验的房间不能继续顶着上一次进程的「直播中」状态；等平台重新
+      // 打开或用户切过去时再按需补验（见 _verifyPlatformIfNeeded）。
+      if (!isClosed && toVerify.length != persisted.length) {
+        final Set<String> verified = _verifiedRoomKeys;
+        await FavoriteRoomController.to.mutateRoomsDurably((latest) {
+          return latest
+              .map(
+                (room) => verified.contains(favoriteRoomIdentity(room))
+                    ? room
+                    : room.copyWith(status: false, liveStatus: LiveStatus.unknown),
+              )
+              .toList(growable: false);
+        });
+      }
     } finally {
       _verificationPreview = null;
       // Also restores a useful offline/unknown view if a controller-level
@@ -729,6 +792,9 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
       if (!isClosed) {
         isVerifyingFavorites.value = false;
         applyLocalFilter();
+        for (final Site site in availableFavoriteSites) {
+          _verifyPlatformIfNeeded(site.id, ignoreStartup: true);
+        }
       }
     }
   }
