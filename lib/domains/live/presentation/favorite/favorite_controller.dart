@@ -26,6 +26,21 @@ bool isFavoriteRoomPlatformShown(LiveRoom room, Set<String> shownPlatformIds) {
   return shownPlatformIds.contains(platformId);
 }
 
+/// 只保留「平台显示」中打开的平台房间。关注数据本身不动，只是不参与展示。
+List<LiveRoom> roomsOnShownPlatforms(Iterable<LiveRoom> rooms, Iterable<String> shownPlatformIds) {
+  final Set<String> shown = favoriteShownPlatformIds(shownPlatformIds);
+  return rooms.where((LiveRoom room) => isFavoriteRoomPlatformShown(room, shown)).toList(growable: false);
+}
+
+/// 关注平台栏：已关显示的平台不占位；平台字段缺失的旧数据不误伤。
+Set<String> favoriteSiteIdsForRooms(Iterable<LiveRoom> rooms, Iterable<String> shownPlatformIds) {
+  final Set<String> shown = favoriteShownPlatformIds(shownPlatformIds);
+  return rooms
+      .map((LiveRoom room) => room.normalizedPlatformId)
+      .where((String id) => id.isNotEmpty && shown.contains(id))
+      .toSet();
+}
+
 class FavoriteController extends LocalReactivePageController<LiveRoom>
     with GetTickerProviderStateMixin, WidgetsBindingObserver {
   final TagManagementController tagController = Get.find<TagManagementController>();
@@ -83,7 +98,9 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
 
   List<Site> favoriteSitesForRooms(Iterable<LiveRoom> rooms) {
     final available = Sites().availableSites(containsAll: true);
-    final favoriteSiteIds = rooms.map((room) => room.normalizedPlatformId).where((siteId) => siteId.isNotEmpty).toSet();
+    // 这里必须读 hotAreasList：关注页的 Obx 依赖它，关掉平台后平台栏要立刻少一项。
+    final List<String> shownPlatformIds = FavoriteRoomController.to.hotAreasList;
+    final Set<String> favoriteSiteIds = favoriteSiteIdsForRooms(rooms, shownPlatformIds);
     return available
         .where((site) => site.id == Sites.allSite || favoriteSiteIds.contains(site.id.trim().toLowerCase()))
         .toList(growable: false);
@@ -351,10 +368,10 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
   }
 
   List<LiveRoom> getFilteredRoomsIgnoringLiveStatus() {
-    final Set<String> shownPlatforms = favoriteShownPlatformIds(FavoriteRoomController.to.hotAreasList);
-    final List<LiveRoom> source = FavoriteRoomController.to.favoriteRooms.v
-        .where((LiveRoom room) => isFavoriteRoomPlatformShown(room, shownPlatforms))
-        .toList();
+    final List<LiveRoom> source = roomsOnShownPlatforms(
+      FavoriteRoomController.to.favoriteRooms.v,
+      FavoriteRoomController.to.hotAreasList,
+    );
 
     final currentAvailableSites = availableFavoriteSites;
     if (tabSiteIndex.value < 0 || tabSiteIndex.value >= currentAvailableSites.length) {
@@ -409,7 +426,9 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
   }
 
   List<LiveRoom> filteredSyncedRoomsForSite(String siteId) {
-    List<LiveRoom> source = combinedRooms();
+    // 「全部」页和相邻平台页都走这里；必须再按平台显示过滤一次，否则关掉
+    // 显示的平台房间会从「全部」页或未刷新的相邻页里漏出来。
+    List<LiveRoom> source = roomsOnShownPlatforms(combinedRooms(), FavoriteRoomController.to.hotAreasList);
 
     if (siteId != Sites.allSite) {
       final normalizedSiteId = siteId.trim().toLowerCase();
@@ -435,10 +454,7 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
             2 => offlineRooms,
             _ => const <LiveRoom>[],
           };
-    final Set<String> shownPlatforms = favoriteShownPlatformIds(FavoriteRoomController.to.hotAreasList);
-    final Iterable<LiveRoom> visibleSource = source.where(
-      (LiveRoom room) => isFavoriteRoomPlatformShown(room, shownPlatforms),
-    );
+    final Iterable<LiveRoom> visibleSource = roomsOnShownPlatforms(source, FavoriteRoomController.to.hotAreasList);
     if (siteId == Sites.allSite) return visibleSource.length;
     final normalizedSite = siteId.trim().toLowerCase();
     return visibleSource.where((room) => room.platform?.trim().toLowerCase() == normalizedSite).length;
@@ -451,18 +467,24 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
       roomSnapshot ?? preview?.rooms ?? FavoriteRoomController.to.favoriteRooms.v,
     );
     _lastSyncedFavoriteSnapshot = _favoriteSnapshotSignature(roomsBase);
-    final Set<String> shownPlatforms = favoriteShownPlatformIds(FavoriteRoomController.to.hotAreasList);
-    bool shown(LiveRoom room) => isFavoriteRoomPlatformShown(room, shownPlatforms);
     // 被关掉显示的平台不参与关注列表展示（仍保留在关注数据里）。
-    final List<LiveRoom> visibleBase = roomsBase.where(shown).toList();
+    final List<String> shownPlatformIds = FavoriteRoomController.to.hotAreasList;
+    final List<LiveRoom> visibleBase = roomsOnShownPlatforms(roomsBase, shownPlatformIds);
+    final List<LiveRoom> previewOnline = preview == null
+        ? const <LiveRoom>[]
+        : roomsOnShownPlatforms(preview.onlineRooms, shownPlatformIds);
+    final List<LiveRoom> previewOffline = preview == null
+        ? const <LiveRoom>[]
+        : roomsOnShownPlatforms(preview.offlineRooms, shownPlatformIds);
+    final List<LiveRoom> previewReplay = preview == null
+        ? const <LiveRoom>[]
+        : roomsOnShownPlatforms(preview.replayRooms, shownPlatformIds);
     final nextOnline = preview != null
-        ? preview.onlineRooms.where(shown).toList()
+        ? previewOnline
         : visibleBase.where((r) => r.isLiveNow && r.isRecord == false).toList();
-    final nextOffline = preview != null
-        ? preview.offlineRooms.where(shown).toList()
-        : visibleBase.where((r) => !r.isPlayableNow).toList();
+    final nextOffline = preview != null ? previewOffline : visibleBase.where((r) => !r.isPlayableNow).toList();
     final nextReplay = preview != null
-        ? preview.replayRooms.where(shown).toList()
+        ? previewReplay
         : visibleBase.where((r) => r.effectiveLiveStatus == LiveStatus.replay).toList();
 
     final currentAvailableSites = favoriteSitesForRooms(roomsBase);

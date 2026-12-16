@@ -20,6 +20,11 @@ class FavoriteRoomController extends GetxController {
 
   final RxList<String> hotAreasList = hiveStringList('hotAreasList', Sites.supportSites.map((e) => e.id).toList());
 
+  /// 在「平台显示」里明确关掉的平台 id。只记录插件平台：内置平台不在启动扫描里，
+  /// 关掉后本来就不会自己回来；插件平台每次启动都会被 addRuntimeSites 重新补进
+  /// hotAreasList，必须独立记住「这是用户关掉的」，别再补回来。
+  final RxList<String> hiddenPlatformIds = hiveStringList('hiddenPlatformIds', <String>[]);
+
   final RxInt siteCatalogMigration = hiveInt('siteCatalogMigration', 0);
 
   final RxString preferPlatform = hiveString('preferPlatform', Sites.bilibiliSite);
@@ -141,24 +146,50 @@ class FavoriteRoomController extends GetxController {
 
     final preferred = preferPlatform.v.trim().toLowerCase();
 
-    preferPlatform.v =
-        Sites.isSupported(preferred) || preferred.startsWith('angel_') ? preferred : Sites.bilibiliSite;
+    preferPlatform.v = Sites.isSupported(preferred) || preferred.startsWith('angel_') ? preferred : Sites.bilibiliSite;
   }
 
   /// 补入启动后扫描到的插件平台，保留已保存的平台顺序和隐藏状态。
   void addRuntimeSites(Iterable<String> ids) {
     final List<String> updated = List<String>.from(hotAreasList);
     final Set<String> seen = updated.toSet();
+    final Set<String> hidden = hiddenPlatformIds.map((id) => id.trim().toLowerCase()).toSet();
     bool changed = false;
     for (final String rawId in ids) {
       final String id = rawId.trim().toLowerCase();
       if (id.isEmpty || !Sites.isSupported(id)) continue;
+      // 用户在「平台显示」里关掉的插件平台，重启后不能再冒出来。
+      if (hidden.contains(id)) continue;
       if (seen.add(id)) {
         updated.add(id);
         changed = true;
       }
     }
     if (changed) hotAreasList.assignAll(updated);
+  }
+
+  /// 「平台显示」开关：同时维护可见列表与显式隐藏记录。
+  void setPlatformShown(String id, {required bool shown}) {
+    final String normalized = id.trim().toLowerCase();
+    if (normalized.isEmpty) return;
+    final List<String> updated = List<String>.from(hotAreasList);
+    final int index = updated.indexOf(normalized);
+    if (shown) {
+      if (index < 0) updated.add(normalized);
+    } else if (index >= 0) {
+      updated.removeAt(index);
+    }
+    if (!_sameStrings(hotAreasList, updated)) hotAreasList.assignAll(updated);
+
+    final List<String> hidden = List<String>.from(hiddenPlatformIds);
+    final bool wasHidden = hidden.any((String item) => item.trim().toLowerCase() == normalized);
+    if (!shown && !wasHidden) {
+      hidden.add(normalized);
+      hiddenPlatformIds.assignAll(hidden);
+    } else if (shown && wasHidden) {
+      hidden.removeWhere((String item) => item.trim().toLowerCase() == normalized);
+      hiddenPlatformIds.assignAll(hidden);
+    }
   }
 
   void _normalizePreferredPlatform() {
@@ -532,6 +563,7 @@ class FavoriteRoomController extends GetxController {
       'shieldList': List<String>.from(shieldList),
       'blockedDanmakuUsers': List<String>.from(blockedDanmakuUsers),
       'hotAreasList': List<String>.from(hotAreasList),
+      'hiddenPlatformIds': List<String>.from(hiddenPlatformIds),
       'preferPlatform': preferPlatform.v,
       'favoriteRooms': favoriteRooms.v.map((e) => e.toJson()).toList(),
       'favoriteAreas': favoriteAreas.v.map((e) => e.toJson()).toList(),
@@ -545,6 +577,7 @@ class FavoriteRoomController extends GetxController {
         List<String>.from(json['blockedDanmakuUsers'] ?? const <String>[]),
       ),
       'hotAreasList': List<String>.from(json['hotAreasList'] ?? Sites.supportSites.map((e) => e.id).toList()),
+      'hiddenPlatformIds': List<String>.from(json['hiddenPlatformIds'] ?? const <String>[]),
       'preferPlatform': json['preferPlatform']?.toString().trim().toLowerCase() ?? Sites.bilibiliSite,
       'favoriteRooms': BackupMigrationUtil.parseObjectList(json['favoriteRooms'], LiveRoom.fromJson, strict: true),
       'favoriteAreas': BackupMigrationUtil.parseObjectList(json['favoriteAreas'], LiveArea.fromJson, strict: true),
@@ -589,6 +622,7 @@ class FavoriteRoomController extends GetxController {
     shieldList.assignAll(parsed['shieldList']);
     blockedDanmakuUsers.assignAll(parsed['blockedDanmakuUsers']);
     hotAreasList.assignAll(parsed['hotAreasList']);
+    hiddenPlatformIds.assignAll(parsed['hiddenPlatformIds']);
     preferPlatform.v = parsed['preferPlatform'];
     favoriteRooms.v = parsed['favoriteRooms'];
     favoriteAreas.v = parsed['favoriteAreas'];
@@ -606,6 +640,7 @@ class FavoriteRoomController extends GetxController {
         List<String>.from(favorite['blockedDanmakuUsers'] ?? const <String>[]),
       ),
       'hotAreasList': List<String>.from(favorite['hotAreasList'] ?? Sites.supportSites.map((e) => e.id).toList()),
+      'hiddenPlatformIds': List<String>.from(favorite['hiddenPlatformIds'] ?? const <String>[]),
       'preferPlatform': favorite['preferPlatform'] ?? Sites.bilibiliSite,
       'favoriteRooms': BackupMigrationUtil.parseObjectList(
         favorite['favoriteRooms'],

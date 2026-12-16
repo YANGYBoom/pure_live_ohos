@@ -21,8 +21,25 @@ void main() {
     expect(isFavoriteRoomPlatformShown(room, favoriteShownPlatformIds(<String>['douyu', 'bilibili'])), isTrue);
   });
 
+  test('已关显示平台的房间在合并页与相邻平台页都被过滤', () {
+    final List<LiveRoom> rooms = <LiveRoom>[_room('douyu', '1'), _room('bilibili', '2'), _room('angel_stripchat', '3')];
+    final List<String> shown = <String>['douyu', 'angel_stripchat'];
+    expect(roomsOnShownPlatforms(rooms, shown).map((room) => room.roomId).toList(), <String>['1', '3']);
+    expect(roomsOnShownPlatforms(rooms, shown).where((room) => room.normalizedPlatformId == 'bilibili'), isEmpty);
+  });
+
+  test('关注平台栏只包含已显示平台，空的「全部」页仍然存在', () {
+    final List<LiveRoom> rooms = <LiveRoom>[_room('douyu', '1'), _room('bilibili', '2')];
+    expect(favoriteSiteIdsForRooms(rooms, <String>['douyu']), <String>{'douyu'});
+    expect(favoriteSiteIdsForRooms(rooms, <String>['douyu', 'bilibili']), <String>{'douyu', 'bilibili'});
+  });
+
   test('一键置顶把平台移到最前面，其余顺序不变', () {
-    expect(movePlatformIdToTop(<String>['douyu', 'huya', 'bilibili'], 'bilibili'), <String>['bilibili', 'douyu', 'huya']);
+    expect(movePlatformIdToTop(<String>['douyu', 'huya', 'bilibili'], 'bilibili'), <String>[
+      'bilibili',
+      'douyu',
+      'huya',
+    ]);
     expect(movePlatformIdToTop(<String>['douyu', 'huya'], 'douyu'), <String>['douyu', 'huya']);
     expect(movePlatformIdToTop(<String>['douyu', 'huya'], 'missing'), <String>['douyu', 'huya']);
   });

@@ -34,18 +34,17 @@ class HotAreasController extends GetxController {
 
   void onChanged(String id, bool value) {
     List<String> currentList = List.from(FavoriteRoomController.to.hotAreasList.v);
-    if (value) {
-      if (!currentList.contains(id)) {
-        currentList.add(id);
-      }
-    } else {
+    if (!value) {
       if (!currentList.contains(id)) return;
       if (currentList.length <= 1) {
         ToastUtil.show(i18n('at_least_one_platform_required'));
         return;
       }
-      currentList.remove(id);
     }
+    // 同时记录显式隐藏：插件平台启动时会被扫描器重新补进 hotAreasList，
+    // 没有这条记录，关掉的插件平台重启后又会出现。
+    FavoriteRoomController.to.setPlatformShown(id, shown: value);
+    currentList = List<String>.from(FavoriteRoomController.to.hotAreasList.v);
 
     final currentPreference = FavoriteRoomController.to.preferPlatform.v;
     if (currentList.isNotEmpty && !currentList.contains(currentPreference)) {
