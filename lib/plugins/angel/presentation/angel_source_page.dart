@@ -5,6 +5,7 @@ import 'package:pure_live/plugins/angel/install/plugin_sources.dart';
 import 'package:pure_live/plugins/angel/install/recommended_sources.dart';
 import 'package:pure_live/plugins/angel/model/remote_source.dart';
 import 'package:pure_live/plugins/angel/runtime/angel_plugin_runtime.dart';
+import 'package:pure_live/plugins/angel/site/plugin_brand_icon.dart';
 import 'package:pure_live/plugins/angel/site/plugin_site_catalog.dart';
 
 /// 从在线插件源安装：支持官方站点生成的 `…/s/<key>.json` 安装源、`angellive://`
@@ -77,7 +78,7 @@ class _AngelSourcePageState extends State<AngelSourcePage> {
           context.buildModernCard(<Widget>[
             for (final AngelRecommendedSource source in AngelRecommendedSources.all)
               ListTile(
-                leading: const Icon(Icons.recommend_outlined),
+                leading: _brandIcon(angelPluginBrandIconForText('${source.label} ${source.url}')),
                 title: Text(source.label),
                 subtitle: Text(source.url, maxLines: 1),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -133,6 +134,17 @@ class _AngelSourcePageState extends State<AngelSourcePage> {
     );
   }
 
+  /// 推荐源 / 插件条目的图标：能识别出插件就用内置品牌图标，否则退回通用图标。
+  Widget _brandIcon(String? asset, {double size = 28}) {
+    if (asset == null) {
+      return Icon(Icons.recommend_outlined, size: size);
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.24),
+      child: Image.asset(asset, width: size, height: size, filterQuality: FilterQuality.medium),
+    );
+  }
+
   Widget _buildPluginTile(AngelRemotePlugin plugin) {
     final AngelPluginSiteHandle? handle = AngelPluginCatalog.instance.handleFor('angel_${plugin.pluginId}');
     final String installed = handle?.plugin.version ?? '';
@@ -161,11 +173,15 @@ class _AngelSourcePageState extends State<AngelSourcePage> {
         child: Text(upToDate ? i18n('angel_plugin_source_installed') : i18n('angel_plugin_source_install')),
       );
     }
+    final String? brandAsset = angelPluginBrandIcon(plugin.pluginId) ?? angelPluginBrandIconForText(plugin.displayName);
+    final Widget leading = brandAsset != null
+        ? _brandIcon(brandAsset, size: 40)
+        : CircleAvatar(
+            backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: Text(plugin.displayName.characters.first.toUpperCase()),
+          );
     return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: Text(plugin.displayName.characters.first.toUpperCase()),
-      ),
+      leading: leading,
       title: Text(plugin.displayName),
       subtitle: Text(subtitle.toString(), maxLines: 2),
       trailing: trailing,

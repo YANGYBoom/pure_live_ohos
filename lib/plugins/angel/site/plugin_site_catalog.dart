@@ -2,6 +2,7 @@ import 'package:pure_live/shared/platforms/live_site.dart';
 
 // 模块内部相对导入。
 import '../model/loaded_plugin.dart';
+import 'plugin_brand_icon.dart';
 import 'plugin_live_site.dart';
 
 /// 已经装好、可以出现在平台列表里的一个插件。
@@ -36,8 +37,9 @@ class AngelPluginSiteHandle {
   }
 
   /// 插件包里自带图标（assets/live_card_*.png 等）。`PlatformLogoAsset` 同时
-  /// 支持 assets 与绝对文件路径，所以这里直接给文件路径；缺图标时退回内置占位图。
-  String get logoAsset => plugin.iconPath() ?? 'assets/images/logo.png';
+  /// 支持 assets 与绝对文件路径，所以这里直接给文件路径；插件没带图标时用
+  /// 按插件 id 内置的品牌图标，最后才退回应用默认图标。
+  String get logoAsset => plugin.iconPath() ?? angelPluginBrandIcon(plugin.pluginId) ?? 'assets/images/logo.png';
 
   /// 一个插件只保留一个站点实例，让播放信息缓存和会话状态不被界面重绘清掉。
   late final AngelPluginLiveSite liveSite = AngelPluginLiveSite(

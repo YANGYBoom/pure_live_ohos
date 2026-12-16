@@ -4,6 +4,7 @@ import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/platform/app_path_manager.dart';
 import 'package:pure_live/core/platform/import_file_picker.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
+import 'package:pure_live/domains/live/presentation/widgets/platform_tab.dart';
 import 'package:pure_live/plugins/angel/install/plugin_credentials.dart';
 import 'package:pure_live/plugins/angel/install/plugin_settings.dart';
 import 'package:pure_live/plugins/angel/model/plugin_manifest.dart';
@@ -389,18 +390,7 @@ class _PluginTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String icon = handle.logoAsset;
-    final bool fromFile = icon.startsWith('/') || icon.startsWith('file:');
-    final Widget leading = fromFile
-        ? Image.file(
-            File(icon.startsWith('file:') ? Uri.parse(icon).toFilePath() : icon),
-            width: 40,
-            height: 40,
-            filterQuality: FilterQuality.low,
-            errorBuilder: (BuildContext context, Object error, StackTrace? stackTrace) =>
-                const Icon(Icons.live_tv_rounded),
-          )
-        : const Icon(Icons.live_tv_rounded);
+    final Widget leading = PlatformLogoAsset(asset: handle.logoAsset, size: 40);
     final bool canLogin = handle.plugin.manifest.loginFlow != null || handle.plugin.manifest.loginChallenge != null;
     final bool loggedIn = AngelPluginCredentialStore.cookieFor(handle.plugin.pluginId).isNotEmpty;
     final bool pinned = AngelPluginSettings.pinnedVersion(handle.plugin.pluginId) != null;
