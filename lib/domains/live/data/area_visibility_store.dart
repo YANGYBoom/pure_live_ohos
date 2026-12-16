@@ -54,6 +54,20 @@ class AreaVisibilityStore {
     return !hiddenFor(platformId).contains(key);
   }
 
+  /// 平台是否已通过「关闭所有分区」进入整体隐藏状态。
+  bool hasHideAllMarker(String platformId) => _hideAllEnabled(platformId);
+
+  /// 平台的所有分区当前是否都不可见。
+  ///
+  /// 房间列表（推荐、热门等）拿不到分区 id，无法逐条判断；但只要整个平台
+  /// 的分区都被关掉了，就按平台隐藏处理，别再从别的入口把这批房间露出来。
+  bool isPlatformAreasAllHidden(String platformId) {
+    final String id = platformId.trim().toLowerCase();
+    if (id.isEmpty) return false;
+    if (_hideAllEnabled(id)) return _allowedFor(id).isEmpty;
+    return false;
+  }
+
   Future<void> setHidden(String platformId, String key, {required bool hidden}) async {
     final String id = platformId.trim().toLowerCase();
     if (id.isEmpty) return;

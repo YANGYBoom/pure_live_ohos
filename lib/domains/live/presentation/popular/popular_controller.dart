@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:pure_live/core/index.dart';
+import 'package:pure_live/domains/live/data/area_visibility_store.dart';
 import 'package:pure_live/domains/live/presentation/popular/popular_grid_controller.dart';
 import 'package:pure_live/domains/live/presentation/pagination/live_directory_controller.dart';
 import 'package:pure_live/shared/platforms/live_directory.dart';
@@ -20,6 +21,7 @@ class PopularController extends GetxController with GetTickerProviderStateMixin 
   Worker? _hotAreasWorker;
   Worker? _audienceModeWorker;
   Worker? _audiencePlatformsWorker;
+  Timer? _areaVisibilityTimer;
 
   @override
   void onInit() {
@@ -33,6 +35,22 @@ class PopularController extends GetxController with GetTickerProviderStateMixin 
     }, time: const Duration(milliseconds: 150));
     _audienceModeWorker = ever(SettingsService.to.app.preferRealOnlineCounts, (_) => _scheduleAudienceRefresh());
     _audiencePlatformsWorker = ever(SettingsService.to.app.realOnlinePlatforms, (_) => _scheduleAudienceRefresh());
+    // 分区显隐变化后旧的推荐结果还缓存在各平台 controller 里，必须丢掉重拉。
+    AreaVisibilityStore.instance.revision.addListener(_onAreaVisibilityChanged);
+  }
+
+  void _onAreaVisibilityChanged() {
+    if (_isClosing) return;
+    _areaVisibilityTimer?.cancel();
+    _areaVisibilityTimer = Timer(const Duration(milliseconds: 160), () {
+      if (_isClosing) return;
+      for (final Site site in sites) {
+        if (Get.isRegistered<BasePageScrollAndStateBone<LiveRoom>>(tag: site.id)) {
+          Get.delete<BasePageScrollAndStateBone<LiveRoom>>(tag: site.id);
+        }
+      }
+      _initTabController(isFirstLoad: false);
+    });
   }
 
   void initControllers(List<Site> sites) {
@@ -50,7 +68,7 @@ class PopularController extends GetxController with GetTickerProviderStateMixin 
             return LiveDirectoryController(
               directory: directory as LiveSiteDirectoryPager,
               transform: (rooms) => rankPopularRoomsByAudience(
-                rooms,
+                visibleRoomsForAreaSettings(site.id, rooms),
                 preferRealOnline: SettingsService.to.app.preferRealOnlineCounts.v,
                 realOnlinePlatforms: SettingsService.to.app.realOnlinePlatforms,
               ),
@@ -117,6 +135,8 @@ class PopularController extends GetxController with GetTickerProviderStateMixin 
     _settledTabLoadTimer?.cancel();
     _adjacentWarmTimer?.cancel();
     _audienceRefreshTimer?.cancel();
+    _areaVisibilityTimer?.cancel();
+    AreaVisibilityStore.instance.revision.removeListener(_onAreaVisibilityChanged);
     _hotAreasWorker?.dispose();
     _audienceModeWorker?.dispose();
     _audiencePlatformsWorker?.dispose();

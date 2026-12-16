@@ -3,7 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:pure_live/core/storage/hive_pref_util.dart';
+import 'package:pure_live/core/models/live_room.dart';
 import 'package:pure_live/domains/live/data/area_visibility_store.dart';
+import 'package:pure_live/domains/live/presentation/popular/popular_grid_controller.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -91,5 +93,23 @@ void main() {
 
     await store.reconcile('huya', <String>['huya|a', 'huya|b']);
     expect(store.hiddenFor('huya'), isEmpty);
+  });
+
+  test('整体关闭分区后，推荐列表不再露出该平台房间', () async {
+    final List<LiveRoom> rooms = <LiveRoom>[
+      LiveRoom(roomId: '1', platform: 'angel_stripchat', title: 'a'),
+      LiveRoom(roomId: '2', platform: 'bilibili', title: 'b'),
+    ];
+    expect(store.isPlatformAreasAllHidden('angel_stripchat'), isFalse);
+    expect(visibleRoomsForAreaSettings('angel_stripchat', rooms), hasLength(2));
+
+    await store.hideAll('angel_stripchat', <String>['angel_stripchat|girls']);
+    expect(store.isPlatformAreasAllHidden('angel_stripchat'), isTrue);
+    expect(visibleRoomsForAreaSettings('angel_stripchat', rooms).map((room) => room.roomId), <String>['2']);
+
+    await store.setHidden('angel_stripchat', 'angel_stripchat|girls', hidden: false);
+    expect(store.isPlatformAreasAllHidden('angel_stripchat'), isFalse);
+    expect(visibleRoomsForAreaSettings('angel_stripchat', rooms), hasLength(2));
+    await store.showAll('angel_stripchat');
   });
 }

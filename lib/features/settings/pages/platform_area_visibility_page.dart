@@ -206,9 +206,7 @@ class _PlatformAreaVisibilityPageState extends State<PlatformAreaVisibilityPage>
     final bool searching = _query.isNotEmpty;
     // 搜索时只展示有命中的平台；目录还没拉完的展示加载中。
     final List<Site> visibleSites = searching
-        ? sites
-              .where((Site site) => _searchMatches(site).isNotEmpty || _loading[site.id] == true)
-              .toList()
+        ? sites.where((Site site) => _searchMatches(site).isNotEmpty || _loading[site.id] == true).toList()
         : sites;
     final bool anyLoading = searching && sites.any((Site site) => _loading[site.id] == true);
     return Scaffold(
@@ -268,10 +266,7 @@ class _PlatformAreaVisibilityPageState extends State<PlatformAreaVisibilityPage>
                 ),
           filled: true,
           fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
-          ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         ),
       ),
@@ -411,7 +406,8 @@ class _PlatformAreaVisibilityPageState extends State<PlatformAreaVisibilityPage>
                       ],
                     ),
                   ),
-                for (final LiveArea area in sortAreasVisibleFirst(matched, hiddenKeys)) _buildAreaRow(platformId, area),
+                for (final LiveArea area in sortAreasVisibleFirst(matched, hiddenKeys))
+                  _buildAreaRow(platformId, area, allAreas: areas),
               ],
             ],
           ],
@@ -420,7 +416,7 @@ class _PlatformAreaVisibilityPageState extends State<PlatformAreaVisibilityPage>
     );
   }
 
-  Widget _buildAreaRow(String platformId, LiveArea area) {
+  Widget _buildAreaRow(String platformId, LiveArea area, {required List<LiveArea> allAreas}) {
     final String? key = area.identityKey;
     if (key == null) return const SizedBox.shrink();
     final bool visible = !AreaVisibilityStore.instance.hiddenFor(platformId).contains(key);
@@ -444,7 +440,19 @@ class _PlatformAreaVisibilityPageState extends State<PlatformAreaVisibilityPage>
               overflow: TextOverflow.ellipsis,
             ),
       onChanged: (bool value) async {
-        await AreaVisibilityStore.instance.setHidden(platformId, key, hidden: !value);
+        final AreaVisibilityStore store = AreaVisibilityStore.instance;
+        await store.setHidden(platformId, key, hidden: !value);
+        // 逐个关到最后一项时也记为「整体关闭」，推荐/热门等入口据此停止露出
+        // 该平台房间；否则这些入口拿不到分区 id，没法判断房间属于哪个分区。
+        if (!store.hasHideAllMarker(platformId)) {
+          final Set<String> hiddenKeys = store.hiddenFor(platformId);
+          final Iterable<String> keys = allAreas
+              .map((LiveArea area) => area.identityKey ?? '')
+              .where((String item) => item.isNotEmpty);
+          if (keys.isNotEmpty && keys.every(hiddenKeys.contains)) {
+            await store.hideAll(platformId, keys);
+          }
+        }
         if (mounted) setState(() {});
       },
     );

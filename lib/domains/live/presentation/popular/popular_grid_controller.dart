@@ -1,5 +1,16 @@
 import 'package:pure_live/core/index.dart';
+import 'package:pure_live/domains/live/data/area_visibility_store.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
+
+/// 平台的分区被整体关掉后，推荐/热门等入口也不再返回该平台房间。
+/// 房间数据本身不带分区 id，无法逐条过滤；「关闭所有分区」覆盖的是整个平台。
+List<LiveRoom> visibleRoomsForAreaSettings(String platformId, Iterable<LiveRoom> rooms) {
+  if (!AreaVisibilityStore.instance.isPlatformAreasAllHidden(platformId)) {
+    return rooms.toList(growable: false);
+  }
+  final String hiddenId = platformId.trim().toLowerCase();
+  return rooms.where((LiveRoom room) => room.normalizedPlatformId != hiddenId).toList(growable: false);
+}
 
 /// Applies the same audience policy used by favourites, search and room
 /// pickers to a platform's popular list. Server recommendation order is still
@@ -50,13 +61,13 @@ class PopularLocalReactiveController extends LocalReactivePageController<LiveRoo
     if (isClosed) return [];
     final rooms = await site.liveSite.getRecommendRooms(page: 1, pageSize: pageSize.value);
     if (isClosed) return [];
-    return site.id == Sites.iptvSite ? rooms : _rankForCurrentSettings(rooms);
+    return site.id == Sites.iptvSite ? rooms : _rankForCurrentSettings(visibleRoomsForAreaSettings(site.id, rooms));
   }
 
   Future<List<LiveRoom>> refreshNetworkStatus(List<LiveRoom> currentPool, int page, int pageSize) async {
     try {
       final rooms = await site.liveSite.getRecommendRooms(page: page, pageSize: pageSize);
-      return site.id == Sites.iptvSite ? rooms : _rankForCurrentSettings(rooms);
+      return site.id == Sites.iptvSite ? rooms : _rankForCurrentSettings(visibleRoomsForAreaSettings(site.id, rooms));
     } catch (e) {
       if (e.toString().contains("NoSuchMethodError") && e.toString().contains("'[]'")) {
         throw Exception("loginRequired");
@@ -75,7 +86,7 @@ class PopularServerAllController extends ServerAllPageController<LiveRoom> {
     if (isClosed) return [];
     final rooms = await site.liveSite.getRecommendRooms(page: currentPage, pageSize: pageSize.value);
     if (isClosed) return [];
-    return _rankForCurrentSettings(rooms);
+    return _rankForCurrentSettings(visibleRoomsForAreaSettings(site.id, rooms));
   }
 }
 
@@ -89,7 +100,7 @@ class PopularServerFixedController extends ServerFixedPageController<LiveRoom> {
     if (isClosed) return [];
     final rooms = await site.liveSite.getRecommendRooms(page: bigPage, pageSize: fixedSize);
     if (isClosed) return [];
-    return _rankForCurrentSettings(rooms);
+    return _rankForCurrentSettings(visibleRoomsForAreaSettings(site.id, rooms));
   }
 }
 
@@ -102,6 +113,6 @@ class PopularServerRemoteController extends ServerRemotePageController<LiveRoom>
     if (isClosed) return [];
     final rooms = await site.liveSite.getRecommendRooms(page: page, pageSize: pageSize);
     if (isClosed) return [];
-    return _rankForCurrentSettings(rooms);
+    return _rankForCurrentSettings(visibleRoomsForAreaSettings(site.id, rooms));
   }
 }
