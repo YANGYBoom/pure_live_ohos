@@ -28,6 +28,18 @@ List<LiveArea> sortAreasVisibleFirst(List<LiveArea> areas, Set<String> hiddenKey
 /// 平台列表与分区页用的是同一份 `Sites().availableSites()`，所以用户看到的
 /// 顺序、平台名、插件平台都和分区页一致；分区是展开时才去拉的，避免进页面
 /// 就把所有平台的插件目录都请求一遍。
+class _AreaCacheEntry {
+  const _AreaCacheEntry(this.areas, this.loadedAt);
+
+  final List<LiveArea> areas;
+  final DateTime loadedAt;
+}
+
+/// 平台目录直到下一次进页面通常不变；跨页面保留一份短 TTL 缓存，
+/// 二次进入分区管理不必把 10+ 个平台的目录重新拉一遍。
+final Map<String, _AreaCacheEntry> _areaCache = <String, _AreaCacheEntry>{};
+const Duration _areaCacheTtl = Duration(minutes: 5);
+
 class PlatformAreaVisibilityPage extends StatefulWidget {
   const PlatformAreaVisibilityPage({super.key});
 
@@ -39,14 +51,17 @@ class _PlatformAreaVisibilityPageState extends State<PlatformAreaVisibilityPage>
   late final List<Site> _sites = Sites().availableSites();
   final Map<String, List<LiveArea>> _areas = <String, List<LiveArea>>{};
   final Map<String, bool> _loading = <String, bool>{};
+  final Map<String, Future<void>> _loads = <String, Future<void>>{};
   final Set<String> _expanded = <String>{};
   final Set<String> _loadFailed = <String>{};
   final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
   String _query = '';
   bool _bulkBusy = false;
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -54,13 +69,15 @@ class _PlatformAreaVisibilityPageState extends State<PlatformAreaVisibilityPage>
   void _onQueryChanged(String value) {
     final String next = value.trim().toLowerCase();
     if (next == _query) return;
+    _searchDebounce?.cancel();
     setState(() => _query = next);
-    if (next.isNotEmpty) {
-      // 搜索要跨平台匹配：把还没拉过的平台目录一并补上。
-      for (final Site site in _sites) {
-        unawaited(_load(site));
-      }
-    }
+    if (next.isEmpty) return;
+    // 搜索要跨平台匹配：把还没拉过的平台目录一并补上。输入时防抖，避免每个
+    // 字符都触发一轮并发请求；并发上限由 _loadSites 控制。
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted || _query.isEmpty) return;
+      unawaited(_loadSites(_sites));
+    });
   }
 
   bool _areaMatches(LiveArea area, String query) {
@@ -78,10 +95,26 @@ class _PlatformAreaVisibilityPageState extends State<PlatformAreaVisibilityPage>
     return areas.where((LiveArea area) => _areaMatches(area, _query)).toList();
   }
 
-  Future<void> _load(Site site, {bool force = false}) async {
-    if (_loading[site.id] == true) return;
-    if (!force && _areas.containsKey(site.id) && !_loadFailed.contains(site.id)) return;
-    setState(() => _loading[site.id] = true);
+  /// 同一平台同时只跑一个请求；调用方 await 到的是同一个 Future。
+  Future<void> _load(Site site, {bool force = false}) {
+    final Future<void>? inFlight = _loads[site.id];
+    if (inFlight != null) return inFlight;
+    if (!force && !_loadFailed.contains(site.id)) {
+      final _AreaCacheEntry? cached = _areaCache[site.id];
+      if (cached != null && DateTime.now().difference(cached.loadedAt) < _areaCacheTtl) {
+        _areas.putIfAbsent(site.id, () => cached.areas);
+        return Future<void>.value();
+      }
+    }
+    final Future<void> future = _fetchAreas(site).whenComplete(() {
+      _loads.remove(site.id);
+    });
+    _loads[site.id] = future;
+    return future;
+  }
+
+  Future<void> _fetchAreas(Site site) async {
+    if (mounted) setState(() => _loading[site.id] = true);
     List<LiveArea> areas = <LiveArea>[];
     bool failed = false;
     try {
@@ -106,6 +139,9 @@ class _PlatformAreaVisibilityPageState extends State<PlatformAreaVisibilityPage>
       areas = <LiveArea>[];
       failed = true;
     }
+    if (!failed) {
+      _areaCache[site.id] = _AreaCacheEntry(areas, DateTime.now());
+    }
     if (!mounted) return;
     setState(() {
       _areas[site.id] = areas;
@@ -118,13 +154,31 @@ class _PlatformAreaVisibilityPageState extends State<PlatformAreaVisibilityPage>
     });
   }
 
+  /// 有限并发拉目录：一键关闭/搜索时不再同时打十几个平台接口。
+  Future<void> _loadSites(Iterable<Site> sites, {bool force = false, int limit = 3}) async {
+    final List<Site> queue = sites.toList();
+    final int workers = limit.clamp(1, queue.isEmpty ? 1 : queue.length);
+    await Future.wait<List<void>>(
+      List.generate(workers, (_) async {
+        final List<void> results = <void>[];
+        while (queue.isNotEmpty) {
+          results.add(await _load(queue.removeAt(0), force: force));
+        }
+        return results;
+      }),
+    );
+  }
+
   /// 一键关闭所有平台的全部分区：先补齐还没加载（或之前加载失败）的目录，
   /// 再按各平台当前分区列表整体写入隐藏配置。
   Future<void> _hideAllAreas() async {
     if (_bulkBusy) return;
     setState(() => _bulkBusy = true);
     try {
-      await Future.wait(_sites.map((Site site) => _load(site, force: _loadFailed.contains(site.id))));
+      // 之前只有失败的平台才强制重拉；这里把并发压到 3，避免一次性打满接口。
+      final Iterable<Site> retry = _sites.where((Site site) => _loadFailed.contains(site.id));
+      await _loadSites(_sites);
+      await _loadSites(retry, force: true);
       int hidden = 0;
       bool skipped = false;
       for (final Site site in _sites) {
