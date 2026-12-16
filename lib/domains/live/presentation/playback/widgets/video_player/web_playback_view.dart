@@ -43,6 +43,16 @@ class _WebPlaybackViewState extends State<WebPlaybackView> {
   @override
   void dispose() {
     _autoplayRetry?.cancel();
+    final InAppWebViewController? controller = _webView;
+    if (controller != null) {
+      unawaited(() async {
+        try {
+          await controller.evaluateJavascript(source: 'window.__plStop && window.__plStop();');
+        } on Object {
+          // 页面已经销毁时 JS 上下文没了，定时器也跟着没了，忽略即可。
+        }
+      }());
+    }
     super.dispose();
   }
 
@@ -213,10 +223,34 @@ const String _bootstrapScript =
     '\n'
     '(function () {'
     '  var tries = 0;'
-    '  var timer = setInterval(function () {'
+    '  var fastTimer = null;'
+    '  var slowTimer = null;'
+    '  var reportTimer = null;'
+    '  var reportStopped = false;'
+    '  function stopAutoplay() {'
+    '    if (fastTimer) clearInterval(fastTimer);'
+    '    if (slowTimer) clearInterval(slowTimer);'
+    '    fastTimer = null;'
+    '    slowTimer = null;'
+    '  }'
+    '  function attempt() {'
     '    tries += 1;'
-    '    if (tries > 160) { clearInterval(timer); return; }'
-    '    try { window.__plWebPlay && window.__plWebPlay(); } catch (error) {}'
+    '    var result = "";'
+    '    try { result = window.__plWebPlay && window.__plWebPlay(); } catch (error) {}'
+    '    /* 进房成功、已点掉封面或撞上验证后都不再高频轮询；后两种要用户操作，'
+    '       再点只会让页面重复进房。 */'
+    '    if (result === "playing" || result === "waiting" || result === "verify") stopAutoplay();'
+    '  }'
+    '  fastTimer = setInterval(function () {'
+    '    attempt();'
+    '    if (fastTimer && tries >= 24) {'
+    '      clearInterval(fastTimer);'
+    '      fastTimer = null;'
+    '      slowTimer = setInterval(function () {'
+    '        attempt();'
+    '        if (slowTimer && tries >= 64) { clearInterval(slowTimer); slowTimer = null; }'
+    '      }, 800);'
+    '    }'
     '  }, 120);'
     '  function captchaVisible() {'
     '    var layer = document.querySelector("'
@@ -245,8 +279,12 @@ const String _bootstrapScript =
     '  }'
     '  var reported = "";'
     '  var coverSince = 0;'
-    '  setInterval(function () {'
-    '    if (!window.flutter_inappwebview) return;'
+    '  function report() {'
+    '    if (reportStopped) return;'
+    '    if (!window.flutter_inappwebview) {'
+    '      reportTimer = setTimeout(report, 1200);'
+    '      return;'
+    '    }'
     '    var state = "ok";'
     '    if (captchaVisible()) state = "verify";'
     '    else if (playing()) state = "playing";'
@@ -258,10 +296,21 @@ const String _bootstrapScript =
     '    } else {'
     '      coverSince = 0;'
     '    }'
-    '    if (state === reported) return;'
-    '    reported = state;'
-    '    try { window.flutter_inappwebview.callHandler("plWebState", state); } catch (error) {}'
-    '  }, 1200);'
+    '    if (state !== reported) {'
+    '      reported = state;'
+    '      try { window.flutter_inappwebview.callHandler("plWebState", state); } catch (error) {}'
+    '    }'
+    '    /* 稳定播放后把巡检降到 4 秒一次；状态没变时不再频繁查 DOM。 */'
+    '    reportTimer = setTimeout(report, state === "playing" ? 4000 : 1200);'
+    '  }'
+    '  reportTimer = setTimeout(report, 1200);'
+    '  /* WebView 销毁前由 Dart 调用，避免页面存活期间留下了两个常驻定时器。 */'
+    '  window.__plStop = function () {'
+    '    reportStopped = true;'
+    '    stopAutoplay();'
+    '    if (reportTimer) clearTimeout(reportTimer);'
+    '    reportTimer = null;'
+    '  };'
     '})();';
 
 /// Dart 侧的兜底调用（网页内轮询已覆盖大部分场景）。
@@ -280,7 +329,7 @@ window.__plWebPlay = function () {
   // 网页底部的「说点什么…」输入框和礼物按钮在纯观看场景里只会挡住画面/误触，
   // 整条 tag_box 一起隐藏（两者是同一个横向条）；say_box_wrap 是浮在画面上的
   // 聊天/送礼弹幕列表；recommend + live_room_wrap 是页面底部的「为您推荐」区块。
-  if (!document.getElementById('pure-live-clean')) {
+  if (!document.getElementById('pure-live-clean') && !window.__plStylesApplied) {
     var style = document.createElement('style');
     style.id = 'pure-live-clean';
     style.textContent =
@@ -303,6 +352,10 @@ window.__plWebPlay = function () {
       // object-fit，交给下面的 fitMedia() 按画面比例算尺寸。
       '.livebox video{object-fit:cover!important;width:100%!important;height:100%!important;}';
     (document.head || document.documentElement).appendChild(style);
+    window.__plStylesApplied = true;
+    /* 画布尺寸只随容器/窗口变化，事件驱动比重算每一轮轮询便宜。 */
+    window.addEventListener('resize', fitMedia);
+    document.addEventListener('loadedmetadata', fitMedia, true);
   }
   function videos() {
     /* 只处理播放器区域内的视频。页面外层还有一个背景视频 #bgVideoId（在 .live-wrap
@@ -327,6 +380,10 @@ window.__plWebPlay = function () {
       var bh = host.clientHeight || box.clientHeight || window.innerHeight;
       if (!bw || !bh) continue;
       var scale = Math.max(bw / w, bh / h);
+      var signature = w + 'x' + h + '@' + bw + 'x' + bh;
+      /* 同一个尺寸不要反复写内联样式：轮询/I/O 事件可能高频触发。 */
+      if (canvas.__plFit === signature) continue;
+      canvas.__plFit = signature;
       canvas.style.setProperty('width', Math.round(w * scale) + 'px', 'important');
       canvas.style.setProperty('height', Math.round(h * scale) + 'px', 'important');
       canvas.style.setProperty('max-width', 'none', 'important');
@@ -341,6 +398,9 @@ window.__plWebPlay = function () {
   // 把视频及其播放器内部的祖先链一起拉满，画面才能铺到屏幕最底部；
   // 到 .livebox 为止，绝不改 .livebox 及其外层节点。
   function fillVideoChain() {
+    /* 祖先链只设置一次：页面结构不随轮询改变，重复写同样样式没有收益。 */
+    if (window.__plChainDone) return;
+    window.__plChainDone = true;
     var list = videos();
     for (var j = 0; j < list.length; j++) {
       var video = list[j];
