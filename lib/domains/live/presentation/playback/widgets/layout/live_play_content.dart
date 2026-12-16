@@ -669,55 +669,59 @@ class LivePlayContent extends StatelessWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: LivePlayHeader(controller: controller, compactHeader: compactHeader),
-      body: SafeArea(
-        child: Obx(() {
-          final manager = GlobalPlayerService.instance.player;
-          final settings = SettingsService.to.player;
-          // 网页播放（只有网页播放器能播的平台）：网页本身就是完整播放页，
-          // 让它占满整个内容区，不再保留清晰度行和空的弹幕区。
-          if (controller.state.value.room.webPlaybackUrl.isNotEmpty) {
-            return LivePlayVideo(controller: controller, expandToParent: true);
-          }
-          final isPortrait = manager.isVerticalVideo.value;
-          final layoutMode = settings.portraitLayoutMode;
-          final narrowWindow = MediaQuery.sizeOf(context).width <= livePlayPortraitStackMaxWidth;
-          final useAdaptivePortraitFrame =
-              narrowWindow &&
-              isPortrait &&
-              settings.enablePortraitStreamAdaptation.v &&
-              settings.portraitAdaptiveHeight.v &&
-              layoutMode != PortraitLayoutMode.compatibility;
-          // 「兼容 16:9」derives the video area from the source aspect, so the
-          // surface has to fill that box instead of adding its own 16:9 frame.
-          final useCompatibilityFrame = narrowWindow && layoutMode == PortraitLayoutMode.compatibility;
-          // A wide window owns its video box too: both topologies lay the
-          // surface out from the source aspect (side split) or inside a
-          // reserved-height column (stacked landscape).
-          final useWideWindowFrame = !narrowWindow;
-          return LivePlayNormalLayout(
-            video: LivePlayVideo(
-              controller: controller,
-              expandToParent: useAdaptivePortraitFrame || useCompatibilityFrame || useWideWindowFrame,
-            ),
-            resolution: ResolutionsRow(controller: controller),
-            danmaku: _buildDanmaku(),
-            showPanel: controller.site != Sites.iptvSite,
-            isPortraitSource: isPortrait,
-            sourceAspectRatio: manager.currentPresentationAspectRatio,
-            adaptivePortraitHeight: settings.enablePortraitStreamAdaptation.v && settings.portraitAdaptiveHeight.v,
-            portraitLayoutMode: layoutMode,
-            splitBySourceOrientation: PlatformUtils.isAndroid,
-            landscapeDanmakuHeight: settings.landscapeDanmakuHeight.v,
-            onEnterPortraitFullscreen: PlatformUtils.isAndroid
-                ? () {
-                    final videoController = controller.state.value.player.videoController;
-                    if (videoController != null) unawaited(videoController.enterPortraitFullScreen());
-                  }
-                : null,
-          );
-        }),
-      ),
+      body: Obx(() {
+        // 网页播放（只有网页播放器能播的平台）：网页本身就是完整播放页，
+        // 直接铺到屏幕底部（连系统手势区一起占用），不再套 SafeArea 留白。
+        if (controller.state.value.room.webPlaybackUrl.isNotEmpty) {
+          return LivePlayVideo(controller: controller, expandToParent: true);
+        }
+        return SafeArea(child: _buildPlayerSurface(context));
+      }),
     );
+  }
+
+  Widget _buildPlayerSurface(BuildContext context) {
+    return Obx(() {
+      final manager = GlobalPlayerService.instance.player;
+      final settings = SettingsService.to.player;
+      final isPortrait = manager.isVerticalVideo.value;
+      final layoutMode = settings.portraitLayoutMode;
+      final narrowWindow = MediaQuery.sizeOf(context).width <= livePlayPortraitStackMaxWidth;
+      final useAdaptivePortraitFrame =
+          narrowWindow &&
+          isPortrait &&
+          settings.enablePortraitStreamAdaptation.v &&
+          settings.portraitAdaptiveHeight.v &&
+          layoutMode != PortraitLayoutMode.compatibility;
+      // 「兼容 16:9」derives the video area from the source aspect, so the
+      // surface has to fill that box instead of adding its own 16:9 frame.
+      final useCompatibilityFrame = narrowWindow && layoutMode == PortraitLayoutMode.compatibility;
+      // A wide window owns its video box too: both topologies lay the
+      // surface out from the source aspect (side split) or inside a
+      // reserved-height column (stacked landscape).
+      final useWideWindowFrame = !narrowWindow;
+      return LivePlayNormalLayout(
+        video: LivePlayVideo(
+          controller: controller,
+          expandToParent: useAdaptivePortraitFrame || useCompatibilityFrame || useWideWindowFrame,
+        ),
+        resolution: ResolutionsRow(controller: controller),
+        danmaku: _buildDanmaku(),
+        showPanel: controller.site != Sites.iptvSite,
+        isPortraitSource: isPortrait,
+        sourceAspectRatio: manager.currentPresentationAspectRatio,
+        adaptivePortraitHeight: settings.enablePortraitStreamAdaptation.v && settings.portraitAdaptiveHeight.v,
+        portraitLayoutMode: layoutMode,
+        splitBySourceOrientation: PlatformUtils.isAndroid,
+        landscapeDanmakuHeight: settings.landscapeDanmakuHeight.v,
+        onEnterPortraitFullscreen: PlatformUtils.isAndroid
+            ? () {
+                final videoController = controller.state.value.player.videoController;
+                if (videoController != null) unawaited(videoController.enterPortraitFullScreen());
+              }
+            : null,
+      );
+    });
   }
 
   Widget _buildDanmaku() {

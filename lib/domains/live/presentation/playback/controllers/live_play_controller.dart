@@ -31,6 +31,7 @@ import 'package:pure_live/domains/live/presentation/playback/controllers/danmaku
 import 'package:pure_live/domains/live/presentation/playback/widgets/local_interaction/local_interaction_controller.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/local_interaction/local_message_delivery_queue.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
+import 'package:pure_live/plugins/angel/site/plugin_live_site.dart';
 import 'package:pure_live/domains/live/domain/global_player_service.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
 import 'package:pure_live/domains/live/data/history_controller.dart';
@@ -753,6 +754,20 @@ class LivePlayController extends GetxController
 
     beginRoomMetadataLoad();
     nativeTrace('[room] init start ${requestedPlatform}/${roomId} reload=${reloadDataType.name}');
+
+    // 只有网页播放器能播的插件房间（例如小心心）：直接拿网页地址起播，
+    // 跳过房间详情、播放信息、弹幕这些前置请求——它们对这类房间只会多绕几趟，
+    // 最后还是给不出可播地址。
+    final Object liveSite = currentSite.liveSite;
+    if (liveSite is AngelPluginLiveSite) {
+      final String? webUrl = await liveSite.externalPlaybackUrl(requestedRoom);
+      if (isClosed) return LiveRoom();
+      if (webUrl != null && webUrl.isNotEmpty) {
+        nativeTrace('[room] web playback direct');
+        updateRoom(liveroom: requestedRoom, success: true, isLoading: false, webPlaybackUrl: webUrl);
+        return requestedRoom;
+      }
+    }
 
     try {
       final fetchedRoom = await currentSite.liveSite.getRoomDetail(requestedRoom);
