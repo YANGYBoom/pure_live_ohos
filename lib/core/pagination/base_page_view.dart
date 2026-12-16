@@ -310,9 +310,4 @@ class BasePageView<C extends BasePageScrollAndStateBone<T>, T> extends Stateless
   }
 }
 
-enum PagingMode {
-  serverRemote,
-  serverFixedSize,
-  serverAll,
-  localReactive,
-}
+enum PagingMode { serverRemote, serverFixedSize, serverAll, localReactive }

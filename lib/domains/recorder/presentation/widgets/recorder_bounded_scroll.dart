@@ -41,9 +41,7 @@ class RecorderStatusSelector extends StatelessWidget {
                     builder: (context, _) {
                       final selected = controller.index == index;
                       return Material(
-                        color: selected
-                            ? theme.colorScheme.primaryContainer
-                            : theme.colorScheme.surfaceContainerHigh,
+                        color: selected ? theme.colorScheme.primaryContainer : theme.colorScheme.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(11),
                         clipBehavior: Clip.hardEdge,
                         child: InkWell(

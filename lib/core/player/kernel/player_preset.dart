@@ -134,7 +134,9 @@ class PlayerEngineOutput {
       enableCodec: json['enableCodec'] is bool ? json['enableCodec'] as bool : true,
       customPlayerOutput: json['customPlayerOutput'] is bool ? json['customPlayerOutput'] as bool : false,
       videoOutputDriver: json['videoOutputDriver'] is String ? json['videoOutputDriver'] as String : 'auto',
-      videoHardwareDecoder: json['videoHardwareDecoder'] is String ? json['videoHardwareDecoder'] as String : 'auto-safe',
+      videoHardwareDecoder: json['videoHardwareDecoder'] is String
+          ? json['videoHardwareDecoder'] as String
+          : 'auto-safe',
       audioOutputDriver: json['audioOutputDriver'] is String ? json['audioOutputDriver'] as String : 'auto',
       videoSync: json['videoSync'] is String ? json['videoSync'] as String : 'audio',
       interpolation: json['interpolation'] is String ? json['interpolation'] as String : 'no',
@@ -177,10 +179,10 @@ extension PlayerPresetDetail on PlayerPresetId {
   /// Output picks this preset takes over, so the settings page can mark
   /// the matching tiles as locked instead of pretending they are free.
   Set<String> get lockedOutputKeys => switch (this) {
-        PlayerPresetId.compat => const {'vo', 'hwdec'},
-        PlayerPresetId.rtxVsr => const {'hwdec'},
-        _ => const {},
-      };
+    PlayerPresetId.compat => const {'vo', 'hwdec'},
+    PlayerPresetId.rtxVsr => const {'hwdec'},
+    _ => const {},
+  };
 
   /// mpv properties layered on top of the app's live tuning table when
   /// this preset is active. Empty for the balanced baseline.

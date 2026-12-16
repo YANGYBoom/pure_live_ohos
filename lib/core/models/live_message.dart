@@ -1,18 +1,6 @@
 import 'package:pure_live/core/utils/invisible_placeholders.dart';
 
-enum LiveMessageType {
-  chat,
-
-  gift,
-
-  online,
-
-  superChat,
-
-  retraction,
-
-  notice,
-}
+enum LiveMessageType { chat, gift, online, superChat, retraction, notice }
 
 class LiveRetraction {
   const LiveRetraction({this.userId, this.messageId, this.all = false});

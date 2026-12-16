@@ -1,16 +1,6 @@
 import 'package:pure_live/core/utils/i18n.dart';
 
-enum RecordStatus {
-  queued,
-  preparing,
-  running,
-  reconnecting,
-  processing,
-  completed,
-  failed,
-  waitingLive,
-  stopped,
-}
+enum RecordStatus { queued, preparing, running, reconnecting, processing, completed, failed, waitingLive, stopped }
 
 extension RecordStatusExt on RecordStatus {
   int get order {
@@ -35,6 +25,7 @@ extension RecordStatusExt on RecordStatus {
         return 8;
     }
   }
+
   String get label {
     switch (this) {
       case RecordStatus.queued:

@@ -50,7 +50,9 @@ class PlayerDanmakuButton extends StatelessWidget {
         icon: SizedBox.square(
           dimension: 24,
           child: SvgPicture.asset(
-            controller.danmakuHidden.value ? 'assets/images/video/danmu_close.svg' : 'assets/images/video/danmu_open.svg',
+            controller.danmakuHidden.value
+                ? 'assets/images/video/danmu_close.svg'
+                : 'assets/images/video/danmu_open.svg',
             // ignore: deprecated_member_use
             color: iconColor,
           ),

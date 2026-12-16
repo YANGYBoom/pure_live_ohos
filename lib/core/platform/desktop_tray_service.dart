@@ -22,8 +22,7 @@ class DesktopTrayService {
   /// for as long as the runner process lives. This per-process file carries the
   /// native handle across the restart so the new isolate can release the
   /// orphan before creating its own icon.
-  static File get _handleHandshake =>
-      File('${Directory.systemTemp.path}/pure_live_tray_$pid.handle');
+  static File get _handleHandshake => File('${Directory.systemTemp.path}/pure_live_tray_$pid.handle');
 
   static void initialize({
     required Future<void> Function() onClick,
@@ -39,12 +38,14 @@ class DesktopTrayService {
     _icon = icon;
     _recordHandle(icon);
     try {
-      final image = ImageAsset.fromAsset('assets/icons/icon.png') ??
-          (throw StateError('Failed to load tray icon asset'));
+      final image =
+          ImageAsset.fromAsset('assets/icons/icon.png') ?? (throw StateError('Failed to load tray icon asset'));
       final menu = Menu.create() ?? (throw StateError('Failed to create tray menu'));
-      final windowItem = MenuItem.createWithLabelAndType('', MenuItemType.normal) ??
+      final windowItem =
+          MenuItem.createWithLabelAndType('', MenuItemType.normal) ??
           (throw StateError('Failed to create tray window item'));
-      final exitItem = MenuItem.createWithLabelAndType('', MenuItemType.normal) ??
+      final exitItem =
+          MenuItem.createWithLabelAndType('', MenuItemType.normal) ??
           (throw StateError('Failed to create tray exit item'));
 
       _image = image;
@@ -101,11 +102,7 @@ class DesktopTrayService {
     }
   }
 
-  static void update({
-    required String tooltip,
-    required String windowLabel,
-    required String exitLabel,
-  }) {
+  static void update({required String tooltip, required String windowLabel, required String exitLabel}) {
     final icon = _icon;
     if (icon == null) return;
     icon.setTooltip(tooltip);

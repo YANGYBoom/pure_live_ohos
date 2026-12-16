@@ -1,4 +1,5 @@
 import 'dart:developer' as developer;
+
 import 'package:pure_live/domains/recorder/data/ffmpeg/ffmpeg_types.dart';
 
 class FFmpegEvent {

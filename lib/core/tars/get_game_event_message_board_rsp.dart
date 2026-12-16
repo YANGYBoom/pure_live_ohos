@@ -19,8 +19,7 @@ class GetGameEventMessageBoardRsp extends TarsStruct {
   @override
   Object deepCopy() {
     return GetGameEventMessageBoardRsp()
-      ..tMessageBoardPanel =
-      tMessageBoardPanel.deepCopy() as GameEventMessageBoardPanel;
+      ..tMessageBoardPanel = tMessageBoardPanel.deepCopy() as GameEventMessageBoardPanel;
   }
 
   @override

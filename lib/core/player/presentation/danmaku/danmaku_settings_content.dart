@@ -199,9 +199,7 @@ class _DanmakuSettingsContentState extends State<DanmakuSettingsContent> {
     // compose into (a replayed recording) simply does not show that switch. A
     // hard `Get.find` would make this shared surface fail outside a live room,
     // which is the whole reason it lives in Core.
-    final localInteraction = Get.isRegistered<DanmakuLocalInteraction>()
-        ? Get.find<DanmakuLocalInteraction>()
-        : null;
+    final localInteraction = Get.isRegistered<DanmakuLocalInteraction>() ? Get.find<DanmakuLocalInteraction>() : null;
     return SingleChildScrollView(
       key: ValueKey(widget.embedded ? 'danmaku-settings-content-embedded' : 'danmaku-settings-content-page'),
       controller: _scrollController,

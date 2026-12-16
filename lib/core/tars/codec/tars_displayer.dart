@@ -3,6 +3,7 @@
 import 'dart:typed_data';
 
 import 'package:pure_live/core/tars/codec/tars_exceptions.dart';
+
 import 'tars_struct.dart';
 
 class TarsDisplayer {

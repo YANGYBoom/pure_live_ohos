@@ -54,10 +54,7 @@ class PlaybackSessionBridge {
   static Future<void> updateState({required bool playing, required int positionMs}) async {
     if (!PlatformUtils.isOhos) return;
     try {
-      await _channel.invokeMethod<void>('updateState', <String, dynamic>{
-        'playing': playing,
-        'position': positionMs,
-      });
+      await _channel.invokeMethod<void>('updateState', <String, dynamic>{'playing': playing, 'position': positionMs});
     } catch (_) {
       // 同上。
     }

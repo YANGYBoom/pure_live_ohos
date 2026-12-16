@@ -120,9 +120,7 @@ extension AppLayoutFactory on BuildContext {
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
                   subtitle,
-                  style: AppTextStyles.t12.copyWith(
-                    color: subtitleColor ?? theme.colorScheme.onSurfaceVariant,
-                  ),
+                  style: AppTextStyles.t12.copyWith(color: subtitleColor ?? theme.colorScheme.onSurfaceVariant),
                   maxLines: isLong ? null : 1,
                   overflow: isLong ? TextOverflow.visible : TextOverflow.ellipsis,
                 ),
@@ -192,9 +190,7 @@ extension AppLayoutFactory on BuildContext {
             padding: const EdgeInsets.only(top: 2),
             child: Text(
               subtitle,
-              style: AppTextStyles.t12.copyWith(
-                color: subtitleColor ?? theme.colorScheme.onSurfaceVariant,
-              ),
+              style: AppTextStyles.t12.copyWith(color: subtitleColor ?? theme.colorScheme.onSurfaceVariant),
               maxLines: isLong ? null : 1,
               overflow: isLong ? TextOverflow.visible : TextOverflow.ellipsis,
             ),

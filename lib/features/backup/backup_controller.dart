@@ -346,22 +346,16 @@ class BackupController extends GetxController {
   /// 站点浏览器分区：每条都只在备份里真的存在时才覆盖。
   void _importBrowserSections(Map<String, dynamic> data) {
     if (data['browserSettings'] is Map) {
-      _ensureBrowser(BrowserSettingsController.new).fromJson(
-        Map<String, dynamic>.from(data['browserSettings'] as Map),
-      );
+      _ensureBrowser(BrowserSettingsController.new).fromJson(Map<String, dynamic>.from(data['browserSettings'] as Map));
     }
     if (data['browserBookmarks'] is Map) {
-      _ensureBrowser(WebBookmarkController.new).fromJson(
-        Map<String, dynamic>.from(data['browserBookmarks'] as Map),
-      );
+      _ensureBrowser(WebBookmarkController.new).fromJson(Map<String, dynamic>.from(data['browserBookmarks'] as Map));
     }
     if (data['browserSites'] is Map) {
       _ensureBrowser(BrowserSiteController.new).fromJson(Map<String, dynamic>.from(data['browserSites'] as Map));
     }
     if (data['browserHistory'] is Map) {
-      _ensureBrowser(BrowserHistoryController.new).fromJson(
-        Map<String, dynamic>.from(data['browserHistory'] as Map),
-      );
+      _ensureBrowser(BrowserHistoryController.new).fromJson(Map<String, dynamic>.from(data['browserHistory'] as Map));
     }
   }
 

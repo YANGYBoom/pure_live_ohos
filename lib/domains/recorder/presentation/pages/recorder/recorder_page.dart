@@ -37,9 +37,7 @@ class RecorderPage extends GetView<RecorderController> {
         appBar: AppBar(
           title: Text(i18n("recorder_title")),
           centerTitle: true,
-          leading: canGoBack
-            ? const BackButton()
-            : (showAction && MenuButton.hasItems ? const MenuButton() : null),
+          leading: canGoBack ? const BackButton() : (showAction && MenuButton.hasItems ? const MenuButton() : null),
 
           actions: [
             IconButton(

@@ -49,11 +49,7 @@ class PlayerKernelService {
     // 一 open 就抛错的引擎（首个包源永远打不开）。所以鸿蒙上不注册 mpv，
     // 见 PlayerConsts.backendIdOfEngine 把 'mpv' 映射到 'avplayer'。
     if (pure_platform.PlatformUtils.isOhos) {
-      kernel.registerBackend(
-        AvPlayerAdapterFactory(
-          priority: 300,
-        ).registration(),
-      );
+      kernel.registerBackend(AvPlayerAdapterFactory(priority: 300).registration());
     } else {
       kernel.registerBackend(
         MediaKitAdapterFactory(

@@ -8,5 +8,4 @@ const int dummyVideoShortSideLimit = 32;
 
 const Set<String> audioOnlyPlatforms = {'kilakila', 'missevan'};
 
-bool isAudioOnlyPlatform(String? platform) =>
-    platform != null && audioOnlyPlatforms.contains(platform);
+bool isAudioOnlyPlatform(String? platform) => platform != null && audioOnlyPlatforms.contains(platform);
