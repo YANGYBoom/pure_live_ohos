@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/platform/external_url.dart';
 
@@ -69,10 +68,7 @@ Future<bool?> _showNotice(BuildContext context, {required String title, required
       content: Text(content),
       actions: [
         TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(i18n('cancel'))),
-        ElevatedButton(
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: Text(i18n('go_to_release_page')),
-        ),
+        ElevatedButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: Text(i18n('go_to_release_page'))),
       ],
     ),
   );

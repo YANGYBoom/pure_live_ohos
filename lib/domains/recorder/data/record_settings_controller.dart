@@ -3,7 +3,6 @@ import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:pure_live/core/index.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:pure_live/core/platform/file_utils.dart';
 import 'package:pure_live/domains/recorder/data/consts/recorder_keys.dart';
 import 'package:pure_live/domains/recorder/data/consts/recorder_config.dart';
@@ -17,11 +16,9 @@ typedef RecordDirectoryPicker = Future<String?> Function();
 typedef RecordStoragePermissionRequest = Future<bool> Function();
 
 class RecordSettingsController extends GetxController {
-  RecordSettingsController({
-    RecordDirectoryPicker? directoryPicker,
-    RecordStoragePermissionRequest? storagePermission,
-  }) : _directoryPicker = directoryPicker ?? (() => FilePicker.getDirectoryPath()),
-       _storagePermission = storagePermission ?? FileUtils.requestStoragePermission;
+  RecordSettingsController({RecordDirectoryPicker? directoryPicker, RecordStoragePermissionRequest? storagePermission})
+    : _directoryPicker = directoryPicker ?? (() => FileUtils.pickDirectoryPath()),
+      _storagePermission = storagePermission ?? FileUtils.requestStoragePermission;
 
   final RecordDirectoryPicker _directoryPicker;
   final RecordStoragePermissionRequest _storagePermission;

@@ -422,7 +422,7 @@ class LivePlayController extends GetxController
   Future<void> exitPresentationForSystemBack() async {
     plTrace(
       '[presentation] exit requested handling=$_handlingSystemBackPresentation '
-      'closed=$isClosed/${_ownerClosed} mode=${state.value.ui.screenMode}',
+      'closed=$isClosed/$_ownerClosed mode=${state.value.ui.screenMode}',
     );
     if (_handlingSystemBackPresentation || isClosed || _ownerClosed) return;
     _handlingSystemBackPresentation = true;
@@ -753,7 +753,7 @@ class LivePlayController extends GetxController
     final loadEpoch = ++_roomLoadEpoch;
 
     beginRoomMetadataLoad();
-    nativeTrace('[room] init start ${requestedPlatform}/${roomId} reload=${reloadDataType.name}');
+    nativeTrace('[room] init start $requestedPlatform/$roomId reload=${reloadDataType.name}');
 
     // 只有网页播放器能播的插件房间（例如小心心）：直接拿网页地址起播，
     // 跳过房间详情、播放信息、弹幕这些前置请求——它们对这类房间只会多绕几趟，

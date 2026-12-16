@@ -133,10 +133,7 @@ class VersionUtil {
     try {
       final Map<String, dynamic>? data = await RaceHttp.fetchJson(
         urls,
-        headers: {
-          'User-Agent': 'PureLive',
-          'Accept': 'application/vnd.github+json',
-        },
+        headers: {'User-Agent': 'PureLive', 'Accept': 'application/vnd.github+json'},
       ).timeout(const Duration(seconds: 8));
       if (data == null) return null;
 
@@ -149,7 +146,7 @@ class VersionUtil {
         notes: (data['body'] ?? '').toString(),
         pageUrl: pageUrl.isEmpty ? releasesPageUrl : pageUrl,
       );
-    } catch (e, s) {
+    } catch (e) {
       Log.w('[version] 检查 GitHub Release 失败: $e');
       return null;
     }
@@ -161,10 +158,7 @@ class VersionUtil {
       final urls = _versionUrls.map((e) => '$e?ts=$timestamp').toList();
       final Map<String, dynamic>? data = await RaceHttp.fetchJson(
         urls,
-        headers: {
-          'User-Agent': 'PureLive',
-          'Accept': 'application/json',
-        },
+        headers: {'User-Agent': 'PureLive', 'Accept': 'application/json'},
       ).timeout(const Duration(seconds: 8));
       if (data == null) return null;
 
@@ -186,7 +180,7 @@ class VersionUtil {
         notes: (selected['version_desc'] ?? '').toString(),
         pageUrl: releasesPageUrl,
       );
-    } catch (e, s) {
+    } catch (e) {
       Log.w('[version] 读取 version.json 失败: $e');
       return null;
     }

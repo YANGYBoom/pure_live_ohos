@@ -25,7 +25,7 @@ class BackupRecoveryService {
       return null;
     }
 
-    String? selectedDirectory = await FilePicker.getDirectoryPath(
+    String? selectedDirectory = await FileUtils.pickDirectoryPath(
       initialDirectory: backupDirectory.isEmpty ? null : backupDirectory,
     );
     if (selectedDirectory == null) return null;
@@ -81,7 +81,7 @@ class BackupRecoveryService {
 
   Future<String?> updateBackupDirectory() async {
     final backup = Get.find<BackupController>();
-    String? selectedDirectory = await FilePicker.getDirectoryPath();
+    String? selectedDirectory = await FileUtils.pickDirectoryPath();
     if (selectedDirectory == null) return null;
 
     await backup.setBackupDirectoryDurably(selectedDirectory);

@@ -213,15 +213,16 @@ class FileUtils {
   /// - A filesystem path on desktop platforms.
   /// - A platform-specific directory path or URI on Android.
   /// - `null` if the user cancels the picker or an error occurs.
-  static Future<String?> pickDirectory() async {
+  static Future<String?> pickDirectory() => pickDirectoryPath(dialogTitle: 'Select download directory');
+
+  /// file_picker 13 起 getDirectoryPath 已废弃：统一改为拿 Uri，再把 file scheme
+  /// 转成本地路径；Android 的 content:// 树 Uri 保留原串（它本身就是可访问的目录句柄）。
+  static Future<String?> pickDirectoryPath({String? dialogTitle, String? initialDirectory}) async {
     try {
-      final result = await FilePicker.getDirectoryPath(dialogTitle: 'Select download directory');
-
-      if (result == null || result.trim().isEmpty) {
-        return null;
-      }
-
-      return result.trim();
+      final Uri? uri = await FilePicker.pickDirectory(dialogTitle: dialogTitle, initialDirectory: initialDirectory);
+      if (uri == null) return null;
+      final String path = uri.scheme == 'file' ? uri.toFilePath() : uri.toString();
+      return path.trim().isEmpty ? null : path.trim();
     } catch (error) {
       debugPrint('Pick directory failed: $error');
       return null;

@@ -515,11 +515,7 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
        _injectedVolumeController = systemVolumeController,
        _playerManager = playerManager ?? GlobalPlayerService.instance.player,
        _settingsService = settingsService ?? SettingsService.to,
-       _dbService =
-           dbService ??
-           (Get.isRegistered<DbService>()
-               ? Get.find<DbService>()
-               : null),
+       _dbService = dbService ?? (Get.isRegistered<DbService>() ? Get.find<DbService>() : null),
        _livePlayController = livePlayController ?? Get.find<LivePlayController>(),
        _loadEpgProgrammes = epgProgrammeLoader {
     currentVolume.value = room.getSavedVolume();
@@ -561,7 +557,7 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
   void _diag(String message) => AvPlayerChannel.instance.log('[room] $message');
 
   Future<void> initVideoController() async {
-    _diag('room init: status=loading owns=${_ownsVolume} reuse=$reuseCurrentSession');
+    _diag('room init: status=loading owns=$_ownsVolume reuse=$reuseCurrentSession');
     _setStatus(PlayerStatus.loading);
     // Bind before opening the source. Native open/decode failures can arrive
     // synchronously while LivePlayerFacade.play is still awaiting the adapter;
@@ -630,7 +626,9 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
   }
 
   Future<void> _playVideo() async {
-    _diag('playVideo: datasource=${datasource.isEmpty ? '<empty>' : datasource} lines=${playUrs.length} owned=${ownedSource != null}');
+    _diag(
+      'playVideo: datasource=${datasource.isEmpty ? '<empty>' : datasource} lines=${playUrs.length} owned=${ownedSource != null}',
+    );
     // play() invalidates the previous intent synchronously before it queues
     // native work. Only from this point may a newly constructed route consume
     // events; its volume initialization must not replay the old same-room URL.
@@ -1427,8 +1425,10 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
   bool _fullscreenTransitioning = false;
 
   Future<void> toggleFullScreen() async {
-    plTrace('[fullscreen] toggle transitioning=$_fullscreenTransitioning '
-        'system=${GlobalPlayerService.instance.player.isSystemFullscreen.value} mode=${_livePlayController.state.value.ui.screenMode}');
+    plTrace(
+      '[fullscreen] toggle transitioning=$_fullscreenTransitioning '
+      'system=${GlobalPlayerService.instance.player.isSystemFullscreen.value} mode=${_livePlayController.state.value.ui.screenMode}',
+    );
     if (_fullscreenTransitioning) return;
     _fullscreenTransitioning = true;
     showLocked.value = false;
@@ -1758,6 +1758,7 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
   Timer? showControllerTimer;
   final Stopwatch _controllerIdleClock = Stopwatch();
   int? _controllerHideDeadlineMs;
+
   /// 控制栏本轮的亮起时刻（与 [_controllerIdleClock] 同一时间基）。
   int? _controllerShownAtMs;
   final _controlHoverOwners = <Object>{};
