@@ -189,7 +189,7 @@ class SearchPage extends GetView<pure_live.SearchController> {
 
   Widget _buildStatus(BuildContext context) {
     if (controller.loading.v) {
-      return const Center(child: CircularProgressIndicator());
+      return const AppStatusView(type: AppStatusType.loading);
     }
     if (!controller.searched.v) {
       return AppStatusView(

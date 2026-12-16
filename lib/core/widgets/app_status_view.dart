@@ -405,10 +405,17 @@ class _AppStatusViewState extends State<AppStatusView> {
     final effectiveIconColor = widget.iconColor ?? theme.colorScheme.primary;
 
     if (widget.type == AppStatusType.loading) {
-      return Center(
-        child: Obx(() {
-          return _buildLoadingWidget(SettingsService.to.theme.resolvedLoadingStyle);
-        }),
+      // A spinner is pure decoration to assistive tech without a label: every
+      // full-page load using AppStatusView was silent to screen readers.
+      return Semantics(
+        label: widget.title ?? i18nOr('refresh_loading', 'Loading'),
+        child: Center(
+          child: ExcludeSemantics(
+            child: Obx(() {
+              return _buildLoadingWidget(SettingsService.to.theme.resolvedLoadingStyle);
+            }),
+          ),
+        ),
       );
     }
 
