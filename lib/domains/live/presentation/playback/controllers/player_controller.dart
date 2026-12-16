@@ -205,6 +205,9 @@ class PlayerController extends GetxController {
   late Site currentSite;
   int _loadEpoch = 0;
   bool _closed = false;
+
+  /// 联通性查询在本平台是否走不通（鸿蒙没有 connectivity_plus 实现）。
+  bool _connectivityUnsupported = false;
   CancelToken? _qualityCancel;
   final Set<Future<void>> _qualityRequests = {};
   int _streamSelectionEpoch = 0;
@@ -712,9 +715,16 @@ class PlayerController extends GetxController {
   }
 
   Future<List<ConnectivityResult>> _readConnectivityOrEmpty() async {
+    // 上面那次失败不是偶发：鸿蒙上没有 connectivity_plus 实现，每次调用都要
+    // 空等一次 channel 往返（实测 ~1.1s，正好卡在选默认清晰度这一步）。失败过
+    // 一次就记下来，后续房间按「非蜂窝」直接放行。
+    if (_connectivityUnsupported) {
+      return const <ConnectivityResult>[];
+    }
     try {
       return await Connectivity().checkConnectivity().timeout(const Duration(seconds: 2));
     } catch (error) {
+      _connectivityUnsupported = true;
       nativeTrace('[play] connectivity unavailable: ${error.runtimeType}');
       return const <ConnectivityResult>[];
     }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:html_unescape/html_unescape.dart';
 import 'package:pure_live/core/models/live_category.dart';
@@ -305,10 +306,12 @@ class DouyuSite
     }
     final acknowledgedRates = urlsByRate.keys.whereType<int>();
     final appliedRate = urlsByRate.containsKey(data.rate) ? data.rate : acknowledgedRates.firstOrNull;
+    final resolvedUrls = urlsByRate[appliedRate]!;
     return LivePlayUrlResolution(
-      urls: List<String>.unmodifiable(urlsByRate[appliedRate]!),
+      urls: List<String>.unmodifiable(resolvedUrls),
       appliedQualityData: appliedRate,
       qualityUnconfirmed: appliedRate == null,
+      streamFacts: Map<String, LiveStreamFacts>.unmodifiable(_hlsFacts(resolvedUrls)),
     );
   }
 
@@ -326,11 +329,33 @@ class DouyuSite
     if (roomId.isEmpty) {
       return const LivePlayUrlResolution(urls: <String>[]);
     }
-    return resolvePlayUrl(roomId, data.rate, data.cdns[lineIndex]);
+    final resolution = await resolvePlayUrl(roomId, data.rate, data.cdns[lineIndex]);
+    return LivePlayUrlResolution(
+      urls: resolution.urls,
+      appliedQualityData: resolution.appliedQualityData,
+      qualityUnconfirmed: resolution.qualityUnconfirmed,
+      streamFacts: Map<String, LiveStreamFacts>.unmodifiable(_hlsFacts(resolution.urls)),
+    );
   }
 
+  /// 声明 HLS 线路必须走 loopback 中转。
+  ///
+  /// 斗鱼 m3u8 的两个特征会让原生 HLS 读取直接失败（真机 `error 331351046`、
+  /// 原生 `Parse meta failed, ret: -7`）：
+  /// * 响应 `Content-Type: application/x-mpegurl`，不是标准 HLS 类型；
+  /// * 切片是相对路径（`xxx.ts?vhost=...`），交给原生解析器会按播放器自身
+  ///   位置去拼。
+  /// 声明 [LiveStreamFacts.unresolvedChildren] 后，播放链路会把这条线路交给
+  /// loopback ingest relay：本地代理用标准 content-type 重发清单、并把切片改写成
+  /// 绝对本地地址，播放器只需要读本地 `127.0.0.1`。
+  static Map<String, LiveStreamFacts> _hlsFacts(Iterable<String> urls) => <String, LiveStreamFacts>{
+    for (final url in urls)
+      if (url.toLowerCase().contains('.m3u8'))
+        url: (format: LiveStreamFormat.hls, codec: null, unresolvedChildren: true),
+  };
+
   Future<String> getPlayUrl(String roomId, int rate, String cdn) async {
-    return (await resolvePlayUrl(roomId, rate, cdn)).urls.single;
+    return (await resolvePlayUrl(roomId, rate, cdn)).urls.first;
   }
 
   Future<LivePlayUrlResolution> resolvePlayUrl(String roomId, int rate, String cdn) async {
@@ -348,12 +373,55 @@ class DouyuSite
     if (url.contains('expire=300') && url.contains('fcdn=ws')) {
       url = '$url&expire=0';
     }
+    final urls = <String>[];
+    final hlsUrl = hlsUrlFor(url);
+    if (hlsUrl != null) {
+      final resolved = await _resolveHlsRedirect(hlsUrl, DouyuUtils.requestHeaders(roomId));
+      urls.add(resolved);
+      _rememberIssued(resolved, issuedAt);
+    }
+    urls.add(url);
     _rememberIssued(url, issuedAt);
     return LivePlayUrlResolution(
-      urls: List<String>.unmodifiable([url]),
+      urls: List<String>.unmodifiable(urls),
       appliedQualityData: appliedRate != null && appliedRate >= 0 ? appliedRate : null,
       qualityUnconfirmed: appliedRate == null || appliedRate < 0,
     );
+  }
+
+  /// 把 HLS 地址上的一次性 302 解析掉。
+  ///
+  /// 斗鱼 m3u8 的第一次请求固定 302 到「同一路径 + `user_session_id` 参数」，
+  /// 第二次才 200。播放器的 HLS 读取不跟这个跳转，拿到的是 302 的空响应体，
+  /// 于是 `Parse meta failed`、整条 HLS 线路直接报错（真机 error 331351046）。
+  /// 这里先跟一次跳转，把带会话参数的最终地址交给播放器。
+  Future<String> _resolveHlsRedirect(String url, Map<String, String> headers) async {
+    var current = url;
+    for (var hop = 0; hop < 3; hop++) {
+      try {
+        final Response<dynamic> response = await HttpClient.instance.dio.get<dynamic>(
+          current,
+          options: Options(
+            followRedirects: false,
+            responseType: ResponseType.plain,
+            headers: headers,
+            receiveTimeout: const Duration(seconds: 4),
+            sendTimeout: const Duration(seconds: 4),
+            validateStatus: (int? status) => status != null && status < 500,
+          ),
+        );
+        final int status = response.statusCode ?? 0;
+        if (status < 300 || status >= 400) return current;
+        final String? location = response.headers.value('location');
+        final String? next = location == null ? null : Uri.parse(current).resolve(location).toString();
+        if (next == null || next == current) return current;
+        current = next;
+      } catch (_) {
+        // 解析失败就交回原地址，让播放器自己再试。
+        return current;
+      }
+    }
+    return current;
   }
 
   Future<Map<String, dynamic>> _requestPlayData(String roomId, {int rate = -1, String cdn = ''}) async {
@@ -458,6 +526,24 @@ class DouyuSite
     final flvUrl = unescape.convert(data['flv_url']?.toString().trim() ?? '');
     if (_isDirectMediaUrl(flvUrl)) return flvUrl;
     throw const DouyuPlayApiException('H5 play response has no playable URL');
+  }
+
+  /// 把同一个签名地址的 FLV 媒体路径换成 HLS（`.m3u8`）。
+  ///
+  /// 斗鱼对同一 token 同时提供两种封装，路径外的 `token`/`wsAuth` 等参数与
+  /// 具体封装无关（实测把 `.flv` 换成 `.m3u8` 能直接拿到 master 列表）。
+  ///
+  /// 优先 HLS 是必须的：h5 token 下的 FLV 地址只会吐约 1~3 秒的数据就被 CDN
+  /// 关连接（响应没有 Content-Length，直接 `Connection: close`），播放器读到
+  /// EOS 就报 `completed`，表现为"进房播一下就结束"。同 token 的 HLS 是按切片
+  /// 持续供流的，没有这个问题。
+  @visibleForTesting
+  static String? hlsUrlFor(String flvUrl) {
+    final uri = Uri.tryParse(flvUrl);
+    if (uri == null || !const {'http', 'https'}.contains(uri.scheme)) return null;
+    final path = uri.path;
+    if (!path.toLowerCase().endsWith('.flv')) return null;
+    return uri.replace(path: '${path.substring(0, path.length - 4)}.m3u8').toString();
   }
 
   static int? _asInt(dynamic value) {

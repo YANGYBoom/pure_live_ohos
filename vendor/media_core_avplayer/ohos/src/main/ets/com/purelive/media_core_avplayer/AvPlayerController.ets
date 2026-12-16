@@ -382,32 +382,28 @@ export class AvPlayerController {
     });
   }
 
-  /// 起播/止播水位线与缓冲区上限。只在 `initialized` 状态可设，失败不影响播放。
+  /// 缓冲区上限与首帧策略。只在 `initialized` 状态可设，失败不影响播放。
   ///
-  /// 两个字段的单位完全不同，写反等于没设（官方《在线视频播放卡顿优化》）：
-  /// * `preferredBufferDuration` —— 缓冲区大小上限，**单位 MB，最大 20**。
-  /// * `preferredBufferDurationForPlaying` —— 起播/止播水位线，**单位秒**，
-  ///   官方示例给 0.3（"起播水位线 = 0.3 秒 × 码率"）。缓存低于它暂停等待，
-  ///   重新涨回它才恢复。
+  /// `preferredBufferDuration` —— 缓冲区大小上限，**单位 MB，最大 20**。
   ///
-  /// 直播实测（弱网 ~600 kbps / 码率 558 kbps）：原先 prepared 时只有
-  /// 1.1 s 缓存就直接开播，播 0.2 s 就欠载，之后要等缓存重新涨起来才恢复，
-  /// 用户看到的就是"播一下、停几秒、再播"。把缓冲区上限放到 20 MB、
-  /// 水位线抬到 [PLAY_WATERLINE_SECONDS]，让第一次起播就带够缓冲。
-  private static readonly PLAY_WATERLINE_SECONDS: number = 1;
+  /// 这里**不要**再设 `preferredBufferDurationForPlaying`（起播水位线，单位秒）。
+  /// 真机实测：把它设成 1 之后，斗鱼 / YY / 映客 / 酷狗 / 来秀这几个 FLV 直播源
+  /// 全部卡死在 `prepare`——数据一直在下（16 KB/包持续到达），`prepare` 却再也
+  /// 不返回，20 秒也一样；同一条流去掉这个字段后 0.6 秒就 `prepared` 并开始播放。
+  /// 也就是说对这类流"先攒够 1 秒缓存再起播"的语义会变成永远达不到，比它想解决的
+  /// 卡顿严重得多。虎牙、B 站、Stripchat 不受影响，但不能只对少数平台生效。
   private static readonly BUFFER_CAP_MB: number = 20;
 
   private async applyPlaybackStrategy(player: media.AVPlayer): Promise<void> {
     try {
       const strategy: media.PlaybackStrategy = {
         preferredBufferDuration: AvPlayerController.BUFFER_CAP_MB,
-        preferredBufferDurationForPlaying: AvPlayerController.PLAY_WATERLINE_SECONDS,
         // prepared 后先画出第一帧：等待缓冲时画面已经在了，不是黑屏。
         showFirstFrameOnPrepare: true
       };
       await player.setPlaybackStrategy(strategy);
-      hilog.info(DOMAIN, TAG, 'playback strategy: waterline=%{public}dms cap=%{public}dMB',
-        Math.round(AvPlayerController.PLAY_WATERLINE_SECONDS * 1000), AvPlayerController.BUFFER_CAP_MB);
+      hilog.info(DOMAIN, TAG, 'playback strategy: cap=%{public}dMB firstFrameOnPrepare=true',
+        AvPlayerController.BUFFER_CAP_MB);
     } catch (error) {
       hilog.warn(DOMAIN, TAG, 'setPlaybackStrategy failed: %{public}s', this.describe(error));
     }
@@ -422,10 +418,7 @@ export class AvPlayerController {
       } catch (error) {
         hilog.warn(DOMAIN, TAG, 'attach surface failed: %{public}s', this.describe(error));
       }
-      // 直播是"边下边播"，默认缓冲水位偏低：网络只要短暂低于码率，
-      // 缓冲立刻见底 → 画面卡住几秒再回来（真机上稳定复现"开播 3 秒后
-      // 停 5 秒"）。这里把目标缓冲抬到 5 秒、重新起播水位 2 秒，用延迟换
-      // 平滑；对直播来说 5 秒延迟仍然可用，卡顿才是致命的。
+      // 诊断实验：只保留缓冲区上限，观察 prepare 是否还会卡住。
       void this.applyPlaybackStrategy(player).then(() => {
         player.prepare().catch((error: BusinessError) => {
           this.reportError(error.code, `prepare failed: ${error.message}`);

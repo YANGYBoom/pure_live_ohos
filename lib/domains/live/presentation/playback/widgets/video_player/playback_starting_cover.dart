@@ -100,6 +100,12 @@ class _PlaybackStartingCoverState extends State<PlaybackStartingCover> {
   void _evaluate() {
     if (!mounted || !_visible || _revealing) return;
     final player = GlobalPlayerService.instance.player;
+    // 终局失败时不要把"正在缓冲"继续盖满 maxHold：失败浮层已经把结论说清楚，
+    // 底下再转 15 秒的圈只会让人以为是另一个问题。
+    if (player.hasError.value) {
+      _reveal(force: true);
+      return;
+    }
     if (!player.isTransportPlaying || player.isBuffering) {
       // 还没开始播，或者正卡在缓冲：重新计时。
       _stableTimer?.cancel();

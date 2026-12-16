@@ -140,7 +140,9 @@ final class LivePlayerFacade {
       final playing = state.playback == PlayerPlaybackState.playing;
       if (playing != _lastPlaying) {
         _lastPlaying = playing;
-        plTrace('[play] playing=$playing playback=${state.playback} lifecycle=${state.lifecycle} audio=${state.audioEnabled} video=${state.videoEnabled} room=${_room?.roomId}');
+        plTrace(
+          '[play] playing=$playing playback=${state.playback} lifecycle=${state.lifecycle} audio=${state.audioEnabled} video=${state.videoEnabled} room=${_room?.roomId}',
+        );
         _playingSubject.add(playing);
       }
       final transportPlaying = playing || _lastLoading;
@@ -150,6 +152,10 @@ final class LivePlayerFacade {
       }
     });
     _errorSub = _controller.onError.listen((failure) {
+      // 终局失败：这次播放能试的线路和引擎都已经试完。置位后播放页才会挂上
+      // PlaybackFailureOverlay 的「重试」入口；此前这个标志从未被写入，失败
+      // 只剩一条几秒后就消失的 Toast 和一张封面，页面看起来像是"没反应"。
+      hasError.value = true;
       _errorSubject.add(
         PlayerException(
           code: failure.code,
@@ -174,6 +180,9 @@ final class LivePlayerFacade {
     Object? sourceSelection,
   }) async {
     if (_disposed) return;
+    // 新的一次打开就是一次新的尝试：先把上一次的终局失败收起，让失败浮层
+    // 换回加载态，而不是在重试过程中还压着「重试」按钮。
+    hasError.value = false;
     _sourceResolver = sourceResolver;
     if (audioOnly) await setAudioOnlyMode(true, stopVideoDecoding: true);
     final sourceUrl = url.trim();
@@ -194,7 +203,9 @@ final class LivePlayerFacade {
     // Declared before the open so libmpv starts at the room's level; a
     // post-open setVolume let one 100% frame of audio through first.
     OpenVolume.pending = _openVolumeFor(liveroom);
-    AvPlayerChannel.instance.log('facade.play: url=$sourceUrl lines=${urls.length} backend=${backendIdOfEngine(preferredEngine)}');
+    AvPlayerChannel.instance.log(
+      'facade.play: url=$sourceUrl lines=${urls.length} backend=${backendIdOfEngine(preferredEngine)}',
+    );
     // 会话必须建在 open 之前，否则系统会在开播后重新评估音频焦点，把
     // AVPlayer 打断成 paused（听众听到的就是"播一下停几秒又播"）。
     if (liveroom != null) await _prepareNowPlaying(liveroom);
@@ -248,6 +259,7 @@ final class LivePlayerFacade {
     PlaybackSourceResolver? sourceResolver,
   }) async {
     if (_disposed) return;
+    hasError.value = false;
     _sourceResolver = sourceResolver;
     if (audioOnly) await setAudioOnlyMode(true, stopVideoDecoding: true);
     _room = liveroom;
@@ -351,6 +363,7 @@ final class LivePlayerFacade {
     plTrace('[play] resume() requested room=${_room?.roomId}');
     return _controller.resume();
   }
+
   Future<void> setVolume(double volume) => _controller.setVolume(volume.clamp(0.0, 1.0));
 
   /// 系统音量滑杆平台(Android/iOS)上,房间内滑杆控制的是系统音量;
@@ -361,6 +374,7 @@ final class LivePlayerFacade {
     if (Platform.isAndroid || Platform.isIOS) return 1.0;
     return (room?.getSavedVolume() ?? 1.0).clamp(0.0, 1.0);
   }
+
   Future<void> setAudioOnly(bool audioOnly) => _controller.setAudioOnly(audioOnly);
   void setPresentationVisible(bool visible) => _controller.setPresentationVisible(visible);
 
@@ -482,6 +496,11 @@ final class LivePlayerFacade {
   bool ownsVideoController(dynamic controller) => identical(_activeVideoController, controller);
 
   void _onStateChanged(PlayerCoreState state) {
+    // 恢复出画面就等于上一次终局失败已经翻篇：不清掉这个标志，失败浮层会一直
+    // 盖在正在播放的画面上（重试成功、或别的恢复路径救回来时都会遇到）。
+    if (state.playback == PlayerPlaybackState.playing && hasError.value) {
+      hasError.value = false;
+    }
     final loading = state.playback == PlayerPlaybackState.buffering;
     if (loading != _lastLoading) {
       _lastLoading = loading;

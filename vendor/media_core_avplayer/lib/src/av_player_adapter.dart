@@ -65,6 +65,15 @@ final class AvPlayerAdapter extends PlayerAdapterBase implements PlayerVideo {
   BoxFit _videoFit = BoxFit.contain;
   bool _audioOnly = false;
 
+  /// Whether the source being played is a live stream.
+  ///
+  /// A live engine completion is never "the video finished": it means the CDN
+  /// closed the connection (斗鱼's web-h5 FLV answers with ~0.5 s of media and
+  /// then EOS). Reporting it as a plain completion left the room on a frozen
+  /// frame behind an endless "正在缓冲" cover with no retry; a live end is a
+  /// failed line, so it goes through the same error path as any other failure.
+  bool _live = false;
+
   /// Whether the engine is currently stalled waiting for data.
   ///
   /// Buffer-percentage reports arrive far more often than the state changes,
@@ -132,6 +141,7 @@ final class AvPlayerAdapter extends PlayerAdapterBase implements PlayerVideo {
 
     _videoSizeNotifier.value = null;
     _buffering = false;
+    _live = source.isLive;
     _prepared = Completer<void>();
 
     final url = source.uri.toString();
@@ -144,19 +154,42 @@ final class AvPlayerAdapter extends PlayerAdapterBase implements PlayerVideo {
     // keeps the room on its loading state instead of showing a black picture
     // that never fills in, and what turns a dead line into an error the
     // recovery ladder can act on.
-    await _awaitPrepared();
+    await _awaitPrepared(live: source.isLive, uri: source.uri);
     await _channel.log('opened: ${source.uri}');
   }
 
-  Future<void> _awaitPrepared() async {
+  /// 等 `prepared` 的上限：直播比点播短，HLS 又要比 FLV 长。
+  ///
+  /// 来秀的 flv 有时会卡在 prepare 阶段——数据在正常下载（实测 ~2.5 Mbps），
+  /// 但原生解封装迟迟不进 `prepared`，要等上层放弃并释放才继续。原来统一等
+  /// 12 秒，直播的每一秒都是纯损失：直播没有回看价值，"早点失败、让上层换线
+  /// 或重试"比"让用户盯着缓冲圈 12 秒"更划算。
+  ///
+  /// HLS 例外：起播必须先拿到清单、再下载切片，斗鱼原画 2K60 一个切片就有
+  /// 4.2 MB（4.17 s / ~8 Mbps），实证 6 秒内到不了 `prepared`。这个上限按封装
+  /// 分开，FLV 仍然快失败。
+  static const Duration _livePrepareTimeout = Duration(seconds: 6);
+  static const Duration _liveHlsPrepareTimeout = Duration(seconds: 12);
+  static const Duration _onDemandPrepareTimeout = Duration(seconds: 12);
+
+  Future<void> _awaitPrepared({required bool live, required Uri uri}) async {
     final prepared = _prepared;
     if (prepared == null) {
       return;
     }
+    final bool hls = uri.path.toLowerCase().endsWith('.m3u8');
+    final timeout = !live
+        ? _onDemandPrepareTimeout
+        : hls
+        ? _liveHlsPrepareTimeout
+        : _livePrepareTimeout;
     try {
-      await prepared.future.timeout(const Duration(seconds: 12));
+      await prepared.future.timeout(timeout);
     } on TimeoutException {
-      throw StateError('AVPlayer did not reach the prepared state in time.');
+      throw StateError(
+        'AVPlayer did not reach the prepared state in time '
+        '(${timeout.inSeconds}s).',
+      );
     } finally {
       _prepared = null;
     }
@@ -297,6 +330,15 @@ final class AvPlayerAdapter extends PlayerAdapterBase implements PlayerVideo {
       case AvPlayerEventType.stopped:
         break;
       case AvPlayerEventType.completed:
+        if (_live) {
+          // A live stream has no end: EOS is the CDN hanging up. Treated as a
+          // completion it would leave the picture frozen and the room waiting
+          // for data that never comes; as a failure the line is retried or
+          // replaced, and the user sees the failure instead of a spinner.
+          _channel.log('live stream ended (EOS)');
+          reportEngineError(code: PlayerErrorCode.streamEndedUnexpectedly, message: '直播流已结束：CDN 关闭了连接');
+          break;
+        }
         emitCompleted();
       case AvPlayerEventType.buffering:
         _buffering = event.isBuffering;
@@ -382,11 +424,7 @@ final class _AvPlayerTexture extends StatelessWidget {
                 final destination = fitted.destination;
                 return ClipRect(
                   child: Center(
-                    child: SizedBox(
-                      width: destination.width,
-                      height: destination.height,
-                      child: texture,
-                    ),
+                    child: SizedBox(width: destination.width, height: destination.height, child: texture),
                   ),
                 );
               },

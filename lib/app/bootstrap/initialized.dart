@@ -114,12 +114,15 @@ class AppInitializer {
       configureIngestFfmpegStarter(ffmpegKitIngestStarter);
     }
     // The player hands its candidate sources to this interceptor before opening
-    // them, so a line the engine cannot parse is remuxed over loopback instead of
+    // them, so a line the engine cannot parse is served over loopback instead of
     // failing. Registered here rather than in the domain: the domain only knows
-    // the abstraction, and the FFmpeg runtime above is what makes it work.
-    if (!PlatformUtils.isOhos) {
-      GlobalPlayerService.sourceInterceptorFactory = IngestSourceInterceptor.new;
-    }
+    // the abstraction, and the relay runtime is what makes it work.
+    //
+    // Ohos 也要注册：斗鱼 m3u8 的响应类型不是标准 HLS 类型、切片又是相对路径，
+    // 原生 HLS 读取直接 `Parse meta failed`；声明了 unresolvedChildren 的线路
+    // 需要 loopback 清单中转。中转本身是纯 Dart 的 HTTP 服务，不依赖 FFmpeg
+    // （需要 FFmpeg 的那条策略在没有 runtime 时会自然退回直连）。
+    GlobalPlayerService.sourceInterceptorFactory = IngestSourceInterceptor.new;
     configureLiveInputPlaybackBinder(bindSiteInputForPlayback);
     configureWebSocketProxyRouting((_) {
       final proxy = SettingsService.to.proxy;

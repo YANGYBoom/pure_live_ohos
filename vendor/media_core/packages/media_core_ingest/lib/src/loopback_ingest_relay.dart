@@ -39,6 +39,10 @@ final class LoopbackIngestRelay {
        _childIdleTimeout = childIdleTimeout,
        _maximumManifestBytes = maximumManifestBytes,
        _childUriPolicy = childUriPolicy,
+       // A child policy is the platform's own answer for "what query do the
+       // children need": when it exists it owns the contract, so the parent's
+       // query must not be layered underneath it.
+       _inheritParentQuery = childUriPolicy == null,
        _cookies = sessionCookies ? HlsSessionCookies() : null {
     _children['root.m3u8'] = _Child(uri: upstream, manifest: true);
   }
@@ -128,6 +132,7 @@ final class LoopbackIngestRelay {
   final Duration _childIdleTimeout;
   final int _maximumManifestBytes;
   final Uri Function(Uri)? _childUriPolicy;
+  final bool _inheritParentQuery;
   final HlsSessionCookies? _cookies;
 
   final Map<String, _Child> _children = <String, _Child>{};
@@ -265,12 +270,27 @@ final class LoopbackIngestRelay {
   }
 
   /// Registers [raw] (resolved against [manifest]) and returns its loopback URL.
+  ///
+  /// A relative child inherits the *playlist's* query: providers that sign the
+  /// playlist and leave its children relative (斗鱼's `xxx_dy_12.ts?vhost=...&
+  /// edge_slice=true`) expect the session/token params to ride along. RFC 3986
+  /// resolution drops them, and the signed CDN then answers 404 for every
+  /// segment — the player reports `IO resource not found`, the line dies and the
+  /// room falls back to the FLV it cannot play. Child params still win, so a
+  /// `vhost` or `token` the child names itself is what gets sent.
   String? _localUrl(Uri manifest, String raw) {
-    final Uri? resolved = Uri.tryParse(raw) == null
-        ? null
-        : manifest.resolve(raw);
-    if (resolved == null ||
-        !const <String>{
+    final Uri? child = Uri.tryParse(raw);
+    if (child == null) return null;
+    Uri resolved = manifest.resolve(raw);
+    if (_inheritParentQuery &&
+        !child.hasScheme &&
+        child.host.isEmpty &&
+        manifest.hasQuery) {
+      resolved = resolved.replace(
+        query: _mergeQuery(manifest.query, child.query),
+      );
+    }
+    if (!const <String>{
           'http',
           'https',
         }.contains(resolved.scheme.toLowerCase()) ||
@@ -293,6 +313,27 @@ final class LoopbackIngestRelay {
       port: _server.port,
       path: '/$_secret/$name',
     ).toString();
+  }
+
+  /// Parent params first, child params overriding them by name.
+  ///
+  /// Duplicates are collapsed because a signed CDN validates one value per
+  /// name; sending `vhost=a&vhost=b` is a different request than sending `b`.
+  static String _mergeQuery(String parent, String child) {
+    if (child.isEmpty) return parent;
+    if (parent.isEmpty) return child;
+    final Map<String, List<String>> merged = <String, List<String>>{
+      for (final MapEntry<String, List<String>> entry in Uri(
+        query: parent,
+      ).queryParametersAll.entries)
+        entry.key: List<String>.of(entry.value),
+    };
+    for (final MapEntry<String, List<String>> entry in Uri(
+      query: child,
+    ).queryParametersAll.entries) {
+      merged[entry.key] = List<String>.of(entry.value);
+    }
+    return Uri(queryParameters: merged).query;
   }
 
   static String _extensionOf(Uri uri) {
