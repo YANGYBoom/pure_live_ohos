@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/models/live_category.dart';
+import 'package:pure_live/domains/live/data/area_visibility_store.dart';
 import 'package:pure_live/domains/live/presentation/areas/area_cover_validator.dart';
 import 'package:pure_live/domains/live/presentation/areas/area_display_config.dart';
 import 'package:pure_live/domains/live/presentation/areas/area_pic_mapper.dart';
@@ -45,6 +47,24 @@ class AreasListController extends ServerAllPageController<LiveArea> {
   AreasListController(this.site);
 
   @override
+  void onInit() {
+    super.onInit();
+    // 管理页改完显隐后分区页要立刻跟上：刷新会重走一次目录装配。
+    AreaVisibilityStore.instance.revision.addListener(_onVisibilityChanged);
+  }
+
+  @override
+  void onClose() {
+    AreaVisibilityStore.instance.revision.removeListener(_onVisibilityChanged);
+    super.onClose();
+  }
+
+  void _onVisibilityChanged() {
+    if (isClosed) return;
+    unawaited(refreshData());
+  }
+
+  @override
   Future<List<LiveArea>> fetchAllServerData() async {
     if (isClosed) return [];
     var result = await site.liveSite.getCategores(1, 1000);
@@ -54,6 +74,30 @@ class AreasListController extends ServerAllPageController<LiveArea> {
     final selectedId = tabIndex.value >= 0 && tabIndex.value < categories.length ? categories[tabIndex.value].id : null;
     var channels = result.map((e) => AppLiveCategory.fromLiveCategory(e)).toList();
     AreaPicMapper.updateAreaListMaps(channels);
+
+    // 平台目录会变（新分区冒出来、旧分区消失）：如果这个平台是「关闭所有」
+    // 状态，先把新出现的分区补进隐藏列表，只有用户手动打开过的才放行。
+    await AreaVisibilityStore.instance.reconcile(site.id, <String>[
+      for (final AppLiveCategory category in channels)
+        for (final LiveArea area in category.children)
+          if (area.identityKey != null) area.identityKey!,
+    ]);
+    if (isClosed) return [];
+
+    // 用户在「直播平台分区管理」里隐藏的分区不参与展示：过滤放在目录装配阶段，
+    // 扁平化和分页都基于过滤后的结果，不会出现空标签或残留位置。
+    final Set<String> hiddenAreas = AreaVisibilityStore.instance.hiddenFor(site.id);
+    if (hiddenAreas.isNotEmpty) {
+      for (final AppLiveCategory category in channels) {
+        category.children.removeWhere(
+          (LiveArea area) => area.identityKey != null && hiddenAreas.contains(area.identityKey),
+        );
+      }
+    }
+
+    // 子分类下一个分区都没有（服务端本来就空，或分区被全部隐藏）时整栏隐藏，
+    // 避免顶部还留着一个点进去只有「未发现分区」的空标签。
+    channels = dropEmptyCategories(channels);
 
     // A refreshed taxonomy may remove or reorder a parent (for example CC's
     // four legacy tabs becoming live categories plus official entry points).

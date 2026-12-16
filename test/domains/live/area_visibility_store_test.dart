@@ -1,0 +1,95 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:pure_live/core/storage/hive_pref_util.dart';
+import 'package:pure_live/domains/live/data/area_visibility_store.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    await Hive.openBox<dynamic>('app_settings', bytes: Uint8List(0));
+    await HivePrefUtil.init();
+  });
+
+  tearDownAll(() async {
+    await Hive.close();
+  });
+
+  final AreaVisibilityStore store = AreaVisibilityStore.instance;
+
+  setUp(() async {
+    await store.showAllPlatforms(<String>['douyu', 'huya']);
+  });
+
+  test('hideAll 一次性写入该平台全部分区，并触发一次刷新通知', () async {
+    final int before = store.revision.value;
+    await store.hideAll('douyu', <String>['douyu|a', 'douyu|b', 'douyu|c']);
+
+    expect(store.hiddenFor('douyu'), <String>{'douyu|a', 'douyu|b', 'douyu|c'});
+    expect(store.revision.value, before + 1);
+
+    // 重复写入相同集合不再触发通知。
+    await store.hideAll('douyu', <String>['douyu|c', 'douyu|a', 'douyu|b']);
+    expect(store.revision.value, before + 1);
+  });
+
+  test('hideAll 覆盖旧记录：之前只隐藏了单个分区也会被整体替换', () async {
+    await store.setHidden('huya', 'huya|old', hidden: true);
+    await store.hideAll('huya', <String>['huya|x', 'huya|y']);
+
+    expect(store.hiddenFor('huya'), <String>{'huya|x', 'huya|y'});
+  });
+
+  test('showAllPlatforms 一次性清空多个平台的隐藏记录', () async {
+    await store.hideAll('douyu', <String>['douyu|a']);
+    await store.hideAll('huya', <String>['huya|b']);
+    final int before = store.revision.value;
+
+    await store.showAllPlatforms(<String>['douyu', 'huya', 'bilibili']);
+
+    expect(store.hiddenFor('douyu'), isEmpty);
+    expect(store.hiddenFor('huya'), isEmpty);
+    expect(store.revision.value, before + 1);
+  });
+
+  test('关闭所有后目录里新冒出来的分区会被自动补进隐藏列表', () async {
+    await store.hideAll('huya', <String>['huya|a', 'huya|b']);
+    final int before = store.revision.value;
+
+    // 目录刷新：b 消失，c 是新出现的分区。
+    await store.reconcile('huya', <String>['huya|a', 'huya|c']);
+
+    expect(store.hiddenFor('huya'), <String>{'huya|a', 'huya|c'});
+    // 校准发生在目录刷新流程里，不能触发刷新通知，否则会死循环。
+    expect(store.revision.value, before);
+  });
+
+  test('关闭所有后手动打开的分区，目录刷新时仍然保持可见', () async {
+    await store.hideAll('huya', <String>['huya|a', 'huya|b', 'huya|c']);
+    await store.setHidden('huya', 'huya|b', hidden: false);
+
+    // 目录刷新：多了一个 d，白名单里的 b 仍然要放行。
+    await store.reconcile('huya', <String>['huya|a', 'huya|b', 'huya|c', 'huya|d']);
+
+    expect(store.hiddenFor('huya'), <String>{'huya|a', 'huya|c', 'huya|d'});
+  });
+
+  test('关闭所有后再次关闭某个已打开的分区，会从白名单移除', () async {
+    await store.hideAll('huya', <String>['huya|a', 'huya|b']);
+    await store.setHidden('huya', 'huya|b', hidden: false);
+    await store.setHidden('huya', 'huya|b', hidden: true);
+
+    await store.reconcile('huya', <String>['huya|a', 'huya|b', 'huya|c']);
+    expect(store.hiddenFor('huya'), <String>{'huya|a', 'huya|b', 'huya|c'});
+  });
+
+  test('打开所有之后新分区不再被自动隐藏', () async {
+    await store.hideAll('huya', <String>['huya|a']);
+    await store.showAll('huya');
+
+    await store.reconcile('huya', <String>['huya|a', 'huya|b']);
+    expect(store.hiddenFor('huya'), isEmpty);
+  });
+}

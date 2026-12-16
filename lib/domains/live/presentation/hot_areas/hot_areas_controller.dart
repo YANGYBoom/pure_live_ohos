@@ -86,4 +86,26 @@ class HotAreasController extends GetxController {
     final newOrderSavedIds = visibleSites.map((site) => site.id).toList(growable: false);
     FavoriteRoomController.to.hotAreasList.v = newOrderSavedIds;
   }
+
+  /// 把某个已显示的平台直接挪到可见列表最前面（一键置顶）。
+  void moveToTop(String id) {
+    final currentSavedIds = List<String>.from(FavoriteRoomController.to.hotAreasList.v);
+    if (currentSavedIds.length <= 1 || !currentSavedIds.contains(id) || currentSavedIds.first == id) return;
+    final updated = movePlatformIdToTop(currentSavedIds, id);
+    final visibleSet = updated.toSet();
+    final visibleSites = <Site>[];
+    for (final String item in updated) {
+      final Site? site = sites.firstWhereOrNull((Site element) => element.id == item);
+      if (site != null) visibleSites.add(site);
+    }
+    final hiddenSites = sites.where((Site site) => !visibleSet.contains(site.id)).toList(growable: false);
+    sites.assignAll([...visibleSites, ...hiddenSites]);
+    FavoriteRoomController.to.hotAreasList.v = updated;
+  }
+}
+
+/// 把 [id] 移到可见平台顺序的最前面，其余平台保持原有相对顺序。
+List<String> movePlatformIdToTop(List<String> visibleIds, String id) {
+  if (!visibleIds.contains(id)) return List<String>.from(visibleIds);
+  return <String>[id, ...visibleIds.where((String item) => item != id)];
 }

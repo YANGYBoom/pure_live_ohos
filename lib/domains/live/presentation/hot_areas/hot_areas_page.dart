@@ -40,6 +40,8 @@ class HotAreasPage extends GetView<HotAreasController> {
                 itemBuilder: (context, index) {
                   final item = controller.sites[index];
                   final bool isShow = controller.isSiteVisible(item.id);
+                  final bool canReorder = isShow && visibleCount > 1;
+                  final bool isTop = FavoriteRoomController.to.hotAreasList.v.firstOrNull == item.id;
 
                   Widget buildControls() => Row(
                     key: ValueKey('platform-controls-${item.id}'),
@@ -51,7 +53,22 @@ class HotAreasPage extends GetView<HotAreasController> {
                         activeThumbColor: theme.colorScheme.primary,
                         onChanged: (bool value) => controller.onChanged(item.id, value),
                       ),
-                      if (isShow && visibleCount > 1) ...[
+                      if (canReorder && !isTop) ...[
+                        const SizedBox(width: 8),
+                        Tooltip(
+                          message: i18n('move_to_top'),
+                          child: InkResponse(
+                            key: ValueKey('platform-top-${item.id}'),
+                            onTap: () => controller.moveToTop(item.id),
+                            radius: 22,
+                            child: const SizedBox.square(
+                              dimension: kMinInteractiveDimension,
+                              child: Center(child: Icon(Remix.arrow_up_double_line, size: 20)),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (canReorder) ...[
                         const SizedBox(width: 8),
                         Tooltip(
                           message: i18n('drag_to_sort_tip'),
@@ -68,32 +85,37 @@ class HotAreasPage extends GetView<HotAreasController> {
                     ],
                   );
 
-                  return Material(
+                  // 整行也可以长按拖拽：单独的拖拽把手很难点中。
+                  return ReorderableDelayedDragStartListener(
                     key: ValueKey(item.id),
-                    color: Colors.transparent,
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final title = Text(
-                          item.name,
-                          key: ValueKey('platform-title-${item.id}'),
-                          style: AppTextStyles.t15.copyWith(fontWeight: FontWeight.w600),
-                        );
-                        final controls = buildControls();
-                        final stackControls =
-                            constraints.maxWidth < 360 || MediaQuery.textScalerOf(context).scale(1) > 1.5;
-                        return ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                          title: stackControls
-                              ? Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [title, const SizedBox(height: 6), controls],
-                                )
-                              : title,
-                          leading: PlatformLogo(site: item, size: 24),
-                          trailing: stackControls ? null : controls,
-                        );
-                      },
+                    index: index,
+                    enabled: canReorder,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final title = Text(
+                            item.name,
+                            key: ValueKey('platform-title-${item.id}'),
+                            style: AppTextStyles.t15.copyWith(fontWeight: FontWeight.w600),
+                          );
+                          final controls = buildControls();
+                          final stackControls =
+                              constraints.maxWidth < 360 || MediaQuery.textScalerOf(context).scale(1) > 1.5;
+                          return ListTile(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                            title: stackControls
+                                ? Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [title, const SizedBox(height: 6), controls],
+                                  )
+                                : title,
+                            leading: PlatformLogo(site: item, size: 24),
+                            trailing: stackControls ? null : controls,
+                          );
+                        },
+                      ),
                     ),
                   );
                 },

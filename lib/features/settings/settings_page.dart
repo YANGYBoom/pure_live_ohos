@@ -1,6 +1,4 @@
 import 'package:remixicon/remixicon.dart';
-import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
-import 'package:pure_live/domains/live/presentation/favorite/favorite_page.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/platform/glass_nav_bar.dart';
 import 'package:pure_live/core/source_check/source_check_feature.dart';
@@ -15,6 +13,7 @@ import 'package:pure_live/features/settings/pages/video_settings_page.dart';
 import 'package:pure_live/features/settings/pages/local_config_preview_page.dart';
 import 'package:pure_live/features/settings/pages/general_settings_page.dart';
 import 'package:pure_live/features/settings/pages/platform_settings_page.dart';
+import 'package:pure_live/features/settings/pages/platform_area_visibility_page.dart';
 import 'package:pure_live/features/settings/pages/navigation_settings_page.dart';
 import 'package:pure_live/features/settings/pages/cache_data_settings_page.dart';
 import 'package:pure_live/features/settings/pages/network_proxy_settings_page.dart';
@@ -81,25 +80,24 @@ class MyPage extends StatelessWidget {
           const SizedBox(height: 28),
           context.buildGroupTitle(i18n('my_library')),
           context.buildModernCard([
-            if (Get.isRegistered<FavoriteRoomController>())
-              Obx(
-                () => context.buildTile(
-                  icon: Remix.heart_3_line,
-                  title: i18n('favorites_title'),
-                  subtitle: i18n(
-                    'my_favorites_count',
-                    args: {'count': FavoriteRoomController.to.favoriteRooms.v.length.toString()},
-                  ),
-                  onTap: () => Get.to(() => const FavoritePage()),
-                ),
-              ),
-            if (!Get.isRegistered<FavoriteRoomController>())
-              context.buildTile(
-                icon: Remix.heart_3_line,
-                title: i18n('favorites_title'),
-                subtitle: i18n('my_library_subtitle'),
-                onTap: () => Get.to(() => const FavoritePage()),
-              ),
+            context.buildTile(
+              icon: Remix.apps_2_line,
+              title: i18n("platform_settings"),
+              subtitle: i18n("platform_settings_desc"),
+              onTap: () => Get.to(() => const PlatformSettingsPage()),
+            ),
+            context.buildTile(
+              icon: Remix.layout_grid_line,
+              title: i18nOr('platform_area_visibility', '直播平台分区管理'),
+              subtitle: i18nOr('platform_area_visibility_desc', '按平台分组，显隐指定分区'),
+              onTap: () => Get.to(() => const PlatformAreaVisibilityPage()),
+            ),
+            context.buildTile(
+              icon: Remix.image_line,
+              title: i18n('area_cover_mapping_title'),
+              subtitle: i18n('area_cover_mapping_subtitle'),
+              onTap: () => Get.to(() => const AreaCoverMappingPage()),
+            ),
             context.buildTile(
               icon: Remix.history_line,
               title: i18n('history'),
@@ -128,12 +126,6 @@ class MyPage extends StatelessWidget {
               title: i18n('open_link'),
               subtitle: i18n('my_open_link_subtitle'),
               onTap: () => Get.toNamed(RoutePath.kToolbox),
-            ),
-            context.buildTile(
-              icon: Remix.image_line,
-              title: i18n('area_cover_mapping_title'),
-              subtitle: i18n('area_cover_mapping_subtitle'),
-              onTap: () => Get.to(() => const AreaCoverMappingPage()),
             ),
             context.buildTile(
               icon: Remix.cloud_line,
@@ -288,12 +280,6 @@ class SettingsPage extends GetView<SettingsService> {
               title: i18n("navigation_display_settings"),
               subtitle: i18n("navigation_display_settings_desc"),
               onTap: () => Get.to(() => NavigationSettingsPage()),
-            ),
-            context.buildTile(
-              icon: Remix.apps_2_line,
-              title: i18n("platform_settings"),
-              subtitle: i18n("platform_settings_desc"),
-              onTap: () => Get.to(() => const PlatformSettingsPage()),
             ),
           ]),
 

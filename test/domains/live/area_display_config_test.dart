@@ -30,6 +30,20 @@ void main() {
       expect(flattened.map((area) => area.areaId).toList(), <String>['a-0', 'a-1', 'b-0', 'b-1', 'b-2']);
     });
 
+    test('empty categories are dropped so no blank tab is rendered', () {
+      final List<LiveCategory> kept = dropEmptyCategories(<LiveCategory>[
+        _category('a', 0),
+        _category('b', 2),
+        _category('c', 0),
+        _category('d', 1),
+      ]);
+      expect(kept.map((category) => category.id).toList(), <String>['b', 'd']);
+    });
+
+    test('dropping empty categories leaves an empty list when everything is hidden', () {
+      expect(dropEmptyCategories(<LiveCategory>[_category('a', 0)]), isEmpty);
+    });
+
     test('site ids match case- and space-insensitively', () {
       expect(isFlatAreaSite(' Douyin '), isTrue);
       expect(isFlatAreaSite(Sites.bilibiliSite), isFalse);

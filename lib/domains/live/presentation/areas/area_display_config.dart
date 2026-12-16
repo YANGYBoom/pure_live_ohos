@@ -47,6 +47,16 @@ bool isFlatAreaSite(String siteId) => flatAreaSites.contains(siteId.trim().toLow
 bool shouldFlattenCategories(String siteId, List<LiveCategory> categories) =>
     categories.length <= 1 || isFlatAreaSite(siteId);
 
+/// Drops top-level categories that have no areas left.
+///
+/// A category can end up empty either because the server returned it without
+/// children or because every area under it was hidden in the visibility
+/// settings. Either way the tab carries no information, so it should not be
+/// rendered at all.
+List<T> dropEmptyCategories<T extends LiveCategory>(List<T> categories) {
+  return categories.where((category) => category.children.isNotEmpty).toList();
+}
+
 /// Flattens the two-level category directory into one list.
 ///
 /// Every entry keeps the name of its top-level group ([LiveArea.typeName] is
