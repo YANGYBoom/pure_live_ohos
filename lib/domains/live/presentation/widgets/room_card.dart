@@ -994,6 +994,9 @@ class RoomCard extends StatelessWidget {
       key: const ValueKey('room-card-title'),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
+      // 标题与主播名一律左对齐：卡片在不同列表里可能被居中容器包住，
+      // 显式指定比依赖继承更稳。
+      textAlign: TextAlign.left,
       style: AppTextStyles.t13.copyWith(
         fontSize: dense ? 13.5 : 15,
         height: 1.35,
@@ -1032,6 +1035,7 @@ class RoomCard extends StatelessWidget {
               key: const ValueKey('room-card-anchor-name'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.left,
               style: AppTextStyles.t12.copyWith(
                 fontSize: 12,
                 height: 1.15,
@@ -1106,6 +1110,7 @@ class RoomCard extends StatelessWidget {
                     room.title ?? '',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.left,
                     style: (dense ? AppTextStyles.t13 : AppTextStyles.t15).copyWith(
                       height: 1.2,
                       fontWeight: FontWeight.w600,
@@ -1119,6 +1124,7 @@ class RoomCard extends StatelessWidget {
                       key: const ValueKey('room-card-anchor-name'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.left,
                       style: (dense ? AppTextStyles.t12 : AppTextStyles.t13).copyWith(
                         height: 1.2,
                         fontWeight: FontWeight.w500,
@@ -1180,6 +1186,10 @@ class RoomCard extends StatelessWidget {
                   : Column(
                       key: const ValueKey('room-card-cover-layout'),
                       mainAxisSize: MainAxisSize.min,
+                      // 封面布局必须把子项拉满宽度：默认的 center 对齐会让文字区按
+                      // 自身固有宽度居中（标题短的卡片看起来像居中排版，长标题又能
+                      // 占满整行显示成左对齐），同一页里就出现两种对齐状态。
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Stack(
                           children: [

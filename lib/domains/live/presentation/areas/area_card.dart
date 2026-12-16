@@ -198,6 +198,7 @@ class _AreaCardState extends State<AreaCard> {
                           displayName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.left,
                           style: AppTextStyles.t12.copyWith(fontWeight: FontWeight.w600),
                         ),
                       ),
