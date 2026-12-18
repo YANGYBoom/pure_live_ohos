@@ -3,10 +3,13 @@ import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/platform/glass_nav_bar.dart';
 import 'package:pure_live/core/platform/platform_utils.dart';
 import 'package:pure_live/core/source_check/source_check_result_store.dart';
+import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
 import 'package:pure_live/domains/live/presentation/favorite/favorite_controller.dart';
 import 'package:pure_live/domains/live/presentation/widgets/room_card.dart';
 import 'package:pure_live/domains/live/presentation/widgets/room_card_layout.dart';
 import 'package:pure_live/domains/live/presentation/widgets/source_check_status.dart';
+import 'package:pure_live/domains/live/presentation/favorite/favorite_room_list_row.dart';
+import 'package:pure_live/domains/live/presentation/popular/favorite_room_rail.dart';
 
 @visibleForTesting
 bool shouldWrapFavoritePullToRefresh({required double viewportWidth, required bool isMobilePlatform}) {
@@ -14,6 +17,16 @@ bool shouldWrapFavoritePullToRefresh({required double viewportWidth, required bo
   // keep pull-to-refresh. Width alone only selects the responsive grid; it is
   // not a reliable desktop-platform signal.
   return isMobilePlatform || viewportWidth <= 680;
+}
+
+@visibleForTesting
+({List<LiveRoom> playable, List<LiveRoom> notPlayable}) groupFavoriteRoomsByPlayableStatus(Iterable<LiveRoom> rooms) {
+  final playable = <LiveRoom>[];
+  final notPlayable = <LiveRoom>[];
+  for (final room in rooms) {
+    (room.isPlayableNow ? playable : notPlayable).add(room);
+  }
+  return (playable: playable, notPlayable: notPlayable);
 }
 
 class RoomGridView extends StatefulWidget {
@@ -62,6 +75,8 @@ class _RoomGridViewState extends State<RoomGridView> {
           final SourceCheckCategory? category = checkStore.hasAnyResult ? _checkFilter.value : null;
           final List<LiveRoom> rooms = checkStore.arrange(widget.displayList, category: category);
           final dense = SettingsService.to.app.enableDenseFavorites.v;
+          // 在 Obx 顶层订阅视图模式，切换列表/网格时整棵子树重建。
+          final viewMode = SettingsService.to.app.favoriteRoomViewMode.v;
           final spacing = SettingsService.to.theme.liveGridCrossAxisSpacing;
           final mainAxisSpacing = SettingsService.to.theme.liveGridMainAxisSpacing;
           final roomCardAppearance = SettingsService.to.roomCard.resolve();
@@ -103,7 +118,7 @@ class _RoomGridViewState extends State<RoomGridView> {
           Widget buildScrollable(ScrollPhysics physics) {
             if (rooms.isEmpty) return buildEmptyScrollable(physics);
 
-            final itemWidth = (width - 24 - spacing * (crossAxisCount - 1)) / crossAxisCount;
+            final itemWidth = (width - 32 - spacing * (crossAxisCount - 1)) / crossAxisCount;
             final gridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
               crossAxisSpacing: spacing,
@@ -128,20 +143,53 @@ class _RoomGridViewState extends State<RoomGridView> {
             );
 
             // 关注页：已开播（含录播）在上，未开播在下，各带分组标题。
+            //
+            // 顶部头像横排只画用户手动标了「重点关注」的主播，没标就整条不出现。
+            // 以前它直接把 live 全量画一遍，下面「已开播」网格再画一次，同一批
+            // 主播重复两遍，页面自然显得又长又重。
             if (widget.groupByLiveStatus) {
-              final live = rooms.where((room) => room.isPlayableNow).toList();
-              final offline = rooms.where((room) => !room.isPlayableNow).toList();
-              Widget sectionHeader(String label, int count) {
+              final statusGroups = groupFavoriteRoomsByPlayableStatus(rooms);
+              final live = statusGroups.playable;
+              final offline = statusGroups.notPlayable;
+
+              /// 已开播 / 未开播分组标题：左侧状态点 + 标题，右侧数量。
+              Widget sectionHeader(String label, int count, {required bool liveNow}) {
+                final colors = Theme.of(context).colorScheme;
+                final accent = liveNow ? colors.primary : colors.onSurfaceVariant;
                 return SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+                    // 分组之间只靠这条上边距分家，16 px 叠加网格自身留白后
+                    // 一整屏几乎全是空白，压到 12 px 仍能分出层级。
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
                     child: Row(
                       children: [
-                        Text(label, style: AppTextStyles.t15.copyWith(fontWeight: FontWeight.w700)),
-                        const SizedBox(width: 6),
-                        Text(
-                          '$count',
-                          style: AppTextStyles.t12.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.t15.copyWith(fontWeight: FontWeight.w700, color: colors.onSurface),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          constraints: const BoxConstraints(minWidth: 28, minHeight: 24),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '$count',
+                            style: AppTextStyles.t11.copyWith(color: accent, fontWeight: FontWeight.w700),
+                          ),
                         ),
                       ],
                     ),
@@ -151,7 +199,7 @@ class _RoomGridViewState extends State<RoomGridView> {
 
               Widget sectionGrid(List<LiveRoom> sectionRooms) {
                 return SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   sliver: SliverGrid.builder(
                     gridDelegate: gridDelegate,
                     itemCount: sectionRooms.length,
@@ -160,16 +208,46 @@ class _RoomGridViewState extends State<RoomGridView> {
                 );
               }
 
+              Widget sectionList(List<LiveRoom> sectionRooms) {
+                return SliverList.builder(
+                  itemCount: sectionRooms.length,
+                  itemBuilder: (context, index) => FavoriteRoomListRow(room: sectionRooms[index]),
+                );
+              }
+
+              // 列表/网格由用户在关注页顶部切换；窄屏默认列表、宽屏默认网格，
+              // 但用户显式选择后一律尊重其选择。
+              final useList = viewMode == 'list';
+              Widget sectionFor(List<LiveRoom> sectionRooms) => useList ? sectionList(sectionRooms) : sectionGrid(sectionRooms);
+
               final grouped = CustomScrollView(
                 controller: widget.scrollController,
                 physics: physics,
                 scrollCacheExtent: ScrollCacheExtent.pixels(width > 680 ? 480 : 320),
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 slivers: [
-                  if (live.isNotEmpty) sectionHeader(i18n('online_room_title'), live.length),
-                  if (live.isNotEmpty) sectionGrid(live),
-                  if (offline.isNotEmpty) sectionHeader(i18n('offline_room_title'), offline.length),
-                  if (offline.isNotEmpty) sectionGrid(offline),
+                  // 重点关注横排：只有用户挑过主播才有，且只画挑过的那几个。
+                  // 放在分组标题之前、与网格同宽，读到的是同一份已过滤列表，
+                  // 切换平台/标签/搜索时不会漏出别的平台的房间。
+                  Obx(() {
+                    final important = selectImportantRailRooms(
+                      rooms,
+                      FavoriteRoomController.to.importantRoomKeys,
+                    );
+                    if (important.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+                    return SliverToBoxAdapter(
+                      child: FavoriteRoomRail(
+                        rooms: important,
+                        title: i18n('favorite_important_title'),
+                        markImportant: true,
+                        onRoomTap: (room) => AppNavigator.toLiveRoomDetail(liveRoom: room),
+                      ),
+                    );
+                  }),
+                  if (live.isNotEmpty) sectionHeader(i18n('online_room_title'), live.length, liveNow: true),
+                  if (live.isNotEmpty) sectionFor(live),
+                  if (offline.isNotEmpty) sectionHeader(i18n('favorite_offline_hosts'), offline.length, liveNow: false),
+                  if (offline.isNotEmpty) sectionFor(offline),
                   SliverToBoxAdapter(child: SizedBox(height: 12 + GlassNavBar.contentInset)),
                 ],
               );
@@ -183,7 +261,7 @@ class _RoomGridViewState extends State<RoomGridView> {
             }
 
             final Widget grid = GridView.builder(
-              padding: EdgeInsets.only(left: 12, right: 12, top: 12, bottom: 12 + GlassNavBar.contentInset),
+              padding: EdgeInsets.only(left: 16, right: 16, top: 12, bottom: 12 + GlassNavBar.contentInset),
               controller: widget.scrollController,
               physics: physics,
               scrollCacheExtent: ScrollCacheExtent.pixels(width > 680 ? 480 : 320),
@@ -215,6 +293,8 @@ class _RoomGridViewState extends State<RoomGridView> {
           // pull animation never armed.
           return buildFavoritePullToRefresh(
             siteId: widget.siteId,
+            // 视图模式变化时换 key，避免 EasyRefresh 复用旧的列表/网格子树。
+            cacheKey: viewMode,
             onRefresh: controller.refreshData,
             childBuilder: (_, physics) => buildScrollable(physics),
           );
@@ -229,9 +309,10 @@ Widget buildFavoritePullToRefresh({
   required String siteId,
   required Future<void> Function() onRefresh,
   required ERChildBuilder childBuilder,
+  String? cacheKey,
 }) {
   return EasyRefresh.builder(
-    key: ValueKey('favorite_pull_to_refresh_$siteId'),
+    key: ValueKey('favorite_pull_to_refresh_$siteId${cacheKey == null ? '' : '_$cacheKey'}'),
     header: MaterialHeader(
       key: ValueKey('favorite_pull_to_refresh_indicator_$siteId'),
       triggerOffset: 72,

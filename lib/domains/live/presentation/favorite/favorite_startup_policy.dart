@@ -125,3 +125,22 @@ List<LiveRoom> buildVerifiedFavoriteSnapshot(Iterable<LiveRoom> currentRooms, Ma
       .toList(growable: false);
   return (rooms: rooms, changed: changed);
 }
+
+/// Overlays refresh results that arrived while startup verification is still
+/// running onto the preview buckets.
+///
+/// 启动校验把每间房的状态先标成 unknown，首页「正在直播」横排（只收
+/// isLiveNow）因此在启动瞬间是空的 —— 用户看到的就是「一直刷不出来」。
+/// 每拿到一间房的结果就叠回预览，横排能在第一帧就出人，剩下的陆续补上。
+///
+/// 只按 [LiveRoom.identityKey] 替换，不新增、不删除房间：这一份预览的成员
+/// 与顺序属于上一次已知快照，刷新结果只负责更新状态。
+List<LiveRoom> applyFavoriteRefreshProgress(
+  Iterable<LiveRoom> rooms,
+  Map<String, LiveRoom> progress,
+) {
+  if (progress.isEmpty) return List<LiveRoom>.from(rooms, growable: false);
+  return rooms
+      .map((room) => progress[room.identityKey] ?? room)
+      .toList(growable: false);
+}

@@ -329,19 +329,13 @@ class DanmakuListViewState extends State<DanmakuListView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final edgeToEdge = useEdgeToEdgeDanmakuList(constraints.maxWidth);
-        final radius = edgeToEdge ? BorderRadius.zero : BorderRadius.circular(10);
+        final radius = edgeToEdge ? BorderRadius.zero : BorderRadius.circular(16);
         return Container(
           key: const ValueKey('danmaku-list-surface'),
           margin: edgeToEdge ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,
             borderRadius: radius,
-            border: edgeToEdge
-                ? null
-                : Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35), width: 0.5),
-            boxShadow: edgeToEdge
-                ? null
-                : [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4))],
           ),
           child: ClipRRect(
             borderRadius: radius,
@@ -376,7 +370,7 @@ class DanmakuListViewState extends State<DanmakuListView> {
                             dragStartBehavior: DragStartBehavior.down,
                             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                             physics: const PureLiveScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
                             scrollCacheExtent: const ScrollCacheExtent.pixels(360),
                             itemCount: _visibleMessages.length,
                             itemBuilder: (_, index) {
@@ -428,48 +422,66 @@ class DanmakuListViewState extends State<DanmakuListView> {
                   if (!controller.localInteractionController.enabled.v) return const SizedBox.shrink();
                   final state = controller.state.value;
                   final screenMode = state.ui.screenMode;
+                  final scheme = Theme.of(context).colorScheme;
                   return Material(
-                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    color: scheme.surface,
                     child: SafeArea(
                       top: false,
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _composerController,
-                                textInputAction: TextInputAction.send,
-                                onSubmitted: (_) => _sendLocalMessage(),
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  hintText: i18n('local_message_hint'),
-                                  prefixIcon: IconButton(
-                                    key: const ValueKey('portrait-local-danmaku-style'),
-                                    tooltip: i18n('local_danmaku_style'),
-                                    onPressed: () => showLocalDanmakuStyleEditor(
-                                      context,
-                                      controller: controller.localInteractionController,
+                        padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _composerController,
+                                  textInputAction: TextInputAction.send,
+                                  onSubmitted: (_) => _sendLocalMessage(),
+                                  style: AppTextStyles.t14.copyWith(color: scheme.onSurface),
+                                  decoration: InputDecoration(
+                                    isDense: true,
+                                    hintText: i18n('local_message_hint'),
+                                    hintStyle: AppTextStyles.t14.copyWith(color: scheme.onSurfaceVariant),
+                                    prefixIcon: IconButton(
+                                      key: const ValueKey('portrait-local-danmaku-style'),
+                                      tooltip: i18n('local_danmaku_style'),
+                                      onPressed: () => showLocalDanmakuStyleEditor(
+                                        context,
+                                        controller: controller.localInteractionController,
+                                      ),
+                                      icon: Icon(
+                                        Icons.auto_awesome_rounded,
+                                        size: 19,
+                                        color: screenMode == VideoMode.normal
+                                            ? scheme.primary
+                                            : Color(controller.localInteractionController.danmakuColor.v),
+                                      ),
                                     ),
-                                    icon: Icon(
-                                      Icons.auto_awesome_rounded,
-                                      size: 19,
-                                      color: screenMode == VideoMode.normal
-                                          ? Theme.of(context).primaryColor
-                                          : Color(controller.localInteractionController.danmakuColor.v),
+                                    suffixIcon: TextButton(
+                                      key: const ValueKey('local-danmaku-send'),
+                                      onPressed: _sendLocalMessage,
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: scheme.primary,
+                                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                                        minimumSize: const Size(0, 40),
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        textStyle: AppTextStyles.t14.copyWith(fontWeight: FontWeight.w700),
+                                      ),
+                                      child: Text(i18n('local_send_action')),
                                     ),
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    contentPadding: const EdgeInsets.symmetric(vertical: 13),
                                   ),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(22)),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 6),
-                            IconButton.filled(
-                              tooltip: i18n('local_send_message'),
-                              onPressed: _sendLocalMessage,
-                              icon: const Icon(Icons.send_rounded),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -505,107 +517,82 @@ class DanmakuItem extends StatelessWidget {
 
     final baseColor = Color.fromARGB(255, danmaku.color.r, danmaku.color.g, danmaku.color.b);
 
+    // Chat rows follow the playback design: no card background, the accent
+    // colour lives on the sender name, and the message body uses the neutral
+    // on-surface tone so long threads stay readable in both themes.
+    final scheme = theme.colorScheme;
     final vibrantColor =
         baseColor.toARGB32() == Colors.white.toARGB32() || baseColor.toARGB32() == Colors.black.toARGB32()
-        ? (isDark ? Colors.white : Colors.black)
+        ? scheme.primary
         : HSLColor.fromColor(baseColor).withLightness(isDark ? 0.75 : 0.52).withSaturation(1).toColor();
 
-    final cardBgColor = isDark ? theme.cardColor.withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.72);
-
-    final textColor = isDark ? Colors.white70 : Colors.black87;
+    final textColor = scheme.onSurface;
 
     return RepaintBoundary(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: cardBgColor,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: vibrantColor.withValues(alpha: 0.08), width: 0.5),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onSecondaryTap: () => _showActions(context),
+          onLongPress: () => _showActions(context),
+          onDoubleTap: _copyMessage,
+          child: Text.rich(
+            TextSpan(
               children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  margin: const EdgeInsets.only(top: 6, right: 10),
-                  decoration: BoxDecoration(color: vibrantColor, shape: BoxShape.circle),
-                ),
-
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onSecondaryTap: () => _showActions(context),
-                    onLongPress: () => _showActions(context),
-                    onDoubleTap: _copyMessage,
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          if (danmaku.avatar.isNotEmpty)
-                            WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Padding(
-                                padding: const EdgeInsets.only(right: 4),
-                                child: ClipOval(
-                                  child: Image.network(
-                                    danmaku.avatar,
-                                    width: 16,
-                                    height: 16,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          if (danmaku.fansName.isNotEmpty)
-                            WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Container(
-                                margin: const EdgeInsets.only(right: 4),
-                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: textColor.withValues(alpha: 0.18),
-                                  borderRadius: BorderRadius.circular(3),
-                                ),
-                                child: Text(
-                                  danmaku.fansLevel.isEmpty
-                                      ? danmaku.fansName
-                                      : '${danmaku.fansName} ${danmaku.fansLevel}',
-                                  style: AppTextStyles.t14.copyWith(
-                                    fontSize: 10,
-                                    height: 1.2,
-                                    fontWeight: FontWeight.w600,
-                                    color: textColor,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          TextSpan(
-                            text: "${danmaku.userName}: ",
-                            style: AppTextStyles.t14.copyWith(fontWeight: FontWeight.w700, color: textColor),
-                          ),
-                          TextSpan(
-                            children: parseEmojis(
-                              danmaku.message,
-                              AppTextStyles.t14.fontSize!,
-                              textColor,
-                              emoteUrls: danmaku.emotes.isEmpty
-                                  ? null
-                                  : {for (final emote in danmaku.emotes) emote.code: emote.url},
-                            ),
-                            style: AppTextStyles.t14.copyWith(
-                              height: 1.45,
-                              fontWeight: FontWeight.w500,
-                              color: textColor,
-                            ),
-                          ),
-                        ],
+                if (danmaku.avatar.isNotEmpty)
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ClipOval(
+                        child: Image.network(
+                          danmaku.avatar,
+                          width: 18,
+                          height: 18,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+                        ),
                       ),
                     ),
+                  ),
+                if (danmaku.fansName.isNotEmpty)
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Container(
+                      margin: const EdgeInsets.only(right: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: vibrantColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        danmaku.fansLevel.isEmpty ? danmaku.fansName : '${danmaku.fansName} ${danmaku.fansLevel}',
+                        style: AppTextStyles.t14.copyWith(
+                          fontSize: 10,
+                          height: 1.2,
+                          fontWeight: FontWeight.w600,
+                          color: vibrantColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                TextSpan(
+                  text: "${danmaku.userName}: ",
+                  style: AppTextStyles.t14.copyWith(fontWeight: FontWeight.w700, color: vibrantColor),
+                ),
+                TextSpan(
+                  children: parseEmojis(
+                    danmaku.message,
+                    AppTextStyles.t14.fontSize!,
+                    textColor,
+                    emoteUrls: danmaku.emotes.isEmpty
+                        ? null
+                        : {for (final emote in danmaku.emotes) emote.code: emote.url},
+                  ),
+                  style: AppTextStyles.t14.copyWith(
+                    height: 1.45,
+                    fontWeight: FontWeight.w400,
+                    color: textColor,
                   ),
                 ),
               ],

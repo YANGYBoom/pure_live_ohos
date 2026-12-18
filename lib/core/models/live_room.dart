@@ -311,6 +311,17 @@ class LiveRoom {
   bool? isRecord = false;
   LiveStatus? liveStatus;
 
+  /// 该房间当前是否处于 PK / 连麦对战中，来自平台自己下发的状态字段。
+  ///
+  /// 三态，null 是「平台没告诉我们」而不是「没在 PK」：
+  /// 19 个平台里只有 B 站（`pk_status`）会把这件事写进房间详情，虎牙、斗鱼的
+  /// 列表与详情响应里连一个 PK 相关的键都没有（实测 120 条虎牙列表记录只有 28
+  /// 个键，斗鱼 roomInfo 只有 23 个，均无 pk/interact/connect/battle）。
+  ///
+  /// 所以这里必须是可空布尔：拿 null 当 false 会让「未知」和「确定没在 PK」
+  /// 混成一个样子，后续任何统计、筛选都会被静默污染。
+  bool? isPk;
+
   /// EPG channel id
   String? epgId;
 
@@ -373,6 +384,7 @@ class LiveRoom {
     this.lastWatchedAt,
     DateTime? startedAt,
     this.restriction,
+    this.isPk,
     List<String>? tagIds,
   }) : liveStatus = liveStatus ?? _legacyStatusToLiveStatus(status: status, isRecord: isRecord),
        tagIds = tagIds ?? [],
@@ -407,6 +419,7 @@ class LiveRoom {
       notice = stripInvisiblePlaceholders(json['notice'] ?? ''),
       introduction = stripInvisiblePlaceholders(json['introduction'] ?? ''),
       isRecord = json['isRecord'] ?? false,
+      isPk = json['isPk'] is bool ? json['isPk'] as bool : null,
       epgId = json['epgId'] ?? '',
       currentProgramme = json['currentProgramme'] ?? '',
       currentProgrammeDescription = json['currentProgrammeDescription'] ?? '',
@@ -472,6 +485,7 @@ class LiveRoom {
     int? lastWatchedAt,
     DateTime? startedAt,
     LiveRestriction? restriction,
+    bool? isPk,
     List<String>? tagIds,
   }) {
     return LiveRoom(
@@ -512,6 +526,7 @@ class LiveRoom {
       lastWatchedAt: lastWatchedAt ?? this.lastWatchedAt,
       startedAt: startedAt ?? this.startedAt,
       restriction: restriction ?? this.restriction,
+      isPk: isPk ?? this.isPk,
       tagIds: tagIds ?? this.tagIds,
     );
   }
@@ -644,6 +659,7 @@ class LiveRoom {
       'lastWatchedAt': lastWatchedAt,
       'startedAt': startedAt?.toIso8601String(),
       'restriction': restriction?.name,
+      'isPk': isPk,
     };
   }
 
@@ -876,7 +892,11 @@ extension LiveRoomExtension on LiveRoom {
   LiveRoom mergeFrom(LiveRoom incoming) {
     if (!hasSameIdentity(incoming)) return this;
 
-    return copyWith(
+    // PK 状态必须跟着新快照走，不能用「null 就保留旧值」的通用规则：PK 是会
+    // 结束的。详情响应明确回了「没在 PK」（false）时必须覆盖上一轮的 true，
+    // 否则标签会一直挂在已经打完的房间上，直到用户重启应用。
+    // 只有响应完全没提这件事（null）时才保留旧值。
+    final merged = copyWith(
       roomId: incoming.normalizedRoomId,
       platform: incoming.normalizedPlatformId,
       userId: _preferValue(incoming.userId, userId),
@@ -925,6 +945,8 @@ extension LiveRoomExtension on LiveRoom {
 
       lastWatchedAt: incoming.lastWatchedAt ?? lastWatchedAt,
     );
+    merged.isPk = incoming.isPk ?? isPk;
+    return merged;
   }
 
   String? _preferValue(String? incoming, String? current) {

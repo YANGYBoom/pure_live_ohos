@@ -37,11 +37,24 @@ void main() {
     expect(store.revision.value, before + 1);
   });
 
-  test('hideAll 覆盖旧记录：之前只隐藏了单个分区也会被整体替换', () async {
+  test('hideAll 不会丢掉之前隐藏的分区', () async {
     await store.setHidden('huya', 'huya|old', hidden: true);
     await store.hideAll('huya', <String>['huya|x', 'huya|y']);
 
-    expect(store.hiddenFor('huya'), <String>{'huya|x', 'huya|y'});
+    // 「关闭所有」只增不减：之前手动关掉的分区不能因为这次目录不全被放出来。
+    expect(store.hiddenFor('huya'), <String>{'huya|old', 'huya|x', 'huya|y'});
+  });
+
+  test('「关闭所有」时目录里没出现的分区也保持关闭', () async {
+    // 用户之前手动关掉了 a1。
+    await store.setHidden('huya', 'huya|a1', hidden: true);
+
+    // 管理页这次拿到的目录里没有 a1（插件平台复查目录会把它剔除）。
+    await store.hideAll('huya', <String>['huya|a0', 'huya|a2']);
+
+    // a1 的隐藏标记必须还在，否则它下次回到目录里又会显示在分区页。
+    expect(store.hiddenFor('huya'), contains('huya|a1'));
+    expect(store.hiddenFor('huya'), containsAll(<String>['huya|a0', 'huya|a2']));
   });
 
   test('showAllPlatforms 一次性清空多个平台的隐藏记录', () async {
@@ -60,10 +73,11 @@ void main() {
     await store.hideAll('huya', <String>['huya|a', 'huya|b']);
     final int before = store.revision.value;
 
-    // 目录刷新：b 消失，c 是新出现的分区。
+    // 目录刷新：b 这次没返回，c 是新出现的分区。
     await store.reconcile('huya', <String>['huya|a', 'huya|c']);
 
-    expect(store.hiddenFor('huya'), <String>{'huya|a', 'huya|c'});
+    // b 不能因为这次目录缺项就被抹掉，否则它下次回到目录里又会显示出来。
+    expect(store.hiddenFor('huya'), <String>{'huya|a', 'huya|b', 'huya|c'});
     // 校准发生在目录刷新流程里，不能触发刷新通知，否则会死循环。
     expect(store.revision.value, before);
   });

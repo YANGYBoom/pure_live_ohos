@@ -10,7 +10,7 @@ import hilog from '@ohos.hilog';
  */
 
 const DOMAIN: number = 0x5001;
-const TAG: string = 'PureLiveGlassNav';
+const TAG: string = 'GlimmerGlassNav';
 const CHANNEL_NAME: string = 'pure_live/glass_nav';
 
 export const GLASS_NAV_ITEMS_KEY: string = 'glassNavItems';

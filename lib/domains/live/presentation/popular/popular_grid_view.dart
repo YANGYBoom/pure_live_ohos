@@ -6,7 +6,13 @@ import 'package:pure_live/core/source_check/source_check_result_store.dart';
 import 'package:pure_live/domains/live/presentation/widgets/room_card.dart';
 import 'package:pure_live/domains/live/presentation/widgets/source_check_status.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
+import 'package:pure_live/domains/live/presentation/favorite/favorite_controller.dart';
+import 'package:pure_live/core/consts/app_consts.dart';
 import 'package:pure_live/domains/live/presentation/popular/favorite_room_rail.dart';
+
+@visibleForTesting
+double resolvePopularEmptyStateBottomInset({required bool nativeOverlayVisible, required double contentInset}) =>
+    nativeOverlayVisible ? contentInset : 0;
 
 class PopularGridView extends StatefulWidget {
   final String tag;
@@ -32,55 +38,18 @@ class _PopularGridViewState extends State<PopularGridView> {
   Widget _buildFavoriteRail() {
     return Obx(() {
       final favorites = FavoriteRoomController.to;
+      final visibleMenuIds = HomeMenu.mobileIds(List<String>.from(SettingsService.to.app.savedMenuIds.v));
+      final canOpenFavorites = visibleMenuIds.contains(HomeMenu.favorites.id) && Get.isRegistered<FavoriteController>();
       return FavoriteRoomRail(
-        rooms: selectFavoriteRailRooms(favorites.favoriteRooms.v, favorites.hotAreasList, widget.tag),
-        title: i18n('favorites_title'),
+        rooms: selectHomeFavoriteRailRooms(favorites.favoriteRooms.v, favorites.hotAreasList, widget.tag),
+        title: i18n('popular_following_hosts'),
+        seeAllLabel: canOpenFavorites ? i18n('all') : null,
+        onSeeAll: canOpenFavorites
+            ? () => Get.find<FavoriteController>().tabBottomIndex.value = HomeMenu.favorites.index
+            : null,
         onRoomTap: (room) => AppNavigator.toLiveRoomDetail(liveRoom: room),
       );
     });
-  }
-
-  Widget _buildFeaturedHeading(BuildContext context, LiveRoom room) {
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 2, 2, 9),
-      child: Row(
-        children: [
-          Container(
-            width: 3,
-            height: 17,
-            decoration: BoxDecoration(color: colors.primary, borderRadius: BorderRadius.circular(2)),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              i18n('featured_today'),
-              style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(color: colors.onSurface, fontWeight: FontWeight.w700),
-            ),
-          ),
-          if (room.isLiveNow)
-            DecoratedBox(
-              decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(12)),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.circle_rounded, size: 10, color: colors.primary),
-                    const SizedBox(width: 5),
-                    Text(
-                      i18n('live_now'),
-                      style: Theme.of(context).textTheme.labelSmall
-                          ?.copyWith(color: colors.onPrimaryContainer, fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
   }
 
   @override
@@ -107,15 +76,23 @@ class _PopularGridViewState extends State<PopularGridView> {
                 showScrollToTopBtn: SettingsService.to.page.showScrollToTopBtn.v,
                 pageSizeOptions: SettingsService.to.page.pageSizeOptions,
                 showPageSizeSelector: SettingsService.to.page.showPageSizeSelector.v,
-                emptyBuilder: (c) => FavoriteRailEmptyState(
-                  rail: _buildFavoriteRail(),
-                  status: AppStatusView(
+                emptyBuilder: (c) => Padding(
+                  padding: EdgeInsets.only(
+                    bottom: resolvePopularEmptyStateBottomInset(
+                      nativeOverlayVisible: GlassNavBar.isSupported,
+                      contentInset: GlassNavBar.contentInset,
+                    ),
+                  ),
+                  child: FavoriteRailEmptyState(
+                    rail: _buildFavoriteRail(),
+                    status: AppStatusView(
                       type: AppStatusType.empty,
                       icon: RemixIcons.fire_fill,
                       title: i18n("empty_live_title"),
                       subtitle: i18n("empty_live_subtitle"),
                       buttonText: i18n('refresh'),
                       onButtonPressed: () => controller.refreshData(),
+                    ),
                   ),
                 ),
                 contentBuilder: (context, list, scrollController) {
@@ -158,7 +135,6 @@ class _PopularGridViewState extends State<PopularGridView> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  _buildFeaturedHeading(context, rooms.first),
                                   RepaintBoundary(
                                     child: IndexedSemantics(
                                       index: 0,
@@ -179,20 +155,36 @@ class _PopularGridViewState extends State<PopularGridView> {
                             sliver: SliverToBoxAdapter(
                               child: Row(
                                 children: [
-                                  Container(
-                                    width: 3,
-                                    height: 17,
-                                    decoration: BoxDecoration(
-                                      color: Theme.of(context).colorScheme.primary,
-                                      borderRadius: BorderRadius.circular(2),
+                                  Expanded(
+                                    child: Text(
+                                      i18n('popular_live_streams'),
+                                      style: AppTextStyles.t16Bold.copyWith(
+                                        color: Theme.of(context).colorScheme.onSurface,
+                                      ),
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    i18n('popular_live_streams'),
-                                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                      color: Theme.of(context).colorScheme.onSurface,
-                                      fontWeight: FontWeight.w700,
+                                  TextButton(
+                                    onPressed: () => Get.toNamed(RoutePath.kSearch),
+                                    style: TextButton.styleFrom(
+                                      padding: EdgeInsets.zero,
+                                      minimumSize: const Size(44, 36),
+                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          i18n('more'),
+                                          style: AppTextStyles.t12.copyWith(
+                                            color: Theme.of(context).colorScheme.primary,
+                                          ),
+                                        ),
+                                        Icon(
+                                          Icons.chevron_right,
+                                          size: 16,
+                                          color: Theme.of(context).colorScheme.primary,
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
@@ -202,8 +194,8 @@ class _PopularGridViewState extends State<PopularGridView> {
                         if (rows > 0)
                           SliverPadding(
                             padding: EdgeInsets.only(
-                              left: 12,
-                              right: 12,
+                              left: 16,
+                              right: 16,
                               top: 0,
                               bottom: 12 + GlassNavBar.contentInset,
                             ),

@@ -10,13 +10,22 @@ class ThemeSettingsController extends GetxController {
   static const double defaultSpacing = 6;
   static const double minSpacing = 0;
   static const double maxSpacing = 64;
-  static final String defaultThemeColorHex = const Color(0xFF159B65).hex;
+  static final String defaultThemeColorHex = const Color(0xFF59C6F6).hex;
   static final Set<String> _loadingStyleKeys = AppConsts.loadingStyleKeys.toSet();
 
   final List<Worker> _workers = [];
   final RxString themeModeName = hiveString('themeMode', defaultThemeModeName);
   final RxBool enableDynamicTheme = hiveBool('enableDynamicTheme', false);
   final RxString themeColorSwitch = hiveString('themeColorSwitch', defaultThemeColorHex);
+
+  /// Which bundled palette drives surfaces, text and borders.
+  ///
+  /// Separate from [themeColorSwitch]: that one is a single accent the user
+  /// picks by hand, this one selects a designed palette where the canvas,
+  /// cards and text are tuned together. An empty value means "no preset", so
+  /// installations upgrading from before presets existed keep their old
+  /// accent-only look instead of being silently moved to a new palette.
+  final RxString themePresetName = hiveString('themePreset', '');
   final RxString languageName = hiveString('language', defaultLanguageName);
   final RxDouble crossAxisSpacing = hiveDouble('crossAxisSpacing', defaultSpacing);
   final RxDouble mainAxisSpacing = hiveDouble('mainAxisSpacing', defaultSpacing);
@@ -27,6 +36,15 @@ class ThemeSettingsController extends GetxController {
   ThemeMode get themeMode => AppConsts.themeModes[resolvedThemeModeName]!;
   String get resolvedThemeColorHex => normalizeThemeColor(themeColorSwitch.v);
   Color get themeColor => HexColor(resolvedThemeColorHex);
+
+  /// The active palette, or null when the user has not chosen one.
+  AppThemePreset? get themePreset {
+    final String id = resolvedThemePresetName;
+    if (id.isEmpty) return null;
+    return AppThemePresets.byId(id);
+  }
+
+  String get resolvedThemePresetName => normalizeThemePreset(themePresetName.v);
   String get resolvedLanguageName => normalizeLanguage(languageName.v);
   Locale get language => AppConsts.languages[resolvedLanguageName]!;
   double get resolvedCrossAxisSpacing => normalizeSpacing(crossAxisSpacing.v);
@@ -53,6 +71,7 @@ class ThemeSettingsController extends GetxController {
     _workers.addAll([
       ever<String>(themeModeName, (value) => _repairString(themeModeName, value, normalizeThemeMode)),
       ever<String>(themeColorSwitch, (value) => _repairString(themeColorSwitch, value, normalizeThemeColor)),
+      ever<String>(themePresetName, (value) => _repairString(themePresetName, value, normalizeThemePreset)),
       ever<String>(languageName, (value) => _repairString(languageName, value, normalizeLanguage)),
       ever<String>(loadingStyle, (value) => _repairString(loadingStyle, value, normalizeLoadingStyle)),
       ever<String>(
@@ -100,6 +119,14 @@ class ThemeSettingsController extends GetxController {
 
   static String normalizeThemeColor(String value) => _canonicalHex(value) ?? defaultThemeColorHex;
 
+  /// An unknown or removed preset id falls back to "no preset" rather than to
+  /// the first preset: a user who never picked one must not be moved onto a
+  /// palette they never chose.
+  static String normalizeThemePreset(String value) {
+    final String normalized = value.trim().toLowerCase();
+    return AppThemePresets.exists(normalized) ? normalized : '';
+  }
+
   static String normalizeLoadingStyleColor(String value) {
     if (value.trim().isEmpty) return '';
     return _canonicalHex(value) ?? '';
@@ -125,6 +152,7 @@ class ThemeSettingsController extends GetxController {
   void _normalizeStoredTheme() {
     themeModeName.v = resolvedThemeModeName;
     themeColorSwitch.v = resolvedThemeColorHex;
+    themePresetName.v = resolvedThemePresetName;
     languageName.v = resolvedLanguageName;
     crossAxisSpacing.v = resolvedCrossAxisSpacing;
     mainAxisSpacing.v = resolvedMainAxisSpacing;
@@ -155,10 +183,36 @@ class ThemeSettingsController extends GetxController {
 
   void changeThemeColorSwitch(String hex) {
     themeColorSwitch.v = normalizeThemeColor(hex);
-    final color = themeColor;
-    final t = MyTheme(primaryColor: color);
-    Get.changeTheme(t.lightThemeData);
-    Get.changeTheme(t.darkThemeData);
+    // A hand-picked accent and a designed palette both claim the same roles.
+    // Choosing an accent means "I want this colour, derive the rest", so drop
+    // the preset instead of letting whichever was written last win.
+    themePresetName.v = '';
+    _pushTheme(MyTheme(primaryColor: themeColor));
+  }
+
+  /// Switches to a bundled palette, or back to accent-only with an empty id.
+  void changeThemePreset(String id) {
+    themePresetName.v = normalizeThemePreset(id);
+    final AppThemePreset? preset = themePreset;
+    _pushTheme(preset == null ? MyTheme(primaryColor: themeColor) : MyTheme(preset: preset));
+  }
+
+  /// Hands the rebuilt light/dark pair to GetX.
+  ///
+  /// This has to go through `Get.changeTheme`: the vendored `GetRootState`
+  /// assigns its config once in `initState`, its `didUpdateWidget` is commented
+  /// out, and `GetMaterialApp` reads `controller.config.theme` rather than the
+  /// `theme:` argument it is given. Rebuilding the app widget alone therefore
+  /// leaves the old theme on screen.
+  void _pushTheme(MyTheme theme) {
+    // `Get.changeTheme` walks up to the root navigator's state and throws while
+    // the app shell is not mounted yet. Restoring a saved palette during
+    // startup, or a test that drives this controller before pumping, would
+    // otherwise crash; the persisted value is what the shell reads on its first
+    // build anyway, so skipping the push loses nothing.
+    if (Get.context == null) return;
+    Get.changeTheme(theme.lightThemeData);
+    Get.changeTheme(theme.darkThemeData);
   }
 
   Future<void> changeLanguage(String v, BuildContext context) async {
@@ -173,6 +227,7 @@ class ThemeSettingsController extends GetxController {
       'themeMode': resolvedThemeModeName,
       'enableDynamicTheme': enableDynamicTheme.v,
       'themeColorSwitch': resolvedThemeColorHex,
+      'themePreset': resolvedThemePresetName,
       'language': resolvedLanguageName,
       'crossAxisSpacing': resolvedCrossAxisSpacing,
       'mainAxisSpacing': resolvedMainAxisSpacing,
@@ -187,6 +242,7 @@ class ThemeSettingsController extends GetxController {
       'themeModeName': normalizeThemeMode((json['themeMode'] ?? defaultThemeModeName) as String),
       'enableDynamicTheme': (json['enableDynamicTheme'] ?? false) as bool,
       'themeColorSwitch': normalizeThemeColor((json['themeColorSwitch'] ?? defaultThemeColorHex) as String),
+      'themePreset': normalizeThemePreset((json['themePreset'] ?? '') as String),
       'languageName': normalizeLanguage((json['language'] ?? json['languageName'] ?? defaultLanguageName) as String),
       'crossAxisSpacing': _parseSpacing(json['crossAxisSpacing']),
       'mainAxisSpacing': _parseSpacing(json['mainAxisSpacing']),
@@ -200,6 +256,7 @@ class ThemeSettingsController extends GetxController {
     themeModeName.v = parsed['themeModeName'];
     enableDynamicTheme.v = parsed['enableDynamicTheme'];
     themeColorSwitch.v = parsed['themeColorSwitch'];
+    themePresetName.v = parsed['themePreset'];
     languageName.v = parsed['languageName'];
     crossAxisSpacing.v = parsed['crossAxisSpacing'];
     mainAxisSpacing.v = parsed['mainAxisSpacing'];
@@ -214,6 +271,7 @@ class ThemeSettingsController extends GetxController {
       'themeMode': parsed['themeModeName'],
       'enableDynamicTheme': parsed['enableDynamicTheme'],
       'themeColorSwitch': parsed['themeColorSwitch'],
+      'themePreset': parsed['themePreset'],
       'language': parsed['languageName'],
       'crossAxisSpacing': parsed['crossAxisSpacing'],
       'mainAxisSpacing': parsed['mainAxisSpacing'],

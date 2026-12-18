@@ -11,21 +11,21 @@
   #define ArtifactVersion AppVersion
 #endif
 
-#define AppName "纯粹直播"
+#define AppName "流光"
 #define AppExeName "pure_live.exe"
 
 [Setup]
 AppId={{C76CD88E-EB3F-49AD-9191-65691050035A}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=Pure Live
-AppPublisherURL=https://github.com/liuchuancong/pure_live
-DefaultDirName={autopf}\PureLive
+AppPublisher=Glimmer
+AppPublisherURL=https://github.com/YANGYBoom/pure_live_ohos
+DefaultDirName={autopf}\Glimmer
 DisableDirPage=no
 UsePreviousAppDir=yes
 DefaultGroupName={#AppName}
 OutputDir={#OutputDir}
-OutputBaseFilename=PureLive-{#ArtifactVersion}-windows-x64-setup
+OutputBaseFilename=Glimmer-{#ArtifactVersion}-windows-x64-setup
 SetupIconFile=..\..\runner\resources\app_icon.ico
 Compression=lzma2/ultra64
 SolidCompression=yes

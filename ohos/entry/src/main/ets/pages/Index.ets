@@ -33,7 +33,7 @@ struct Index {
   private launchTimerId: number = -1;
 
   aboutToAppear(): void {
-    console.info('[PureLiveIndex] aboutToAppear')
+    console.info('[GlimmerIndex] aboutToAppear')
     LaunchOverlayBridge.getInstance().onDismiss = (): void => {
       this.hideLaunch();
     };
@@ -43,7 +43,7 @@ struct Index {
   }
 
   aboutToDisappear(): void {
-    console.info('[PureLiveIndex] aboutToDisappear')
+    console.info('[GlimmerIndex] aboutToDisappear')
     LaunchOverlayBridge.getInstance().onDismiss = null;
     if (this.launchTimerId >= 0) {
       clearTimeout(this.launchTimerId);
@@ -114,7 +114,7 @@ struct Index {
    * 返回 true 表示事件已被消费，系统不要再自己弹页面。
    */
   onBackPress(): boolean {
-    console.info('[PureLiveIndex] onBackPress')
+    console.info('[GlimmerIndex] onBackPress')
     return SystemBackBridge.getInstance().emit()
   }
 }

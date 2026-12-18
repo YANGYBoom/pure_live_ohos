@@ -5,9 +5,9 @@ import hilog from '@ohos.hilog';
  * 原生启动层（ArkTS 全屏覆盖层）的桥。
  *
  * 为什么需要它：Flutter 的 XComponent（TEXTURE 合成）在引擎出首帧之前是一块
- * 白底，系统启动窗口（startWindowBackground #101418）收起后到 Flutter 首帧
- * 之间就会闪一下白。这层 ArkTS 覆盖层用和启动窗口一样的底色把这段时间盖住，
- * 顺带承担「logo + Pure Live」的入场动画。
+ * 白底，系统启动窗口（startWindowBackground #0B0820）收起后到 Flutter 首帧
+ * 之间就会闪一下白。这层 ArkTS 覆盖层用同一套底色把这段时间盖住，顺带承担
+ * 「图标 + 流光 / GLIMMER」的入场动画。
  *
  * 时序：Index 页一挂载就显示覆盖层 → Dart 侧 `runApp` 后的首帧回调发
  * `dismiss` → 这里回调 Index 淡出并卸载。
@@ -16,7 +16,7 @@ import hilog from '@ohos.hilog';
  */
 
 const DOMAIN: number = 0x5003;
-const TAG: string = 'PureLiveLaunch';
+const TAG: string = 'GlimmerLaunch';
 const CHANNEL_NAME: string = 'pure_live/launch';
 
 export class LaunchOverlayBridge {

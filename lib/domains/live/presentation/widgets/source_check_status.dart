@@ -13,13 +13,14 @@ String sourceCheckCategoryLabel(SourceCheckCategory category) {
   };
 }
 
-Color _categoryColor(SourceCheckCategory category) {
+@visibleForTesting
+({Color background, Color foreground}) sourceCheckCategoryColors(ColorScheme colors, SourceCheckCategory category) {
   return switch (category) {
-    SourceCheckCategory.playable => const Color(0xFF2E7D32),
-    SourceCheckCategory.unplayable => const Color(0xFFEF6C00),
-    SourceCheckCategory.offline => const Color(0xFF546E7A),
-    SourceCheckCategory.error => const Color(0xFFC62828),
-    SourceCheckCategory.unknown => const Color(0xFF455A64),
+    SourceCheckCategory.playable => (background: colors.primary, foreground: colors.onPrimary),
+    SourceCheckCategory.unplayable => (background: colors.tertiary, foreground: colors.onTertiary),
+    SourceCheckCategory.offline => (background: colors.surfaceContainerHigh, foreground: colors.onSurface),
+    SourceCheckCategory.error => (background: colors.error, foreground: colors.onError),
+    SourceCheckCategory.unknown => (background: colors.secondaryContainer, foreground: colors.onSecondaryContainer),
   };
 }
 
@@ -49,6 +50,7 @@ class SourceCheckStatusBadge extends StatelessWidget {
       store.revision.value;
       if (!store.hasResult(room)) return const SizedBox.shrink();
       final SourceCheckCategory category = store.categoryFor(room);
+      final categoryColors = sourceCheckCategoryColors(Theme.of(context).colorScheme, category);
       return Semantics(
         label: '${i18n('source_check_title')}: ${sourceCheckCategoryLabel(category)}',
         container: true,
@@ -56,14 +58,14 @@ class SourceCheckStatusBadge extends StatelessWidget {
           key: ValueKey('source-check-badge-${room.identityKey}'),
           padding: EdgeInsets.symmetric(horizontal: dense ? 5 : 7, vertical: dense ? 2 : 3),
           decoration: BoxDecoration(
-            color: _categoryColor(category),
+            color: categoryColors.background,
             borderRadius: BorderRadius.circular(dense ? 7 : 8),
             border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 0.6),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(_categoryIcon(category), size: dense ? 11 : 12, color: Colors.white),
+              Icon(_categoryIcon(category), size: dense ? 11 : 12, color: categoryColors.foreground),
               SizedBox(width: dense ? 3 : 4),
               Text(
                 sourceCheckCategoryLabel(category),
@@ -73,7 +75,7 @@ class SourceCheckStatusBadge extends StatelessWidget {
                 style: TextStyle(
                   fontSize: dense ? 10 : 11,
                   height: 1.15,
-                  color: Colors.white,
+                  color: categoryColors.foreground,
                   fontWeight: FontWeight.w600,
                 ),
               ),

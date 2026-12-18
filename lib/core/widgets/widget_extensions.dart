@@ -6,93 +6,64 @@ import 'package:pure_live/core/theme/app_text_styles.dart';
 extension AppLayoutFactory on BuildContext {
   Widget buildGroupTitle(String text) {
     final theme = Theme.of(this);
+    // Design baseline: section captions are muted secondary labels, not an
+    // accent-coloured heading competing with the entries below them.
     return Padding(
-      padding: const EdgeInsets.only(left: 8, bottom: 8),
+      padding: const EdgeInsets.only(left: 4, bottom: 10),
       child: Text(
         text,
-        style: AppTextStyles.t12.copyWith(
-          fontWeight: FontWeight.bold,
-          color: theme.colorScheme.primary,
-          letterSpacing: 0.25,
-        ),
+        style: AppTextStyles.t13.copyWith(fontWeight: FontWeight.w600, color: theme.colorScheme.onSurfaceVariant),
       ),
     );
   }
 
-  Widget buildModernCard(List<Widget> children) {
+  /// Groups tiles as individual rounded cards with breathing room between
+  /// them, matching the 08 design reference (one surface per entry instead of
+  /// a single merged block with hairline dividers).
+  ///
+  /// [dense] tightens the gap between the tiles. It is meant for lists whose
+  /// tiles drop their subtitles (see [buildTile]); the default keeps the
+  /// spacing every other settings page was designed around.
+  Widget buildModernCard(List<Widget> children, {bool dense = false}) {
     final theme = Theme.of(this);
-    final List<Widget> autoShapedChildren = [];
-
+    final colors = theme.colorScheme;
+    final cardColor = theme.cardTheme.color ?? colors.surfaceContainerLow;
     final validChildren = children.where((w) => w is! SizedBox).toList();
+    final tileShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.5), width: 0.6),
+    );
 
-    for (int i = 0; i < validChildren.length; i++) {
-      final child = validChildren[i];
-
-      String typeString = child.runtimeType.toString();
-
-      final bool isTileElement =
-          child is ListTile ||
+    bool isTile(Widget child) {
+      final typeString = child.runtimeType.toString();
+      return child is ListTile ||
           child is StreamBuilder ||
           typeString.contains('ListTile') ||
           typeString.contains('SwitchListTile') ||
           typeString.contains('Obx');
-
-      if (isTileElement) {
-        ShapeBorder effectiveShape;
-
-        if (validChildren.length == 1) {
-          effectiveShape = const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20)));
-        } else if (i == 0) {
-          effectiveShape = const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20)));
-        } else if (i == validChildren.length - 1) {
-          effectiveShape = const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
-          );
-        } else {
-          effectiveShape = const LinearBorder();
-        }
-
-        autoShapedChildren.add(ListTileTheme.merge(shape: effectiveShape, child: child));
-      } else {
-        autoShapedChildren.add(child);
-      }
-
-      if (i < validChildren.length - 1 && isTileElement) {
-        final nextChild = validChildren[i + 1];
-        String nextTypeString = nextChild.runtimeType.toString();
-
-        final bool isNextTile =
-            nextChild is ListTile ||
-            nextChild is StreamBuilder ||
-            nextTypeString.contains('ListTile') ||
-            nextTypeString.contains('SwitchListTile') ||
-            nextTypeString.contains('Obx');
-
-        if (isNextTile) {
-          autoShapedChildren.add(
-            Divider(
-              height: 0.5,
-              thickness: 0.5,
-              indent: 16,
-              endIndent: 16,
-              color: theme.dividerColor.withValues(alpha: 0.05),
-            ),
-          );
-        }
-      }
     }
 
-    return Material(
-      clipBehavior: Clip.antiAlias,
-      // The shared surface token keeps settings groups consistent with room
-      // and area cards, including when a wallpaper owns the canvas.
-      color: theme.cardTheme.color ?? theme.colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55), width: 0.7),
-      ),
-      child: Column(children: autoShapedChildren),
-    );
+    final double gap = dense ? 6 : 8;
+    final widgets = <Widget>[];
+    for (final child in validChildren) {
+      if (!isTile(child)) {
+        widgets.add(child);
+        continue;
+      }
+      if (widgets.isNotEmpty) widgets.add(SizedBox(height: gap));
+      widgets.add(
+        Material(
+          clipBehavior: Clip.antiAlias,
+          color: cardColor,
+          shape: tileShape,
+          child: ListTileTheme.merge(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: child,
+          ),
+        ),
+      );
+    }
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: widgets);
   }
 
   Widget buildSwitchTile({
@@ -150,6 +121,7 @@ extension AppLayoutFactory on BuildContext {
     bool isLong = false,
     bool stackTrailingOnNarrow = false,
     bool showNavigationChevronWhenStacked = true,
+    bool dense = false,
   }) {
     final theme = Theme.of(this);
 
@@ -198,10 +170,10 @@ extension AppLayoutFactory on BuildContext {
         : null;
 
     Widget standardTile() => ListTile(
-      horizontalTitleGap: 12,
+      horizontalTitleGap: dense ? 10 : 12,
       minLeadingWidth: 0,
       minVerticalPadding: 0,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: dense ? 4 : 8),
       leading: leadingWidget,
       title: titleWidget,
       subtitle: subtitleWidget,
@@ -214,7 +186,11 @@ extension AppLayoutFactory on BuildContext {
             child:
                 trailing ??
                 (onTap != null
-                    ? Icon(Icons.chevron_right_rounded, color: theme.hintColor.withValues(alpha: 0.4), size: 20)
+                    ? Icon(
+                        Icons.chevron_right_rounded,
+                        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
+                        size: 20,
+                      )
                     : null),
           ),
         ],
@@ -228,10 +204,10 @@ extension AppLayoutFactory on BuildContext {
         final textScale = MediaQuery.textScalerOf(context).scale(1);
         if (constraints.maxWidth >= 360 && textScale <= 1.5) return standardTile();
         return ListTile(
-          horizontalTitleGap: 12,
+          horizontalTitleGap: dense ? 10 : 12,
           minLeadingWidth: 0,
           minVerticalPadding: 0,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: dense ? 4 : 8),
           leading: leadingWidget,
           title: Column(
             mainAxisSize: MainAxisSize.min,

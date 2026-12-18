@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:pure_live/core/models/live_area.dart';
 import 'package:pure_live/core/models/live_category.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
@@ -55,6 +57,74 @@ bool shouldFlattenCategories(String siteId, List<LiveCategory> categories) =>
 /// rendered at all.
 List<T> dropEmptyCategories<T extends LiveCategory>(List<T> categories) {
   return categories.where((category) => category.children.isNotEmpty).toList();
+}
+
+/// Whether one area is hidden by the platform's visibility settings.
+///
+/// An area without an identity key cannot be matched against the stored
+/// hidden keys, so it stays visible: hiding it would require a guess.
+bool isAreaHidden(LiveArea area, Set<String> hiddenKeys) {
+  if (hiddenKeys.isEmpty) return false;
+  final String? key = area.identityKey;
+  if (key == null) return false;
+  return hiddenKeys.contains(key);
+}
+
+/// Removes the areas hidden in the platform's visibility settings.
+///
+/// The function is pure so the areas page can re-project its cached
+/// catalogue locally whenever the settings change, without waiting for a
+/// network round-trip. Categories that end up empty are dropped as well, so
+/// the tab layer never carries a dead entry.
+///
+/// The result never shares a child list with the input: the areas page
+/// rewrites the published child list in place while paging, and the raw
+/// catalogue it projects from must stay complete.
+List<T> filterHiddenAreas<T extends LiveCategory>(List<T> categories, Set<String> hiddenKeys) {
+  if (hiddenKeys.isEmpty) return categories;
+  final List<T> result = <T>[];
+  for (final T category in categories) {
+    final List<LiveArea> visible = category.children
+        .where((LiveArea area) => !isAreaHidden(area, hiddenKeys))
+        .toList(growable: false);
+    if (visible.isEmpty) continue;
+    result.add(_rebuildCategory(category, visible));
+  }
+  return result;
+}
+
+/// Rebuilds a category with a new child list.
+///
+/// [LiveCategory.children] is a plain final list, so a filtered copy has to
+/// be wrapped in a category of the same runtime type. Unknown subtypes fall
+/// back to a plain [LiveCategory].
+T _rebuildCategory<T extends LiveCategory>(T category, List<LiveArea> children) {
+  if (category is AppLiveCategory) {
+    return AppLiveCategory(id: category.id, name: category.name, children: children) as T;
+  }
+  return LiveCategory(id: category.id, name: category.name, children: children) as T;
+}
+
+/// A directory category that owns a mutable copy of its areas.
+///
+/// UI pagination mutates the child list, so the adapter's own catalogue must
+/// never be aliased: a shared, fixed-size list would throw on the first
+/// write.
+class AppLiveCategory extends LiveCategory {
+  AppLiveCategory({required super.id, required super.name, required List<LiveArea> children})
+    : super(children: List<LiveArea>.of(children));
+
+  factory AppLiveCategory.fromLiveCategory(LiveCategory item) {
+    return AppLiveCategory(children: item.children, id: item.id, name: item.name);
+  }
+
+  Map<String, dynamic> toJson() {
+    Map<String, dynamic> json = {};
+    json['id'] = id;
+    json['name'] = name;
+    json['children'] = children.map((LiveArea e) => jsonEncode(e.toJson())).toList();
+    return json;
+  }
 }
 
 /// Flattens the two-level category directory into one list.

@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -37,8 +35,12 @@ Future<void> _pumpLoading(WidgetTester tester, {required Brightness brightness, 
       startLocale: const Locale('zh'),
       child: GetMaterialApp(
         locale: const Locale('zh'),
-        theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue, brightness: brightness)),
-        home: Scaffold(body: AppStatusView(type: AppStatusType.loading, title: title)),
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue, brightness: brightness),
+        ),
+        home: Scaffold(
+          body: AppStatusView(type: AppStatusType.loading, title: title),
+        ),
       ),
     ),
   );
@@ -83,5 +85,58 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 50));
+  });
+
+  testWidgets('empty and error status messages remain scrollable at 3x text on a narrow screen', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 420);
+    addTearDown(tester.view.reset);
+    var retried = 0;
+
+    for (final brightness in Brightness.values) {
+      for (final type in [AppStatusType.empty, AppStatusType.error]) {
+        _ensureControllers();
+        await tester.pumpWidget(
+          EasyLocalization(
+            supportedLocales: const [Locale('zh'), Locale('en')],
+            path: 'assets/translations',
+            fallbackLocale: const Locale('zh'),
+            startLocale: const Locale('zh'),
+            child: GetMaterialApp(
+              locale: const Locale('zh'),
+              theme: ThemeData(
+                colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue, brightness: brightness),
+              ),
+              home: MediaQuery(
+                data: const MediaQueryData(size: Size(320, 420), textScaler: TextScaler.linear(3)),
+                child: Scaffold(
+                  body: SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 420),
+                      child: AppStatusView(
+                        type: type,
+                        title: '当前平台暂时没有找到符合条件的直播间',
+                        subtitle: '请检查网络连接与平台状态，稍后重试或切换到其他已启用的平台继续搜索。',
+                        buttonText: '重新连接并加载搜索结果',
+                        onButtonPressed: () => retried++,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(find.text('重新连接并加载搜索结果'));
+        await tester.tap(find.text('重新连接并加载搜索结果'));
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    }
+
+    expect(retried, 4);
   });
 }

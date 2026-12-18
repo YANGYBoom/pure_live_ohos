@@ -66,7 +66,7 @@ String safeDownloadFileName(String url, {String? suggestedName}) {
   candidate = String.fromCharCodes(candidate.runes);
 
   if (candidate.isEmpty || candidate == '.' || candidate == '..') {
-    candidate = 'PureLive-download';
+    candidate = 'Glimmer-download';
   }
 
   if (RegExp(r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)', caseSensitive: false).hasMatch(candidate)) {
@@ -95,7 +95,7 @@ String _fitDownloadBaseName(String candidate) {
   var fittedStem = _truncateUtf8(stem, stemBudget);
 
   if (fittedStem.isEmpty) {
-    fittedStem = _truncateUtf8('PureLive', stemBudget);
+    fittedStem = _truncateUtf8('Glimmer', stemBudget);
   }
 
   return '$fittedStem$suffix';

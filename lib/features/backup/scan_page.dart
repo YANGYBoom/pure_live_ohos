@@ -257,7 +257,7 @@ class _ScanCodePageState extends State<ScanCodePage> {
               children: [
                 Icon(
                   isSuccess ? Icons.check_circle_outline : Icons.error_outline,
-                  color: isSuccess ? Colors.green : Theme.of(context).colorScheme.error,
+                  color: isSuccess ? Colors.green.shade600 : Theme.of(context).colorScheme.error,
                   size: 44,
                 ),
                 const SizedBox(height: 16),

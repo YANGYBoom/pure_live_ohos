@@ -22,9 +22,21 @@ class _CacheDataSettingsPageState extends State<CacheDataSettingsPage> {
     unawaited(_refreshCacheSize(showFailure: false));
   }
 
+  /// 缓存操作结果统一走 ToastUtil。
+  ///
+  /// 这里原来是 Get.snackbar 贴底弹出。鸿蒙的胶囊底栏由 ArkTS 绘制、浮在
+  /// Flutter 画面之上，overlay 里贴着底边画的东西一定会被它压住，在 Dart 侧
+  /// 无法通过 z-order 解决。ToastUtil 会把底部提示抬到底栏上沿之上。
+  ///
+  /// 失败时不再拼「错误」标题：toast 只有一行，语气靠颜色表达，
+  /// 正文本身已经说清了哪一步没成。
   void _showCacheMessage(String message, {bool failed = false}) {
     if (!mounted) return;
-    Get.snackbar(failed ? i18n('error') : i18n('done'), message, snackPosition: SnackPosition.bottom);
+    ToastUtil.show(
+      message,
+      alignment: Alignment.bottomCenter,
+      tone: failed ? ToastTone.error : ToastTone.neutral,
+    );
   }
 
   Future<void> _refreshThumbnails() async {

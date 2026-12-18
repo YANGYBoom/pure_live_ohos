@@ -98,7 +98,7 @@ class CacheService extends GetxService {
   Future<void> _ensureOwnershipMarker(Directory dir) async {
     final marker = File(p.join(dir.path, ownershipMarkerName));
     if (!await marker.exists()) {
-      await marker.writeAsString('Pure Live managed recording directory.\n', flush: true);
+      await marker.writeAsString('Glimmer managed recording directory.\n', flush: true);
     }
   }
 
@@ -151,7 +151,7 @@ class CacheService extends GetxService {
     return size / 1024 / 1024;
   }
 
-  /// Clears only files owned by Pure Live and preserves the ownership marker.
+  /// Clears only files owned by Glimmer and preserves the ownership marker.
   Future<void> clearAll() async {
     final dir = await getRecordDir();
     final entities = await dir.list(recursive: true, followLinks: false).toList();

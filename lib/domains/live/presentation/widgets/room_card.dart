@@ -13,6 +13,7 @@ import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
 import 'package:pure_live/domains/live/presentation/widgets/platform_tab.dart';
 import 'package:pure_live/domains/live/presentation/widgets/room_card_parts.dart';
+import 'package:pure_live/domains/live/presentation/widgets/pk_badge.dart';
 import 'package:pure_live/domains/live/presentation/widgets/room_card_layout.dart';
 import 'package:pure_live/domains/live/presentation/widgets/source_check_status.dart';
 import 'package:pure_live/core/source_check/source_check_result_store.dart';
@@ -114,7 +115,11 @@ class RoomCard extends StatelessWidget {
         // Do not create one infinite AnimationController per loading card. A
         // page of failed/slow covers used to repaint the complete grid at the
         // monitor refresh rate and could saturate Android CPU during startup.
-        child: Icon(Icons.live_tv_rounded, size: 24, color: isDark ? Colors.white24 : Colors.black12),
+        child: Icon(
+          Icons.live_tv_rounded,
+          size: 24,
+          color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.48),
+        ),
       ),
     );
   }
@@ -186,6 +191,7 @@ class RoomCard extends StatelessWidget {
     final TagManagementController tagController = Get.find<TagManagementController>();
     final theme = Theme.of(context);
     final bool isFollowed = FavoriteRoomController.to.isFavorite(room);
+    final bool isImportant = FavoriteRoomController.to.isImportant(room);
 
     unawaited(
       showDialog<void>(
@@ -241,7 +247,7 @@ class RoomCard extends StatelessWidget {
                   if (isFollowed) {
                     unawaited(_showTagSelectionGridModal(context, theme, tagController));
                   } else {
-                    SmartDialog.showToast(i18n('tags_need_follow_tip'));
+                    ToastUtil.show(i18n('tags_need_follow_tip'));
                     showFollowDialog(
                       context,
                       theme,
@@ -261,6 +267,30 @@ class RoomCard extends StatelessWidget {
                       },
                     );
                   }
+                },
+              ),
+              SizedBox(width: 6),
+              // 重点关注：关注页顶部头像横排只画这一批主播。必须是已关注状态
+              // 才有意义（横排是关注集合的子集），未关注时给一句提示而不是静默。
+              IconButton(
+                tooltip: isImportant ? i18n('favorite_important_remove') : i18n('favorite_important_add'),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                icon: Icon(
+                  isImportant ? Remix.star_fill : Remix.star_line,
+                  size: 20,
+                  color: isImportant
+                      ? theme.colorScheme.primary
+                      : (isFollowed ? theme.colorScheme.onSurfaceVariant : theme.disabledColor.withValues(alpha: 0.6)),
+                ),
+                onPressed: () {
+                  final favorites = FavoriteRoomController.to;
+                  final result = favorites.toggleImportant(room);
+                  if (result == null) {
+                    ToastUtil.show(i18n('favorite_important_need_follow'));
+                    return;
+                  }
+                  Navigator.pop(dialogContext);
+                  ToastUtil.show(i18n(result ? 'favorite_important_added' : 'favorite_important_removed'));
                 },
               ),
             ],
@@ -902,10 +932,7 @@ class RoomCard extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 132),
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: dense ? 6 : 8, vertical: dense ? 3 : 4),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.58),
-          borderRadius: BorderRadius.circular(8),
-        ),
+        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.58), borderRadius: BorderRadius.circular(8)),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -929,12 +956,14 @@ class RoomCard extends StatelessWidget {
     );
   }
 
-  Widget _buildCompactPlatformBadge(bool isDark) {
+  Widget _buildCompactPlatformBadge(ColorScheme colors) {
     return Container(
       key: const ValueKey('room-card-platform-badge'),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
-        color: isDark ? Colors.grey[800] : Colors.grey[100],
+        // 语义色而不是写死的灰阶：换主题时要跟着走，否则角标在暖色主题里
+        // 会成为唯一一块冷灰。
+        color: colors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(7),
       ),
       child: Text(
@@ -945,7 +974,7 @@ class RoomCard extends StatelessWidget {
         style: AppTextStyles.t11.copyWith(
           fontSize: 10,
           fontWeight: FontWeight.w600,
-          color: isDark ? Colors.grey[300] : Colors.grey[800],
+          color: colors.onSurfaceVariant,
         ),
       ),
     );
@@ -954,6 +983,7 @@ class RoomCard extends StatelessWidget {
   Widget _buildCompactTrailing({
     required RoomCardAppearance config,
     required bool isDark,
+    required ColorScheme colors,
     required bool showAutomaticPlatformBadge,
     required double availableWidth,
     required double textScale,
@@ -967,7 +997,7 @@ class RoomCard extends StatelessWidget {
       final children = <Widget>[];
 
       if (canShowMetrics && (config.showPlatformBadge || showAutomaticPlatformBadge)) {
-        children.add(_buildCompactPlatformBadge(isDark));
+        children.add(_buildCompactPlatformBadge(colors));
       }
       if (checkStore.hasResult(room)) {
         children.add(SourceCheckStatusBadge(room: room, dense: true));
@@ -1123,6 +1153,7 @@ class RoomCard extends StatelessWidget {
     final trailing = _buildCompactTrailing(
       config: config,
       isDark: isDark,
+      colors: Theme.of(context).colorScheme,
       showAutomaticPlatformBadge: showAutomaticPlatformBadge,
       availableWidth: availableWidth,
       textScale: textScale,
@@ -1147,16 +1178,29 @@ class RoomCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    room.title ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.left,
-                    style: (dense ? AppTextStyles.t13 : AppTextStyles.t15).copyWith(
-                      height: 1.2,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white : Colors.black87,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          room.title ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.left,
+                          style: (dense ? AppTextStyles.t13 : AppTextStyles.t15).copyWith(
+                            height: 1.2,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? Colors.white : Colors.black87,
+                          ),
+                        ),
+                      ),
+                      // 紧凑布局没有封面，没有「右上角」可放。标题行末尾是这张
+                      // 卡片上唯一还能表达状态的位置，且和封面布局的角标形成
+                      // 一致的视觉语言：PK 永远贴在标题的末端。
+                      if (shouldShowPkBadge(room)) ...[
+                        const SizedBox(width: 6),
+                        PkBadge(dense: true),
+                      ],
+                    ],
                   ),
                   if (config.showAnchorName) ...[
                     SizedBox(height: dense ? 2 : 3),
@@ -1169,7 +1213,8 @@ class RoomCard extends StatelessWidget {
                       style: (dense ? AppTextStyles.t12 : AppTextStyles.t13).copyWith(
                         height: 1.2,
                         fontWeight: FontWeight.w500,
-                        color: isDark ? Colors.grey[400] : Colors.grey[700],
+                        // 语义色：主播名属于次要文字，必须跟随主题而不是写死灰阶。
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -1202,6 +1247,15 @@ class RoomCard extends StatelessWidget {
           final textScale = MediaQuery.textScalerOf(context).scale(1);
           final showAutomaticPlatformBadge =
               config.automaticPlatformBadge && !dense && constraints.maxWidth >= 280 && textScale < 1.8;
+          // 右上角从右往左是：删除按钮 → PK 标签。回放徽章不可能与 PK 共存：
+          // `isRecord == true` 会让 effectiveLiveStatus 恒为 replay，而 PK 标签
+          // 要求 isLiveNow，两者互斥（见 shouldShowPkBadge），所以回放沿用同一
+          // 个 right 值即可，不需要再往后推。
+          final showPk = shouldShowPkBadge(room);
+          // 52 而不是 48：删除按钮的 IconButton 实测宽 50（minWidth 48 加 1px
+          // 边框），按 48 算会让 PK 标签压上去 2px。dense 下 IconButton 的约束
+          // 同样是 48，所以两档共用这个值。
+          final pkRight = showDelete ? 52.0 : 8.0;
           return Card(
             key: const ValueKey('room-card-surface'),
             margin: EdgeInsets.zero,
@@ -1239,21 +1293,19 @@ class RoomCard extends StatelessWidget {
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(radius),
                                 child: ColoredBox(
-                                  color: isDark ? Colors.grey[850]! : Colors.grey.shade100,
+                                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
                                   child: _buildCover(context, isDark, constraints.maxWidth),
                                 ),
                               ),
                             ),
                             if (config.showPlatformBadge || forceCoverPlatformBadge)
-                              Positioned(
-                                left: 8,
-                                top: 8,
-                                child: _buildCoverPlatformBadge(dense: dense),
-                              ),
+                              Positioned(left: 8, top: 8, child: _buildCoverPlatformBadge(dense: dense)),
+                            // PK 标签占右上角；有删除按钮时让到它左边。
+                            if (showPk) Positioned(right: pkRight, top: 8, child: PkBadge(dense: dense)),
                             if (config.showReplayBadge && room.isRecord == true)
                               Positioned(
                                 key: const ValueKey('room-card-replay-badge'),
-                                right: showDelete ? (dense ? 44 : 48) : 8,
+                                right: pkRight,
                                 top: 8,
                                 child: CountChip(
                                   icon: Icons.videocam_rounded,

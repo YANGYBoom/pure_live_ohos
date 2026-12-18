@@ -193,8 +193,13 @@ class _LiveStatusBadge extends StatelessWidget {
     final isReplay = status == LiveStatus.replay;
     final isCarousel = status == LiveStatus.carousel;
     final isPending = status == LiveStatus.unknown;
+    // "Live now" keeps a success green because it is a state, not decoration;
+    // #31C24C was picked against the old canvas and read as neon on the
+    // lighter presets, so it drops to the same shade600 used for the other
+    // success indicators in the app.
+    final Color liveColor = Colors.green.shade600;
     final color = isLive
-        ? const Color(0xFF31C24C)
+        ? liveColor
         : isReplay || isCarousel
         ? theme.colorScheme.tertiary
         : theme.colorScheme.onSurfaceVariant.withValues(alpha: isPending ? 0.5 : 0.35);

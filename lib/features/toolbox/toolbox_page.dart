@@ -54,7 +54,7 @@ class ToolBoxPage extends GetView<ToolBoxController> {
             btnLabel: i18n("toolbox_get_parse"),
             actionKind: ToolBoxAction.directLink,
             onAction: (text) => controller.getPlayUrl(text, context: context),
-            extraFooter: _buildDescription(),
+            extraFooter: _buildDescription(context),
           ),
         ],
       ),
@@ -162,7 +162,10 @@ class ToolBoxPage extends GetView<ToolBoxController> {
     );
   }
 
-  Widget _buildDescription() {
+  Widget _buildDescription(BuildContext context) {
+    // 说明文字是次要信息，用语义次要色而不是写死灰阶：灰色在深色主题下
+    // 对比度不足，在暖色主题里又会显得发脏。
+    final Color secondaryText = Theme.of(context).colorScheme.onSurfaceVariant;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -170,18 +173,18 @@ class ToolBoxPage extends GetView<ToolBoxController> {
         const SizedBox(height: 16),
         Row(
           children: [
-            Icon(Remix.information_line, size: 14, color: Colors.grey[600]),
+            Icon(Remix.information_line, size: 14, color: secondaryText),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
                 i18n("toolbox_support_list"),
-                style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
+                style: TextStyle(color: secondaryText, fontWeight: FontWeight.bold),
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
-        SelectableText(i18n("toolbox_support_content"), style: TextStyle(color: Colors.grey, height: 1.6)),
+        SelectableText(i18n("toolbox_support_content"), style: TextStyle(color: secondaryText, height: 1.6)),
       ],
     );
   }

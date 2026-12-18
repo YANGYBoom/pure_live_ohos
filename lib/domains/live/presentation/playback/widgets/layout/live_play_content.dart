@@ -1,9 +1,7 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/gestures.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/platform/platform_utils.dart';
 import 'package:pure_live/domains/live/presentation/playback/states/ui_state.dart';
@@ -12,6 +10,7 @@ import 'package:pure_live/domains/live/presentation/playback/widgets/danmaku/dan
 import 'package:pure_live/domains/live/presentation/playback/widgets/layout/live_play_video.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/picture_cover.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/layout/live_play_header.dart';
+import 'package:pure_live/domains/live/presentation/playback/widgets/layout/live_play_room_info.dart';
 import 'package:pure_live/domains/live/presentation/playback/controllers/live_play_controller.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/resolution_selector/resolutions_row.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/layout/portrait_fullscreen_interaction.dart';
@@ -69,6 +68,41 @@ double resolveCompatibilityVideoHeight({
   return preferred < cap ? preferred.clamp(0.0, ceiling) : cap.clamp(0.0, ceiling);
 }
 
+/// Height of the video area in the stacked phone layout for [mode].
+///
+/// The room no longer exposes a draggable danmaku sheet, so the share of the
+/// page each part owns is decided once, here:
+/// - the video is laid out from the source's own aspect (a 9:16 programme is
+///   never cropped into a 16:9 letterbox), and
+/// - the danmaku list keeps a guaranteed floor, so a tall video can never
+///   starve it.
+///
+/// `兼容 16:9` keeps its own rule ([resolveCompatibilityVideoHeight]); it never
+/// reaches this function.
+@visibleForTesting
+double resolvePortraitStackVideoHeight({
+  required double availableWidth,
+  required double availableHeight,
+  required double sourceAspectRatio,
+  required PortraitLayoutMode mode,
+  double resolutionReserve = 0,
+  double minimumDanmakuHeight = 140,
+  double fallbackAspectRatio = 16 / 9,
+}) {
+  if (!availableWidth.isFinite || availableWidth <= 0) return 0;
+  final ratio = sourceAspectRatio.isFinite && sourceAspectRatio > 0 ? sourceAspectRatio : fallbackAspectRatio;
+  final preferred = availableWidth / ratio;
+  if (!availableHeight.isFinite || availableHeight <= 0) return preferred;
+
+  // 沉浸模式把画面铺得更满，均衡模式给弹幕列表留得更多。
+  final share = mode == PortraitLayoutMode.immersive ? 0.62 : 0.50;
+  final cap = availableHeight * share;
+  final usable = (availableHeight - (resolutionReserve.isFinite ? resolutionReserve : 0)).clamp(0.0, availableHeight);
+  final listFloor = minimumDanmakuHeight.clamp(0.0, usable);
+  final ceiling = (usable - listFloor).clamp(0.0, usable);
+  return math.min(preferred, cap).clamp(0.0, ceiling).toDouble();
+}
+
 /// Stable normal-room composition shared by production and widget tests.
 ///
 /// The video, quality selector and danmaku list must remain simultaneously
@@ -81,14 +115,13 @@ class LivePlayNormalLayout extends StatelessWidget {
     required this.video,
     required this.resolution,
     required this.danmaku,
+    this.info,
     this.showPanel = true,
     this.isPortraitSource = false,
     this.sourceAspectRatio = 16 / 9,
-    this.adaptivePortraitHeight = false,
     this.portraitLayoutMode = PortraitLayoutMode.balanced,
     this.splitBySourceOrientation = false,
     this.landscapeDanmakuHeight = defaultLandscapeDanmakuHeight,
-    this.onEnterPortraitFullscreen,
   });
 
   /// Default floor for the danmaku list in the stacked landscape topology.
@@ -104,10 +137,13 @@ class LivePlayNormalLayout extends StatelessWidget {
   final Widget video;
   final Widget resolution;
   final Widget danmaku;
+
+  /// Optional title/introduction block shown between the video and the
+  /// controls in the stacked phone layout.
+  final Widget? info;
   final bool showPanel;
   final bool isPortraitSource;
   final double sourceAspectRatio;
-  final bool adaptivePortraitHeight;
   final PortraitLayoutMode portraitLayoutMode;
 
   /// Whether a large window may choose its split topology from the source
@@ -120,7 +156,6 @@ class LivePlayNormalLayout extends StatelessWidget {
   /// The video keeps the remaining height, so a wide-and-short window (an
   /// unfolded foldable rotated 90°) can no longer push the list to nothing.
   final double landscapeDanmakuHeight;
-  final VoidCallback? onEnterPortraitFullscreen;
 
   /// Source aspect with a safe fallback for unknown or degenerate values.
   double get _sourceAspectRatio => sourceAspectRatio.isFinite && sourceAspectRatio > 0 ? sourceAspectRatio : 16 / 9;
@@ -156,6 +191,8 @@ class LivePlayNormalLayout extends StatelessWidget {
   }
 
   Widget _buildPortraitStack(BuildContext context, BoxConstraints constraints) {
+    final controlsReserve = playbackControlsReserveForWidth(context, constraints.maxWidth, showAudience: true);
+    final infoReserve = info == null ? 0.0 : livePlayRoomInfoReserve(context);
     if (portraitLayoutMode == PortraitLayoutMode.compatibility) {
       // 「兼容 16:9」owns the video height itself instead of falling back to a
       // fixed 16:9 box, which is what shrank a portrait programme into a
@@ -170,29 +207,101 @@ class LivePlayNormalLayout extends StatelessWidget {
             availableWidth: constraints.maxWidth,
             availableHeight: constraints.maxHeight,
             sourceAspectRatio: sourceAspectRatio,
-            resolutionReserve: playbackControlsReserveForWidth(context, constraints.maxWidth, showAudience: true),
+            resolutionReserve: controlsReserve + infoReserve,
           ),
           child: ColoredBox(color: Colors.black, child: video),
         ),
+        // 展开后的高度上限按整页可用高度算，不能只看这一块自己的字号。
+        availableHeight: constraints.maxHeight,
       );
     }
-    if (isPortraitSource && adaptivePortraitHeight) {
-      return PortraitLiveRoomLayout(
-        video: video,
-        resolution: resolution,
-        danmaku: danmaku,
-        mode: portraitLayoutMode,
-        onEnterPortraitFullscreen: onEnterPortraitFullscreen,
-      );
-    }
-    return _buildStackedColumn(context, key: 'live-play-portrait-stack', videoArea: video);
+    // 竖屏源走同一条竖向堆叠：视频区 + 信息块 + 控制行 + 弹幕列表。这里没有
+    // 任何可拖拽面板，也没有拖到底进全屏的手柄 —— 各兄弟组件的高度只由一次
+    // 布局算定，用户不能把一个区域拖到另一个区域上面去，页面结构因此与虎牙
+    // 一致。
+    final rawHeight = resolvePortraitStackVideoHeight(
+      availableWidth: constraints.maxWidth,
+      availableHeight: constraints.maxHeight,
+      sourceAspectRatio: sourceAspectRatio,
+      mode: portraitLayoutMode,
+      resolutionReserve: controlsReserve + infoReserve,
+    );
+    // 极端窗口（宽而极矮、或 2 倍字号撑高固定兄弟）下，跟着列表保底算出来的
+    // 高度仍可能吃光整页。这里按可用高度再收一次，让 Column 里的 Expanded
+    // 永远拿到正向空间，不出现溢出条纹。
+    final videoHeight = constraints.maxHeight.isFinite
+        ? rawHeight.clamp(0.0, math.max(0.0, constraints.maxHeight - controlsReserve - infoReserve)).toDouble()
+        : rawHeight;
+    return _buildStackedColumn(
+      context,
+      key: 'live-play-portrait-stack',
+      videoArea: SizedBox(
+        key: const ValueKey('live-play-portrait-video'),
+        width: constraints.maxWidth,
+        height: videoHeight,
+        child: ColoredBox(color: Colors.black, child: video),
+      ),
+      availableHeight: constraints.maxHeight,
+    );
   }
 
-  Widget _buildStackedColumn(BuildContext context, {required String key, required Widget videoArea}) {
+  Widget _buildStackedColumn(
+    BuildContext context, {
+    required String key,
+    required Widget videoArea,
+    required double availableHeight,
+  }) {
     return Column(
       key: ValueKey(key),
+      // stretch 而不是默认的 center。
+      //
+      // 默认 crossAxisAlignment 是 center：信息块内部用 MainAxisSize.min 收缩
+      // 到内容宽度，比页面窄，于是整块被水平居中 —— 标题看着居中，「热度」那
+      // 一行也跟着往里缩，和上方 16dp 内缩的视频、下方同内缩的标签栏对不齐。
+      // 用户截图里那行标题明显没有贴左，根因就在这一行。
+      //
+      // stretch 让每个子项都拿到整行宽度，信息块内部的 CrossAxisAlignment.start
+      // 才真正生效。视频区是定宽 SizedBox，不受影响。
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         videoArea,
+        if (info case final infoWidget?)
+          // 信息块的高度上限。
+          //
+          // 默认两行标题 + 两行简介时，它的自然高度就是 [livePlayRoomInfoReserve]
+          // 里算的那一份；用户点「展开」后会长高，而下面的弹幕列表是
+          // Expanded —— 信息块无限长高会把它压到 0，Column 直接溢出。
+          //
+          // 所以这里钳住一个上限，并让正文自己滚动：用户点展开是想读完这句话，
+          // 不是想把弹幕区挤没。上限由 [maxExpandedRoomInfoHeight] 统一算，
+          // 页面极矮时退到「一半页面」保命。
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: maxExpandedRoomInfoHeight(
+                reserve: livePlayRoomInfoReserve(context),
+                availableHeight: availableHeight,
+              ),
+            ),
+            child: LayoutBuilder(
+              // SingleChildScrollView 在纵向滚动时会**放弃横向的紧约束**，
+              // 把宽度交给子项自己决定；信息块内部用 MainAxisSize.min，
+              // 于是收缩到内容宽度 —— 外层 Column 的 `stretch` 到这里就断了，
+              // 整块又被居中（也就是用户截图里的那个「标题没贴左」）。
+              //
+              // 所以这里把外层给的宽度原样补回去：minWidth == maxWidth 是紧
+              // 约束，子项无论内部怎么排都必须占满这一行。
+              builder: (context, inner) => SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: inner.maxWidth.isFinite ? inner.maxWidth : 0,
+                    maxWidth: inner.maxWidth,
+                  ),
+                  child: infoWidget,
+                ),
+              ),
+            ),
+          ),
         resolution,
         const Divider(height: 1),
         Expanded(
@@ -201,6 +310,50 @@ class LivePlayNormalLayout extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// 用户点「展开」后信息块会长高多少。
+  ///
+  /// 正文完整摊开时高度是未知的（取决于字数、字体缩放、可用宽度），所以这里
+  /// 不假装能算准，只给一个上限。真正的约束由 [_buildStackedColumn] 里的
+  /// ConstrainedBox + 内部滚动兜住 —— 页面上永远有一块可滚动的正文，而不是
+  /// 一个把弹幕列表挤爆的溢出条纹。
+  ///
+  /// 取 1.8 倍：默认两行标题 + 两行简介之外，再留约「标题一整屏 + 简介几行」
+  /// 的余量，手机竖屏下够读完绝大多数房间文案，同时不会让弹幕列表消失。
+  static const double expandedRoomInfoHeightFactor = 1.8;
+
+  /// Conservative height reserved for [LivePlayRoomInfo] when the video area
+  /// derives its height from the available space (「兼容 16:9」).
+  ///
+  /// [withIdentity] must match the value handed to [LivePlayRoomInfo]: the
+  /// stacked phone layout renders the block without its identity row (the app
+  /// bar owns the nickname there), so reserving for an avatar line that is not
+  /// drawn would shorten the video by ~44dp for nothing.
+  @visibleForTesting
+  static double livePlayRoomInfoReserve(BuildContext context, {bool withIdentity = false}) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final identity = withIdentity ? math.max(44.0, scaler.scale(14) * 1.3 + scaler.scale(11) * 1.3 + 6) : 0.0;
+    final title = scaler.scale(16) * 1.35 * 2;
+    final introduction = scaler.scale(12) * 1.4 * 2;
+    final gap = withIdentity ? 8.0 : 0.0;
+    return identity + gap + title + introduction + 16;
+  }
+
+  /// 展开后允许信息块占用的最大高度。
+  ///
+  /// 上限同时受「预留值的 1.8 倍」和「页面高度的一半」双重约束：后者是保命
+  /// 线 —— 极端窄高窗口里，按字算出来的 1.8 倍仍可能吃掉整页，把弹幕列表
+  /// 挤成 0 高（Column 会直接报 overflow）。取一半意味着视频、控制行、弹幕
+  /// 永远还剩下容身之处，超出的正文在块内滚动。
+  @visibleForTesting
+  static double maxExpandedRoomInfoHeight({
+    required double reserve,
+    required double availableHeight,
+  }) {
+    final double byText = reserve * expandedRoomInfoHeightFactor;
+    if (!availableHeight.isFinite || availableHeight <= 0) return byText;
+    return math.min(byText, availableHeight * 0.5);
   }
 
   Widget _buildLandscapeStack(BuildContext context, BoxConstraints constraints) {
@@ -273,311 +426,6 @@ class LivePlayNormalLayout extends StatelessWidget {
       ],
     );
   }
-}
-
-/// Portrait programme presentation for a phone room.
-///
-/// The video owns the full available canvas while a three-stop interaction
-/// sheet overlays its lower edge. Users can reveal more danmaku without
-/// throwing away the tall video area, and the drag handle is isolated from the
-/// list's own scroll recognizer.
-class PortraitLiveRoomLayout extends StatefulWidget {
-  const PortraitLiveRoomLayout({
-    super.key,
-    required this.video,
-    required this.resolution,
-    required this.danmaku,
-    required this.mode,
-    this.onEnterPortraitFullscreen,
-  });
-
-  final Widget video;
-  final Widget resolution;
-  final Widget danmaku;
-  final PortraitLayoutMode mode;
-  final VoidCallback? onEnterPortraitFullscreen;
-
-  @override
-  State<PortraitLiveRoomLayout> createState() => _PortraitLiveRoomLayoutState();
-}
-
-class _PortraitLiveRoomLayoutState extends State<PortraitLiveRoomLayout> {
-  double? _panelHeight;
-  double _dismissOffset = 0;
-  bool _settling = false;
-  bool _entryPending = false;
-
-  @override
-  void didUpdateWidget(covariant PortraitLiveRoomLayout oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.mode != widget.mode ||
-        (oldWidget.onEnterPortraitFullscreen != null && widget.onEnterPortraitFullscreen == null)) {
-      _panelHeight = null;
-      _dismissOffset = 0;
-      _entryPending = false;
-    }
-  }
-
-  void _updatePanelDrag(DragUpdateDetails details, double current, double minimum, double maximum) {
-    if (_entryPending) return;
-    final delta = details.delta.dy;
-    if (delta == 0) return;
-    setState(() {
-      _settling = false;
-      final panelHeight = (_panelHeight ?? current).clamp(minimum, maximum).toDouble();
-      if (delta > 0) {
-        final collapsible = (panelHeight - minimum).clamp(0.0, double.infinity).toDouble();
-        final collapseDelta = delta.clamp(0.0, collapsible).toDouble();
-        _panelHeight = panelHeight - collapseDelta;
-        final remaining = delta - collapseDelta;
-        if (widget.onEnterPortraitFullscreen != null && remaining > 0) {
-          // Leave a final animated travel segment for the fullscreen request.
-          // If dragging reaches the animation target, AnimatedSlide has no
-          // transition to finish and its onEnd callback never fires.
-          _dismissOffset = (_dismissOffset + remaining).clamp(0.0, panelHeight).toDouble();
-        }
-        return;
-      }
-
-      var upward = -delta;
-      final revealDelta = upward.clamp(0.0, _dismissOffset).toDouble();
-      _dismissOffset -= revealDelta;
-      upward -= revealDelta;
-      if (upward > 0) {
-        _panelHeight = (panelHeight + upward).clamp(minimum, maximum).toDouble();
-      }
-    });
-  }
-
-  void _finishPanelDrag(DragEndDetails details, double current, double minimum, double middle, double maximum) {
-    if (_entryPending) return;
-    final panelHeight = (_panelHeight ?? current).clamp(minimum, maximum).toDouble();
-    final disposition = resolvePortraitPanelDragEnd(
-      entryEnabled: widget.onEnterPortraitFullscreen != null,
-      dismissOffset: _dismissOffset,
-      panelHeight: panelHeight,
-      velocity: details.primaryVelocity ?? 0,
-    );
-    if (disposition == PortraitPanelDragDisposition.enterFullscreen) {
-      _requestPortraitFullscreen(panelHeight);
-      return;
-    }
-
-    final dragEndHeight = panelHeight;
-    final stops = <double>[minimum, middle, maximum];
-    stops.sort((a, b) => (a - dragEndHeight).abs().compareTo((b - dragEndHeight).abs()));
-    setState(() {
-      _settling = true;
-      _dismissOffset = 0;
-      _panelHeight = stops.first;
-    });
-  }
-
-  void _requestPortraitFullscreen(double panelHeight) {
-    if (_entryPending || widget.onEnterPortraitFullscreen == null) return;
-    setState(() {
-      _entryPending = true;
-      _settling = true;
-      _dismissOffset = panelHeight + 36;
-    });
-  }
-
-  void _settlePanelHeight(double panelHeight) {
-    if (_entryPending) return;
-    setState(() {
-      _settling = true;
-      _dismissOffset = 0;
-      _panelHeight = panelHeight;
-    });
-  }
-
-  void _completePanelAnimation() {
-    if (!_entryPending || !mounted) return;
-    // The animation, not an independent timer, owns the request. A changed
-    // mode/disabled action clears the pending state in didUpdateWidget.
-    _entryPending = false;
-    try {
-      widget.onEnterPortraitFullscreen?.call();
-    } finally {
-      // The controller may decline entry after its current-source check.
-      // If this layout remains mounted, restore a usable sheet. Accepted
-      // navigation replaces this layout on the same next build.
-      if (mounted) {
-        setState(() {
-          _settling = true;
-          _dismissOffset = 0;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final range = portraitPanelRange(constraints.maxHeight, widget.mode);
-        final current = (_panelHeight ?? range.initial).clamp(range.minimum, range.maximum).toDouble();
-        return Stack(
-          key: const ValueKey('live-play-portrait-stack'),
-          fit: StackFit.expand,
-          children: [
-            // Backdrop for the dismiss slide: the video area stops at the
-            // sheet's top edge, so the gap the sheet uncovers must stay black
-            // instead of showing the page behind the room.
-            const ColoredBox(color: Colors.black),
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              // The video owns only the space the danmaku sheet leaves. Tying
-              // it to the live sheet height is what makes resizing the list
-              // re-lay-out the picture instead of covering it.
-              bottom: current,
-              child: ColoredBox(
-                key: const ValueKey('live-play-adaptive-video-frame'),
-                color: Colors.black,
-                child: RepaintBoundary(child: widget.video),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: current,
-              child: AnimatedSlide(
-                offset: Offset(0, current <= 0 ? 0 : (_dismissOffset / current).clamp(0.0, 1.2).toDouble()),
-                duration: _settling ? const Duration(milliseconds: 180) : Duration.zero,
-                curve: Curves.easeOutCubic,
-                onEnd: _completePanelAnimation,
-                child: Material(
-                  key: const ValueKey('live-play-portrait-sheet'),
-                  color: Theme.of(context).colorScheme.surface,
-                  elevation: 10,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-                  clipBehavior: Clip.antiAlias,
-                  child: SingleChildScrollView(
-                    key: const ValueKey('live-play-portrait-sheet-scroll'),
-                    physics: const ClampingScrollPhysics(),
-                    child: SizedBox(
-                      // Keep controls and the input usable when the keyboard,
-                      // split screen or PiP animation reduces the room bounds.
-                      // This wrapper stays mounted even when no scrolling is
-                      // needed, preserving input focus and the video sibling.
-                      height: current.clamp(240.0, double.infinity),
-                      child: Column(
-                        children: [
-                          Semantics(
-                            label: i18n('portrait_panel_resize'),
-                            value: '${current.round()} px',
-                            hint: i18n('portrait_panel_resize_hint'),
-                            increasedValue: current < range.maximum
-                                ? '${(current < range.middle ? range.middle : range.maximum).round()} px'
-                                : null,
-                            decreasedValue: current > range.minimum
-                                ? '${(current > range.middle ? range.middle : range.minimum).round()} px'
-                                : widget.onEnterPortraitFullscreen == null
-                                ? null
-                                : i18n('portrait_fullscreen_enter_hint'),
-                            onTap: widget.onEnterPortraitFullscreen == null
-                                ? null
-                                : () => _requestPortraitFullscreen(current),
-                            onIncrease: current < range.maximum
-                                ? () => _settlePanelHeight(current < range.middle ? range.middle : range.maximum)
-                                : null,
-                            onDecrease: current > range.minimum
-                                ? () => _settlePanelHeight(current > range.middle ? range.middle : range.minimum)
-                                : widget.onEnterPortraitFullscreen == null
-                                ? null
-                                : () => _requestPortraitFullscreen(current),
-                            child: GestureDetector(
-                              key: const ValueKey('live-play-portrait-sheet-handle'),
-                              behavior: HitTestBehavior.opaque,
-                              dragStartBehavior: DragStartBehavior.down,
-                              onTap: widget.onEnterPortraitFullscreen == null
-                                  ? null
-                                  : () => _requestPortraitFullscreen(current),
-                              onVerticalDragUpdate: (details) =>
-                                  _updatePanelDrag(details, current, range.minimum, range.maximum),
-                              onVerticalDragEnd: (details) =>
-                                  _finishPanelDrag(details, current, range.minimum, range.middle, range.maximum),
-                              onVerticalDragCancel: () {
-                                setState(() {
-                                  _settling = true;
-                                  _dismissOffset = 0;
-                                });
-                              },
-                              child: SizedBox(
-                                height: kMinInteractiveDimension,
-                                child: Center(
-                                  child: widget.onEnterPortraitFullscreen == null
-                                      ? Container(
-                                          width: 38,
-                                          height: 4,
-                                          decoration: BoxDecoration(
-                                            color: Theme.of(context).colorScheme.onSurfaceVariant
-                                                .withValues(alpha: 0.30),
-                                            borderRadius: BorderRadius.circular(99),
-                                          ),
-                                        )
-                                      : Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Icons.keyboard_arrow_down_rounded,
-                                              size: 20,
-                                              color: Theme.of(context).colorScheme.primary,
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Flexible(
-                                              child: Text(
-                                                i18n('portrait_fullscreen_enter_hint'),
-                                                key: const ValueKey('portrait-fullscreen-enter-hint'),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  color: Theme.of(context).colorScheme.primary,
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          widget.resolution,
-                          const Divider(height: 1),
-                          Expanded(key: const ValueKey('live-play-portrait-danmaku'), child: widget.danmaku),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-@visibleForTesting
-({double minimum, double middle, double maximum, double initial}) portraitPanelRange(
-  double availableHeight,
-  PortraitLayoutMode mode,
-) {
-  final height = availableHeight.isFinite ? availableHeight.clamp(0.0, double.infinity).toDouble() : 0.0;
-  final minimum = (height * 0.27).clamp(190.0, 250.0).clamp(0.0, height).toDouble();
-  // Preserve 120 dp of video whenever the controls also fit. Transient small
-  // bounds must never pass an inverted range to clamp.
-  final maximumAllowed = (height - 120).clamp(minimum, height).toDouble();
-  final maximum = (height * 0.68).clamp(minimum, maximumAllowed).toDouble();
-  final middle = (height * 0.44).clamp(minimum, maximum).toDouble();
-  final initial = mode == PortraitLayoutMode.immersive ? minimum : middle;
-  return (minimum: minimum, middle: middle, maximum: maximum, initial: initial);
 }
 
 class LivePlayContent extends StatelessWidget {
@@ -664,64 +512,89 @@ class LivePlayContent extends StatelessWidget {
   }
 
   Widget _buildNormalView(BuildContext context) {
-    final compactHeader = MediaQuery.sizeOf(context).width < 600;
+    final width = MediaQuery.sizeOf(context).width;
+    final compactHeader = width < 600;
+    // 手机宽度的普通播放页一律使用「视频区 + 信息块 + 控制行 + 弹幕列表」，
+    // 网页播放（小心心这类只能内嵌网页的平台）与原生取流的平台共用同一套结构，
+    // 因此信息块在两者里都出现；宽窗口靠左右分屏，信息块结构放不下。
+    final showRoomInfoPanel = width <= livePlayPortraitStackMaxWidth;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      // 标题栏**始终**带上主播身份。以前这里写的是 `showRoomIdentity:
+      // !showRoomInfoPanel`：手机竖屏把昵称交给下方信息块，顶栏只留「直播间」
+      // 三个字。滚到弹幕区之后就看不出自己在谁的房间，而且那几个字本身也不
+      // 携带任何信息。现在顶栏总是显示头像 + 昵称 + 平台/分区，信息块只负责
+      // 标题与简介 —— 两者不再各印一遍昵称。
       appBar: LivePlayHeader(controller: controller, compactHeader: compactHeader),
-      body: Obx(() {
-        // 网页播放（只有网页播放器能播的平台）：网页本身就是完整播放页，
-        // 直接铺到屏幕底部（连系统手势区一起占用），不再套 SafeArea 留白。
-        if (controller.state.value.room.webPlaybackUrl.isNotEmpty) {
-          return LivePlayVideo(controller: controller, expandToParent: true);
-        }
-        return SafeArea(child: _buildPlayerSurface(context));
-      }),
+      body: SafeArea(child: _buildPlayerSurface(context, showRoomInfoPanel: showRoomInfoPanel)),
     );
   }
 
-  Widget _buildPlayerSurface(BuildContext context) {
-    return Obx(() {
-      final manager = GlobalPlayerService.instance.player;
-      final settings = SettingsService.to.player;
-      final isPortrait = manager.isVerticalVideo.value;
-      final layoutMode = settings.portraitLayoutMode;
-      final narrowWindow = MediaQuery.sizeOf(context).width <= livePlayPortraitStackMaxWidth;
-      final useAdaptivePortraitFrame =
-          narrowWindow &&
-          isPortrait &&
-          settings.enablePortraitStreamAdaptation.v &&
-          settings.portraitAdaptiveHeight.v &&
-          layoutMode != PortraitLayoutMode.compatibility;
-      // 「兼容 16:9」derives the video area from the source aspect, so the
-      // surface has to fill that box instead of adding its own 16:9 frame.
-      final useCompatibilityFrame = narrowWindow && layoutMode == PortraitLayoutMode.compatibility;
-      // A wide window owns its video box too: both topologies lay the
-      // surface out from the source aspect (side split) or inside a
-      // reserved-height column (stacked landscape).
-      final useWideWindowFrame = !narrowWindow;
-      return LivePlayNormalLayout(
-        video: LivePlayVideo(
-          controller: controller,
-          expandToParent: useAdaptivePortraitFrame || useCompatibilityFrame || useWideWindowFrame,
-        ),
-        resolution: ResolutionsRow(controller: controller),
-        danmaku: _buildDanmaku(),
-        showPanel: controller.site != Sites.iptvSite,
-        isPortraitSource: isPortrait,
-        sourceAspectRatio: manager.currentPresentationAspectRatio,
-        adaptivePortraitHeight: settings.enablePortraitStreamAdaptation.v && settings.portraitAdaptiveHeight.v,
-        portraitLayoutMode: layoutMode,
-        splitBySourceOrientation: PlatformUtils.isAndroid,
-        landscapeDanmakuHeight: settings.landscapeDanmakuHeight.v,
-        onEnterPortraitFullscreen: PlatformUtils.isAndroid
-            ? () {
-                final videoController = controller.state.value.player.videoController;
-                if (videoController != null) unawaited(videoController.enterPortraitFullScreen());
-              }
-            : null,
-      );
-    });
+  Widget _buildPlayerSurface(BuildContext context, {required bool showRoomInfoPanel}) {
+    // 网页上报的画面比例挂在 WebSplitController（ChangeNotifier）上，Obx 追踪
+    // 不到；必须显式监听，否则页面报来 9:16 之后视频区不会重新按新比例算高度，
+    // 竖屏主播仍然卡在 16:9 的扁框里。
+    //
+    // 这里**不能**在 AnimatedBuilder 外面再套一层 Obx：GetX 要求 Obx 闭包里
+    // 至少读一个 Rx，而这个闭包只返回 AnimatedBuilder，一个 Rx 都不碰，运行时
+    // 直接抛 "the improper use of a GetX has been detected"。Rx 相关的读取
+    // 本来就在 _buildPlayerSurfaceBody 内部的 Obx 里，职责不要叠。
+    return AnimatedBuilder(
+      animation: controller.webSplit,
+      builder: (context, _) => _buildPlayerSurfaceBody(context, showRoomInfoPanel: showRoomInfoPanel),
+    );
+  }
+
+  Widget _buildPlayerSurfaceBody(BuildContext context, {required bool showRoomInfoPanel}) {
+    final manager = GlobalPlayerService.instance.player;
+    final settings = SettingsService.to.player;
+    final isPortrait = manager.isVerticalVideo.value;
+    final layoutMode = settings.portraitLayoutMode;
+    final narrowWindow = MediaQuery.sizeOf(context).width <= livePlayPortraitStackMaxWidth;
+    // 网页播放没有原生流：视频区是一个框，框里跑内嵌网页。它不能撑满整屏 ——
+    // 整屏就没有信息块、控制行和弹幕列表，用户会看到一个和虎牙完全不同的详情页。
+    final webPlayback = controller.hasWebPlayback;
+    final useAdaptivePortraitFrame =
+        !webPlayback &&
+        narrowWindow &&
+        isPortrait &&
+        settings.enablePortraitStreamAdaptation.v &&
+        settings.portraitAdaptiveHeight.v &&
+        layoutMode != PortraitLayoutMode.compatibility;
+    // 「兼容 16:9」derives the video area from the source aspect, so the
+    // surface has to fill that box instead of adding its own 16:9 frame.
+    final useCompatibilityFrame = !webPlayback && narrowWindow && layoutMode == PortraitLayoutMode.compatibility;
+    // A wide window owns its video box too: both topologies lay the
+    // surface out from the source aspect (side split) or inside a
+    // reserved-height column (stacked landscape).
+    final useWideWindowFrame = !webPlayback && !narrowWindow;
+    // 网页播放没有原生解码帧，但网页自己会上报画面比例（竖屏主播 9:16 /
+    // 横屏主播 16:9）。原来这里一律写死 16:9：竖屏主播的网页被塞进扁框，
+    // 注入的 `object-fit: cover` 只能把画面放大到铺满，于是裁掉上下、只剩
+    // 一张放大的人脸 —— 用户看到的「网页全屏」正是这个。
+    // 拿不到上报值时退回 16:9：那是网页直播间最常见的一档。
+    final reportedAspect = controller.webSplit.aspectRatio;
+    final videoAspectRatio = webPlayback
+        ? (reportedAspect > 0 ? reportedAspect : 16 / 9)
+        : manager.currentPresentationAspectRatio;
+    return LivePlayNormalLayout(
+      video: LivePlayVideo(
+        controller: controller,
+        expandToParent: useAdaptivePortraitFrame || useCompatibilityFrame || useWideWindowFrame,
+      ),
+      resolution: ResolutionsRow(controller: controller),
+      // 顶栏已经显示头像、昵称和平台/分区，这里不再重复一遍身份行：
+      // 只放标题与简介，省下的高度给视频和弹幕。
+      info: showRoomInfoPanel ? LivePlayRoomInfo(controller: controller, showIdentity: false) : null,
+      danmaku: _buildDanmaku(),
+      showPanel: controller.site != Sites.iptvSite,
+      isPortraitSource: webPlayback ? videoAspectRatio < 1 : isPortrait,
+      sourceAspectRatio: videoAspectRatio,
+      portraitLayoutMode: layoutMode,
+      splitBySourceOrientation: PlatformUtils.isAndroid,
+      landscapeDanmakuHeight: settings.landscapeDanmakuHeight.v,
+    );
   }
 
   Widget _buildDanmaku() {

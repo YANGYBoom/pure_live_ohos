@@ -640,12 +640,26 @@ class _IptvManagePageState extends State<IptvManagePage> {
   }
 
   Widget _buildLeadingIconWithBadge(ThemeData theme, ManageItem item, String formatText) {
-    Color badgeColor = theme.colorScheme.primary;
-    if (formatText == 'TXT') badgeColor = Colors.orange;
-    if (formatText == 'EPG') badgeColor = Colors.teal;
-    if (formatText == 'JSON') badgeColor = Colors.purple;
-    if (formatText == 'GZ' || formatText == 'XML.GZ') {
-      badgeColor = theme.brightness == Brightness.dark ? Colors.blueGrey[400]! : Colors.blueGrey[600]!;
+    // The badge text ("TXT"/"EPG"/"JSON"/"GZ") already carries the whole
+    // meaning; the colour only has to keep adjacent rows visually distinct.
+    // Hardcoded orange/teal/purple made the list look like a palette swatch
+    // card and clashed with every preset, so the three slots now come from
+    // the theme's accent family, with compressed formats on the neutral one.
+    final ColorScheme colors = theme.colorScheme;
+    // Each badge pairs its own foreground with its background instead of
+    // assuming white text, so the neutral "GZ" slot stays readable in dark
+    // mode where the chip runs light.
+    final Color badgeColor;
+    final Color badgeForeground;
+    if (formatText == 'EPG') {
+      badgeColor = colors.tertiary;
+      badgeForeground = colors.onTertiary;
+    } else if (formatText == 'GZ' || formatText == 'XML.GZ') {
+      badgeColor = colors.surfaceContainerHigh;
+      badgeForeground = colors.onSurfaceVariant;
+    } else {
+      badgeColor = colors.primary;
+      badgeForeground = colors.onPrimary;
     }
 
     return Stack(
@@ -670,7 +684,7 @@ class _IptvManagePageState extends State<IptvManagePage> {
               fit: BoxFit.scaleDown,
               child: Text(
                 formatText,
-                style: AppTextStyles.t12.copyWith(fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 0.2),
+                style: AppTextStyles.t12.copyWith(fontWeight: FontWeight.w900, color: badgeForeground, letterSpacing: 0.2),
               ),
             ),
           ),
@@ -681,31 +695,45 @@ class _IptvManagePageState extends State<IptvManagePage> {
 
   Widget _buildLeadingIcon(ThemeData theme, ManageItem item) {
     final isPlaylist = item.type == ManageItemType.iptv;
+    // Playlist vs. subscription is a type distinction, not a state one, so it
+    // rides on the theme's own accent family instead of a hardcoded orange,
+    // which used to punch a hole in every non-warm preset.
+    final Color accent = isPlaylist ? theme.colorScheme.primary : theme.colorScheme.tertiary;
 
     return Container(
       width: 52,
       height: 52,
       decoration: BoxDecoration(
-        color: isPlaylist ? theme.colorScheme.primary.withValues(alpha: 0.1) : Colors.orange.withValues(alpha: 0.12),
+        color: accent.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Icon(
         isPlaylist ? Remix.play_list_2_line : Remix.tv_2_line,
-        color: isPlaylist ? theme.colorScheme.primary : Colors.orange,
+        color: accent,
       ),
     );
   }
 
   Widget _buildTag(ThemeData theme, ManageItem item) {
+    // Network vs. local is also a type distinction. Network sources get the
+    // accent container (they are the recommended path); local files fall back
+    // to a neutral chip so a whole list of local entries does not read as a
+    // wall of saturated colour.
+    final ColorScheme colors = theme.colorScheme;
+    final bool isNetwork = item.isNetwork;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: item.isNetwork ? Colors.green.withValues(alpha: 0.12) : Colors.orange.withValues(alpha: 0.12),
+        color: isNetwork ? colors.secondaryContainer : colors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        item.isNetwork ? i18n("network_tag") : i18n("local_tag"),
-        style: TextStyle(color: item.isNetwork ? Colors.green : Colors.orange, fontWeight: FontWeight.bold),
+        isNetwork ? i18n("network_tag") : i18n("local_tag"),
+        style: TextStyle(
+          color: isNetwork ? colors.onSecondaryContainer : colors.onSurfaceVariant,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     );
   }

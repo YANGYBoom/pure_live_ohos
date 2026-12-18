@@ -13,6 +13,12 @@ import 'package:pure_live/core/storage/hive_pref_util.dart';
 /// 抓到的 ID 列表隐藏，后面新冒出来的分区就不在隐藏列表里，会莫名其妙重新
 /// 显示出来。有标记时，任何新出现的分区默认算隐藏，只有用户亲手打开过的
 /// 才放行。
+///
+/// 全局不变量：**隐藏列表只增不减**。只有用户明确「打开某个分区」或点
+/// 「打开所有」才会移除记录；目录刷新（[reconcile]）和「关闭所有」
+/// （[hideAll]）都不会抹掉已有记录。管理页和分区页各自拉目录，两次结果
+/// 可能不一致，任何一次用目录整体覆盖隐藏列表，都会让用户手动关掉的分区
+/// 悄悄回到分区页。
 class AreaVisibilityStore {
   AreaVisibilityStore._();
 
@@ -101,14 +107,19 @@ class AreaVisibilityStore {
   }
 
   /// 一次性隐藏某个平台给定的全部分区（用于「全部关闭」）。
+  ///
+  /// 只增不减：已经隐藏的分区不会因为这次拿到的目录不全而被放出来。用户想
+  /// 全部恢复走 [showAll]。
   Future<void> hideAll(String platformId, Iterable<String> keys) async {
     final String id = platformId.trim().toLowerCase();
     if (id.isEmpty) return;
-    final Set<String> next = keys.map((String key) => key.trim()).where((String key) => key.isNotEmpty).toSet();
-    if (next.isEmpty) return;
+    final Set<String> incoming = keys.map((String key) => key.trim()).where((String key) => key.isNotEmpty).toSet();
+    if (incoming.isEmpty) return;
     final Set<String> current = hiddenFor(id);
-    final bool alreadyAll = _hideAllEnabled(id) && _allowedFor(id).isEmpty;
-    if (alreadyAll && current.length == next.length && current.containsAll(next)) return;
+    final Set<String> allowed = _allowedFor(id);
+    // 白名单里的分区是用户手动打开过的，「全部关闭」要一并关掉。
+    final Set<String> next = <String>{...current, ...incoming, ...allowed};
+    if (_hideAllEnabled(id) && allowed.isEmpty && current.length == next.length) return;
     await HivePrefUtil.setBool(_hideAllKey(id), true);
     await HivePrefUtil.setStringList(_allowedKey(id), const <String>[]);
     await HivePrefUtil.setStringList(_storageKey(id), next.toList()..sort());
@@ -131,7 +142,15 @@ class AreaVisibilityStore {
   }
 
   /// 目录加载后校准隐藏列表：平台处于「关闭所有」状态时，把当前目录里
-  /// 不在白名单中的分区全部补进隐藏列表，新出现的分区也会被自动隐藏。
+  /// 不在白名单中的分区补进隐藏列表，新出现的分区也会被自动隐藏。
+  ///
+  /// 只增不减：管理页和分区页各自拉目录，两次结果不一定一样（插件平台会
+  /// 复查目录、空分区会被剔除、网络抖动也会少返回几个）。如果这里拿当前目录
+  /// 整体覆盖隐藏列表，用户在管理页手动关掉的分区会因为某次目录缺项而丢掉
+  /// 隐藏标记，下次目录补回来时它就又出现在分区页了 —— 这正是「分区管理里关
+  /// 掉的分区，分区页还能看到」的成因。
+  ///
+  /// 因此这里只补进新分区，已有隐藏记录一律保留，只有白名单里的分区才放行。
   ///
   /// 不递增 [revision]：这个方法本身就在刷新目录的流程里调用，递增会导致
   /// 分区页刷新死循环。
@@ -140,8 +159,8 @@ class AreaVisibilityStore {
     if (id.isEmpty || !_hideAllEnabled(id)) return;
     final Set<String> keys = allKeys.map((String key) => key.trim()).where((String key) => key.isNotEmpty).toSet();
     if (keys.isEmpty) return;
-    final Set<String> next = keys.difference(_allowedFor(id));
     final Set<String> current = hiddenFor(id);
+    final Set<String> next = <String>{...current, ...keys}..removeAll(_allowedFor(id));
     if (current.length == next.length && current.containsAll(next)) return;
     await HivePrefUtil.setStringList(_storageKey(id), next.toList()..sort());
   }

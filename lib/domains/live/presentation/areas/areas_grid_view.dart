@@ -3,6 +3,7 @@ import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/platform/glass_nav_bar.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:pure_live/domains/live/presentation/areas/area_card.dart';
+import 'package:pure_live/domains/live/presentation/areas/areas_quick_section.dart';
 import 'package:pure_live/domains/live/presentation/areas/areas_list_controller.dart';
 
 class AreaGridView extends StatefulWidget {
@@ -199,35 +200,46 @@ class _AreaGridViewState extends State<AreaGridView> with TickerProviderStateMix
 
       return Column(
         children: [
-          ScrollableTabBar(
-            key: const ValueKey('area-category-tabs'),
-            dividerColor: Colors.transparent,
-            dividerHeight: 0,
-            tabAlignment: TabAlignment.start,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            indicatorSize: TabBarIndicatorSize.label,
-            indicatorPadding: EdgeInsets.zero,
-            indicator: UnderlineTabIndicator(
-              borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 2),
-              borderRadius: BorderRadius.circular(2),
-            ),
-            // TabBar wraps each tab in an InkWell whose M3 selected overlay is a
-            // rectangle that fades in and lingers for a few seconds. The
-            // underline indicator below is the only selected affordance, so
-            // suppress the extra square background.
-            overlayColor: ScrollableTabBar.noSelectionOverlay,
-            splashFactory: ScrollableTabBar.noSelectionSplash,
-            labelColor: Theme.of(context).colorScheme.primary,
-            unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
-            labelPadding: const EdgeInsets.only(right: 24),
-            controller: _tabController,
-            // A tap is committed intent, unlike an unfinished horizontal drag.
-            // Publish it before a refresh response can remap category indices.
-            onTap: widget.controller.selectCategory,
-            isScrollable: true,
-            physics: const PureLiveBoundedScrollPhysics(),
-            tabs: categoriesList.map((e) => Tab(height: 44, text: e.name)).toList(),
+          AreasQuickSection(
+            key: const ValueKey('areas-quick-section'),
+            categories: categoriesList,
+            selectedIndex: widget.controller.tabIndex.value,
+            onSelected: widget.controller.selectCategory,
+            compact: MediaQuery.sizeOf(context).height < 720,
           ),
+          // 手机端：常用分区色块 + 发现更多胶囊已经是分类入口，设计图里没有
+          // 第三排分类 tab；隐藏它消除重复，仍由 TabBarView 承载选中分类的内容。
+          // 宽屏保留 tab 便于快速跳转到后面的分类。
+          if (MediaQuery.sizeOf(context).width > 680)
+            ScrollableTabBar(
+              key: const ValueKey('area-category-tabs'),
+              dividerColor: Colors.transparent,
+              dividerHeight: 0,
+              tabAlignment: TabAlignment.start,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              indicatorSize: TabBarIndicatorSize.label,
+              indicatorPadding: EdgeInsets.zero,
+              indicator: UnderlineTabIndicator(
+                borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 2),
+                borderRadius: BorderRadius.circular(2),
+              ),
+              // TabBar wraps each tab in an InkWell whose M3 selected overlay is a
+              // rectangle that fades in and lingers for a few seconds. The
+              // underline indicator below is the only selected affordance, so
+              // suppress the extra square background.
+              overlayColor: ScrollableTabBar.noSelectionOverlay,
+              splashFactory: ScrollableTabBar.noSelectionSplash,
+              labelColor: Theme.of(context).colorScheme.primary,
+              unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+              labelPadding: const EdgeInsets.only(right: 24),
+              controller: _tabController,
+              // A tap is committed intent, unlike an unfinished horizontal drag.
+              // Publish it before a refresh response can remap category indices.
+              onTap: widget.controller.selectCategory,
+              isScrollable: true,
+              physics: const PureLiveBoundedScrollPhysics(),
+              tabs: categoriesList.map((e) => Tab(height: 44, text: e.name)).toList(),
+            ),
           Expanded(
             child: BasePageView<AreasListController, LiveArea>(
               controller: widget.controller,
@@ -302,11 +314,11 @@ class _AreaGridViewState extends State<AreaGridView> with TickerProviderStateMix
         final crossAxisCount = width > 1280 ? 9 : (width > 960 ? 7 : (width > 640 ? 5 : 3));
         final spacing = SettingsService.to.theme.liveGridCrossAxisSpacing;
         final mainAxisSpacing = SettingsService.to.theme.liveGridMainAxisSpacing;
-        final itemWidth = (width - 24 - spacing * (crossAxisCount - 1)) / crossAxisCount;
+        final itemWidth = (width - 32 - spacing * (crossAxisCount - 1)) / crossAxisCount;
 
         return GridView.builder(
           key: scrollKey,
-          padding: EdgeInsets.fromLTRB(12, 6, 12, 80 + GlassNavBar.contentInset),
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 80 + GlassNavBar.contentInset),
           controller: scrollController,
           scrollCacheExtent: ScrollCacheExtent.pixels(width > 680 ? 480 : 320),
           addAutomaticKeepAlives: false,

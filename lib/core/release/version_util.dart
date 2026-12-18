@@ -38,7 +38,7 @@ class VersionUtil {
   static final String githubUrl = 'https://github.com/$updateOwner';
 
   static const String email = '17792321552@163.com';
-  static const String emailUrl = 'mailto:17792321552@163.com?subject=PureLive Feedback';
+  static const String emailUrl = 'mailto:17792321552@163.com?subject=Glimmer Feedback';
 
   static const String telegramGroup = 't.me/pure_live_channel';
   static const String telegramGroupUrl = 'https://t.me/pure_live_channel';

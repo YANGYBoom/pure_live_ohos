@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- 自适应图标背景层。取新图标左上暗部色，与前景的深空蓝紫同族，
+         这样系统在白色桌面或纯色蒙版下都不会显得脏。 -->
+    <color name="ic_launcher_background">#0B0820</color>
 </resources>

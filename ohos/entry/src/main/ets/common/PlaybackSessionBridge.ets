@@ -19,9 +19,9 @@ import hilog from '@ohos.hilog';
  */
 
 const DOMAIN: number = 0x5003;
-const TAG: string = 'PureLiveSession';
+const TAG: string = 'GlimmerSession';
 const CHANNEL_NAME: string = 'pure_live/playback_session';
-const BUNDLE_NAME: string = 'com.purelive.pure_live';
+/** 后台任务回跳用的 bundleName 从运行时 context 读取，改包名不用再动代码。 */
 const SESSION_TAG: string = 'pure_live_audio';
 
 export class PlaybackSessionBridge {
@@ -166,7 +166,7 @@ export class PlaybackSessionBridge {
     const info: wantAgent.WantAgentInfo = {
       wants: [
         {
-          bundleName: BUNDLE_NAME,
+          bundleName: ctx.abilityInfo.bundleName,
           abilityName: 'EntryAbility'
         }
       ],
@@ -282,7 +282,7 @@ export class PlaybackSessionBridge {
       assetId: 'pure_live_current',
       title: title,
       artist: artist,
-      album: 'Pure Live'
+      album: '流光'
     };
     const artwork = await this.ensureArtwork();
     if (artwork !== null) {

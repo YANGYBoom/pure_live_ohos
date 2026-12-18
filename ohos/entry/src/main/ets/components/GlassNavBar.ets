@@ -207,7 +207,11 @@ export struct GlassNavBar {
     .backgroundColor(this.isDarkTheme ? '#FF1B222A' : '#E6F8FAFC')
     .borderRadius(this.barHeight() / 2)
     .border({ width: 1, color: this.isDarkTheme ? '#FF303943' : '#80FFFFFF' })
-    .backgroundBlurStyle(BlurStyle.COMPONENT_THICK)
+    // The system blur material follows the *system* appearance. When the app
+    // is dark while the system stays light it painted a light frosted capsule
+    // over the dark page (and ignored the dark background colour). Keep the
+    // material only for the light branch and use the explicit dark surface.
+    .backgroundBlurStyle(this.isDarkTheme ? BlurStyle.NONE : BlurStyle.COMPONENT_THICK)
     .margin({ bottom: BAR_BOTTOM_MARGIN })
   }
 

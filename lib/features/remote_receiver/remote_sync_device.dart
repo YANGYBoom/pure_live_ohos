@@ -22,7 +22,7 @@ class RemoteSyncDevice {
   factory RemoteSyncDevice.fromJson(Map<String, dynamic> json) {
     return RemoteSyncDevice(
       id: json['id']?.toString() ?? '',
-      name: json['name']?.toString() ?? 'PureLive',
+      name: json['name']?.toString() ?? '流光',
       platform: json['platform']?.toString() ?? '',
       version: json['version']?.toString() ?? '',
       ip: json['ip']?.toString() ?? '',

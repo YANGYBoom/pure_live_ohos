@@ -309,11 +309,30 @@ class PlayerKernelSettingsPage extends GetView<SettingsService> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('mpv-settings-reset-confirmation'),
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         title: Text(i18n('mpv_settings_reset')),
         content: Text(i18n('mpv_settings_reset_confirm')),
+        actionsOverflowDirection: VerticalDirection.down,
+        actionsOverflowButtonSpacing: 8,
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(i18n('cancel'))),
-          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: Text(i18n('reset'))),
+          TextButton(
+            key: const ValueKey('mpv-settings-reset-cancel'),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(i18n('cancel')),
+          ),
+          FilledButton(
+            key: const ValueKey('mpv-settings-reset-confirm'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(i18n('reset')),
+          ),
         ],
       ),
     );

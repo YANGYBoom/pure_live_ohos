@@ -34,7 +34,7 @@ class RoomCardAppearance {
     required this.cornerRadius,
   });
 
-  static const double defaultCornerRadius = 20;
+  static const double defaultCornerRadius = 17;
   static const double minCornerRadius = 0;
   static const double maxCornerRadius = 32;
 

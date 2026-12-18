@@ -47,6 +47,11 @@ extension BasePageViewContentExtension<C extends BasePageScrollAndStateBone<T>, 
             header: indicators.header,
             footer: indicators.footer,
             controller: controller.easyRefreshController,
+            // Nested horizontal strips (favourite avatar rails, filter chips)
+            // inherit this refresh physics too. Without a trigger axis they
+            // overwrite the indicator's axis, and the header then renders as a
+            // vertical bar of text along the left edge while sliding a strip.
+            triggerAxis: Axis.vertical,
             onRefresh: enableRefresh ? controller.refreshData : null,
             onLoad: (enableLoadMore && controller.canLoadMore.value)
                 ? () async {

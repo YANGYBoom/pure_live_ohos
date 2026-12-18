@@ -22,7 +22,7 @@ class _RoomCardSettingsPageState extends State<RoomCardSettingsPage> {
   LiveRoom get _previewRoom => LiveRoom(
     roomId: 'room-card-preview',
     platform: 'bilibili',
-    title: 'Pure Live · ${i18n('room_card_preview_title')}',
+    title: '流光 · ${i18n('room_card_preview_title')}',
     nick: i18n('room_card_preview_anchor'),
     cover: '',
     avatar: '',

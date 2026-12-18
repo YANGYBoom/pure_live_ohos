@@ -1,6 +1,7 @@
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/storage/hive_pref_util.dart';
 import 'package:pure_live/domains/live/presentation/tags/live_tag.dart';
+import 'package:pure_live/plugins/angel/site/xiaoxinxin_room_identity.dart';
 import 'package:synchronized/synchronized.dart';
 
 enum TagNameValidation { valid, empty, duplicate }
@@ -356,12 +357,26 @@ class TagManagementController extends GetxController {
   Map<String, List<String>> _normalizeRoomTagsMap(Map<String, List<String>> source) {
     final normalized = <String, List<String>>{};
     for (final entry in source.entries) {
-      final key = entry.key.trim();
-      if (key.isEmpty) continue;
+      final rawKey = entry.key.trim();
+      if (rawKey.isEmpty) continue;
+      // 小心心的旧房间身份带着场次 id（`angel_xiaoxinxin:xxx_<场次>_<uid>`）。
+      // 收敛成主播级身份后，同一主播多场的标签会在下面的合并里自然汇到一起，
+      // 不会因为换了一场直播就丢掉之前打的标签。
+      final key = _canonicalRoomTagKey(rawKey);
       final merged = _normalizeTagIds([...?normalized[key], ...entry.value]);
       if (merged.isNotEmpty) normalized[key] = merged;
     }
     return normalized;
+  }
+
+  /// 房间标签键收敛：只处理小心心的旧格式，其它平台的键原样返回。
+  static String _canonicalRoomTagKey(String rawKey) {
+    final int separator = rawKey.indexOf(':');
+    if (separator <= 0) return rawKey;
+    final String platform = rawKey.substring(0, separator);
+    if (platform != kAngelXiaoxinxinPlatformPrefix) return rawKey;
+    final String? canonical = canonicalXiaoxinxinRoomId(rawKey.substring(separator + 1));
+    return canonical == null ? rawKey : '$platform:$canonical';
   }
 
   Map<String, List<String>> _copyRoomTagsMap(Map<String, List<String>> source) {

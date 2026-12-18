@@ -2,6 +2,7 @@ import 'package:pure_live/core/utils/live_quality_label.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/domains/live/presentation/playback/states/player_state.dart';
 import 'package:pure_live/domains/live/presentation/playback/controllers/live_play_controller.dart';
+import 'package:pure_live/domains/live/presentation/playback/widgets/resolution_selector/playback_choice_button.dart';
 
 class ResolutionSelector extends StatelessWidget {
   const ResolutionSelector({super.key, required this.controller});
@@ -85,20 +86,13 @@ class ResolutionSelector extends StatelessWidget {
     final state = controller.state.value;
     if (!state.room.success || state.player.qualites.isEmpty) return const SizedBox.shrink();
     final switching = controller.playerController.isStreamSwitching.value;
-    return TextButton(
+    return PlaybackChoiceButton(
       key: const ValueKey('room-quality-selector'),
+      icon: Icons.high_quality_rounded,
+      label: state.player.qualitySafe.playbackLabel,
+      tooltip: i18n('toolbox_select_quality'),
       onPressed: switching ? null : () => _choose(context),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (switching) ...[
-            const SizedBox.square(dimension: 12, child: CircularProgressIndicator(strokeWidth: 1.8)),
-            const SizedBox(width: 6),
-          ],
-          Flexible(child: Text(state.player.qualitySafe.playbackLabel, maxLines: 1, overflow: TextOverflow.ellipsis)),
-          const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
-        ],
-      ),
+      showProgress: switching,
     );
   });
 }

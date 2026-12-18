@@ -2,15 +2,15 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "module description"
+      "value": "Live stream aggregator"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "description"
+      "value": "Live stream aggregator"
     },
     {
       "name": "EntryAbility_label",
-      "value": "Pure Live"
+      "value": "Glimmer"
     }
   ]
 }

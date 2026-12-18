@@ -2,29 +2,10 @@ import 'dart:async';
 
 import 'package:pure_live/core/index.dart';
 
-enum PortraitPanelDragDisposition { restorePanel, enterFullscreen }
-
 const double portraitFullscreenRestoreGestureZone = 96;
 // Shared by the controls and entry guidance so their layout cannot drift.
 const double portraitFullscreenComposerHeight = 48;
 const double portraitFullscreenControlsHeight = 112;
-
-PortraitPanelDragDisposition resolvePortraitPanelDragEnd({
-  required bool entryEnabled,
-  required double dismissOffset,
-  required double panelHeight,
-  required double velocity,
-}) {
-  if (!entryEnabled || dismissOffset <= 0 || panelHeight <= 0) {
-    return PortraitPanelDragDisposition.restorePanel;
-  }
-  final distanceThreshold = (panelHeight * 0.30).clamp(72.0, 144.0).toDouble();
-  final passedDistance = dismissOffset >= distanceThreshold;
-  final passedFling = velocity >= 900 && dismissOffset >= 28;
-  return passedDistance || passedFling
-      ? PortraitPanelDragDisposition.enterFullscreen
-      : PortraitPanelDragDisposition.restorePanel;
-}
 
 bool canEnterPortraitPanelFullscreen({
   required bool isPortraitSource,

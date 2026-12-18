@@ -2,18 +2,21 @@ import 'package:remixicon/remixicon.dart';
 import 'package:pure_live/core/index.dart';
 
 class CommonAppBarActions extends StatelessWidget {
-  const CommonAppBarActions({super.key});
+  /// 关注页有自己的本地搜索（只搜已关注直播间），因此隐藏通用搜索入口。
+  final bool showSearch;
+  const CommonAppBarActions({super.key, this.showSearch = true});
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
-          tooltip: i18n('search_live'),
-          onPressed: () => Get.toNamed(RoutePath.kSearch),
-          icon: const Icon(Remix.search_line, size: 22),
-        ),
+        if (showSearch)
+          IconButton(
+            tooltip: i18n('search_live'),
+            onPressed: () => Get.toNamed(RoutePath.kSearch),
+            icon: const Icon(Remix.search_line, size: 22),
+          ),
         PopupMenuButton<int>(
           tooltip: i18n("more"),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -34,17 +37,18 @@ class CommonAppBarActions extends StatelessWidget {
           },
 
           itemBuilder: (context) => [
-            PopupMenuItem(
-              value: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                children: [
-                  Icon(Remix.search_line, size: 20, color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(width: 12),
-                  Text(i18n("search_live"), style: AppTextStyles.t14),
-                ],
+            if (showSearch)
+              PopupMenuItem(
+                value: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  children: [
+                    Icon(Remix.search_line, size: 20, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 12),
+                    Text(i18n("search_live"), style: AppTextStyles.t14),
+                  ],
+                ),
               ),
-            ),
 
             PopupMenuItem(
               value: 1,

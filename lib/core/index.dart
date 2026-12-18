@@ -26,6 +26,7 @@ export 'package:pure_live/core/utils/i18n.dart';
 export 'navigation/route_path.dart';
 export 'navigation/app_navigator.dart';
 export 'navigation/current_route.dart';
+export 'navigation/home_route_coverage.dart';
 
 export 'package:pure_live/get/get.dart' hide VoidCallback;
 

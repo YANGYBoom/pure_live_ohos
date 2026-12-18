@@ -144,6 +144,17 @@ class _FavoriteAreaFloatingButtonState extends State<FavoriteAreaFloatingButton>
     final favorites = FavoriteRoomController.to;
     try {
       if (!isFavorite) {
+        // The store caps growth per platform and answers false; without this
+        // check the button would look inert at the limit.
+        if (!favorites.canAddAreaOnPlatform(target.platform ?? '')) {
+          ToastUtil.show(
+            i18n(
+              'favorite_areas_limit_reached',
+              args: {'count': '${FavoriteRoomController.maxFavoriteAreasPerPlatform}'},
+            ),
+          );
+          return;
+        }
         await favorites.addAreaDurably(target);
         return;
       }

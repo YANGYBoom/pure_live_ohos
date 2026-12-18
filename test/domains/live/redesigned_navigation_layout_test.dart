@@ -17,19 +17,25 @@ void main() {
     for (final brightness in Brightness.values) {
       final tags = <LiveTag>[LiveTag(id: 'fixture', name: '游戏')].obs;
       final selected = ''.obs;
-      await tester.pumpWidget(MaterialApp(
-        theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.green, brightness: brightness)),
-        home: Scaffold(body: Align(
-          alignment: Alignment.topLeft,
-          child: FavoriteTagStrip(
-            tags: tags,
-            selectedTagId: selected,
-            allLabel: '全部',
-            labelStyle: const TextStyle(fontSize: 12),
-            onSelected: (id) => selected.value = id,
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: Colors.green, brightness: brightness),
           ),
-        )),
-      ));
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: FavoriteTagStrip(
+                tags: tags,
+                selectedTagId: selected,
+                allLabel: '全部',
+                labelStyle: const TextStyle(fontSize: 12),
+                onSelected: (id) => selected.value = id,
+              ),
+            ),
+          ),
+        ),
+      );
       await tester.tap(find.byKey(const ValueKey('favorite_tag_fixture')));
       await tester.pumpAndSettle();
       expect(selected.value, 'fixture');
@@ -41,12 +47,63 @@ void main() {
     }
   });
 
+  testWidgets('favorite tags scroll and remain tappable on a narrow screen with very large text', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.reset);
+    final tags = <LiveTag>[
+      LiveTag(id: 'music', name: '音乐现场与演出'),
+      LiveTag(id: 'games', name: '游戏与电子竞技'),
+      LiveTag(id: 'outdoor', name: '户外与旅行直播'),
+    ].obs;
+    final selected = ''.obs;
+
+    for (final brightness in Brightness.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal, brightness: brightness),
+          ),
+          home: MediaQuery(
+            data: const MediaQueryData(size: Size(320, 640), textScaler: TextScaler.linear(3)),
+            child: Scaffold(
+              body: SizedBox(
+                width: 320,
+                child: FavoriteTagStrip(
+                  tags: tags,
+                  selectedTagId: selected,
+                  allLabel: '全部',
+                  labelStyle: const TextStyle(fontSize: 12),
+                  onSelected: (id) => selected.value = id,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.getSize(find.byKey(const ValueKey('favorite_tag_strip'))).height, greaterThan(60));
+      await tester.drag(find.byType(ListView), const Offset(-1600, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('favorite_tag_outdoor')));
+      await tester.pumpAndSettle();
+      expect(selected.value, 'outdoor');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+
+    tags.close();
+    selected.close();
+  });
+
   testWidgets('search platform chips fit larger text and remain selectable in both themes', (tester) async {
     for (final brightness in Brightness.values) {
       var selected = 0;
       await tester.pumpWidget(
         MaterialApp(
-          theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.green, brightness: brightness)),
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: Colors.green, brightness: brightness),
+          ),
           home: MediaQuery(
             data: const MediaQueryData(size: Size(360, 800), textScaler: TextScaler.linear(2)),
             child: Scaffold(

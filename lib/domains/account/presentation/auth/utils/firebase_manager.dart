@@ -83,7 +83,7 @@ class FirebaseManager {
 
   Future<void> _initializeOnce() async {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-    await registerWindowsCustomScheme(customScheme, description: 'PureLive Authentication Callback');
+    await registerWindowsCustomScheme(customScheme, description: 'Glimmer Authentication Callback');
   }
 
   Future<void> registerWindowsCustomScheme(String scheme, {String? description}) async {

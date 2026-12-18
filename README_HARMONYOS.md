@@ -1,4 +1,4 @@
-# 纯粹直播 · HarmonyOS NEXT 版
+# 流光 · Glimmer · HarmonyOS NEXT 版
 
 > 基于 [liuchuancong/pure_live](https://github.com/liuchuancong/pure_live) 的鸿蒙原生移植版本，遵循上游的 **AGPL-3.0** 协议开源。
 

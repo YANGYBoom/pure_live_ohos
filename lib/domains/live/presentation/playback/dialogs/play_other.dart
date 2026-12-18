@@ -430,7 +430,9 @@ class _RoomSwitchCard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: history ? colors.onSurfaceVariant : Colors.orange.shade700,
+                  // Used to be Colors.orange.shade700, which was tuned for one grey-blue
+// theme and turned muddy on the darker presets.
+                  color: history ? colors.onSurfaceVariant : colors.tertiary,
                   fontWeight: FontWeight.w600,
                 ),
               ),

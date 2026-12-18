@@ -1,41 +1,41 @@
 [
   {
     "version": "1.2.0",
-    "title": "Pure Live 鸿蒙版 v1.2.0",
+    "title": "流光 鸿蒙版 v1.2.0",
     "date": "2026-11-29",
-    "github": "https://github.com/docomola/pure_live_ohos/releases/tag/v1.2.0",
+    "github": "https://github.com/YANGYBoom/pure_live_ohos/releases/tag/v1.2.0",
     "author": {
-      "name": "docomola",
+      "name": "YANGYBoom",
       "avatar": "https://avatars.githubusercontent.com/u/133315191?v=4",
-      "profile": "https://github.com/docomola"
+      "profile": "https://github.com/YANGYBoom"
     },
-    "changelog": "## Pure Live 鸿蒙版 v1.2.0\n\n设置升为底栏固定页签，同时修掉播放链路上三个最影响使用的体验问题：进直播间「播一下、停几秒、再播」、全屏返回丢页面、控制栏点一下就消失。\n\n### ✨ 新增\n\n- **底栏末位新增「设置」页签**：不参与「导航显示设置」里的显隐与拖动排序，始终钉在最后一位；5 项时胶囊宽度由 252vp 放宽到 300vp。\n- **关于 / 历史记录 / 备份与恢复并入设置页**：历史记录进「数据管理」，备份沿用「备份管理」，关于单独成组。\n- **加入社区**：Telegram 频道、Telegram 群、QQ 群（弹二维码 + 跳转链接）。\n- **赞赏支持**：微信 / 支付宝赞赏码。\n- **起播遮挡层**：进直播间先用房间封面 + 「正在缓冲…」盖住画面，连续干净播放 1.2 秒后才淡出揭开；换台、换清晰度会重新盖上，15 秒兜底。\n- **缓冲指示器**：中途卡顿在画面中心显示转圈（320 ms 延迟亮起，短暂自愈不会闪一下）。\n\n### 🛠 修复\n\n- **进直播间「播一下 → 停几秒 → 再播」**\n  实测 AVPlayer 在 `prepared` 时只缓存 0.5~1.6 s 就起播，弱网下 0.2~2 s 内必然欠载；而恢复播放要等缓存重新涨到 4.4~5.5 s（`CACHED_DURATION` 实测，四次一致）。`setPlaybackStrategy` 改不动这个恢复门槛，`prepared` 之后先预灌再 `play()` 也不可取（未播放时播放器会停止预取）。因此改为在 UI 层遮蔽这段等待：起播显示封面 + 转圈，播稳后再揭开。原生侧同时纠正缓冲策略语义（`preferredBufferDuration` 是**缓冲区上限 MB**、`preferredBufferDurationForPlaying` 才是**秒级水位线**），并打开 `showFirstFrameOnPrepare`。\n- **全屏后返回跳到首页、底栏页签消失**\n  ArkUI 的 `onBackPress()` 原来只发一个没人监听的内部事件并 `return true`，返回键被吞掉，引擎的 popRoute 直接把直播间路由弹掉。新增 `SystemBackBridge` 把返回键原样交给 Dart，按「退出全屏 / 小窗 → 关弹层 → pop 路由 → 退出应用」四级处理；底栏侧让首页壳在首帧无条件重推一次可见性并清空原生去重缓存。\n- **播放页点屏幕控制栏立刻消失**\n  自动隐藏时间 5 s → 8 s，并加 1.5 s「刚亮起」宽限期，区分「叫出控制栏」与「收回控制栏」，刚弹出的控制栏不会被第一下点击直接收起。\n- **缓冲中播放键误显示为「播放」**：改用传输态（含缓冲）判断，缓冲时仍显示暂停图标，避免误点把流停掉。\n\n### 📦 安装\n\n本版提供**未签名 HAP**（`pure_live_ohos-1.2.0-unsigned.hap`），需要用自己的发布证书与 Profile 签名后再安装：\n\n```bash\njava -jar \"$DEVECO_SDK_HOME/default/openharmony/toolchains/lib/hap-sign-tool.jar\" sign-app \\\n  -mode localSign \\\n  -keyAlias \"<alias>\" -keyPwd \"<keyPwd>\" \\\n  -keystoreFile \"<release.p12>\" -keystorePwd \"<storePwd>\" \\\n  -appCertFile \"<release.cer>\" -profileFile \"<release.p7b>\" \\\n  -inFile pure_live_ohos-1.2.0-unsigned.hap -outFile pure_live_ohos-1.2.0.hap\n\nhdc install -r pure_live_ohos-1.2.0.hap\nhdc shell aa start -b com.purelive.pure_live -a EntryAbility\n```\n\n没有发布证书的话，用 DevEco Studio 打开 `ohos/` 工程、在 `Project Structure → Signing Configs` 里勾自动签名（debug 证书），再自行构建 `entry-default-signed.hap` 安装。\n\n### ⚠️ 已知限制\n\n- 起播那几秒的物理等待没有消除，只是被封面与转圈遮蔽；彻底解决需要码率自适应（弱网自动降一档清晰度或切 CDN 线路），尚未实现。\n- 不支持 RTMP（AVPlayer 限制）。\n- 仅适配手机，未适配 TV / 桌面端。\n\n完整逐条说明见 [RELEASE_NOTES_OHOS.md](https://github.com/docomola/pure_live_ohos/blob/master/RELEASE_NOTES_OHOS.md)。",
+    "changelog": "## 流光 鸿蒙版 v1.2.0\n\n设置升为底栏固定页签，同时修掉播放链路上三个最影响使用的体验问题：进直播间「播一下、停几秒、再播」、全屏返回丢页面、控制栏点一下就消失。\n\n### ✨ 新增\n\n- **底栏末位新增「设置」页签**：不参与「导航显示设置」里的显隐与拖动排序，始终钉在最后一位；5 项时胶囊宽度由 252vp 放宽到 300vp。\n- **关于 / 历史记录 / 备份与恢复并入设置页**：历史记录进「数据管理」，备份沿用「备份管理」，关于单独成组。\n- **加入社区**：Telegram 频道、Telegram 群、QQ 群（弹二维码 + 跳转链接）。\n- **赞赏支持**：微信 / 支付宝赞赏码。\n- **起播遮挡层**：进直播间先用房间封面 + 「正在缓冲…」盖住画面，连续干净播放 1.2 秒后才淡出揭开；换台、换清晰度会重新盖上，15 秒兜底。\n- **缓冲指示器**：中途卡顿在画面中心显示转圈（320 ms 延迟亮起，短暂自愈不会闪一下）。\n\n### 🛠 修复\n\n- **进直播间「播一下 → 停几秒 → 再播」**\n  实测 AVPlayer 在 `prepared` 时只缓存 0.5~1.6 s 就起播，弱网下 0.2~2 s 内必然欠载；而恢复播放要等缓存重新涨到 4.4~5.5 s（`CACHED_DURATION` 实测，四次一致）。`setPlaybackStrategy` 改不动这个恢复门槛，`prepared` 之后先预灌再 `play()` 也不可取（未播放时播放器会停止预取）。因此改为在 UI 层遮蔽这段等待：起播显示封面 + 转圈，播稳后再揭开。原生侧同时纠正缓冲策略语义（`preferredBufferDuration` 是**缓冲区上限 MB**、`preferredBufferDurationForPlaying` 才是**秒级水位线**），并打开 `showFirstFrameOnPrepare`。\n- **全屏后返回跳到首页、底栏页签消失**\n  ArkUI 的 `onBackPress()` 原来只发一个没人监听的内部事件并 `return true`，返回键被吞掉，引擎的 popRoute 直接把直播间路由弹掉。新增 `SystemBackBridge` 把返回键原样交给 Dart，按「退出全屏 / 小窗 → 关弹层 → pop 路由 → 退出应用」四级处理；底栏侧让首页壳在首帧无条件重推一次可见性并清空原生去重缓存。\n- **播放页点屏幕控制栏立刻消失**\n  自动隐藏时间 5 s → 8 s，并加 1.5 s「刚亮起」宽限期，区分「叫出控制栏」与「收回控制栏」，刚弹出的控制栏不会被第一下点击直接收起。\n- **缓冲中播放键误显示为「播放」**：改用传输态（含缓冲）判断，缓冲时仍显示暂停图标，避免误点把流停掉。\n\n### 📦 安装\n\n本版提供**未签名 HAP**（`pure_live_ohos-1.2.0-unsigned.hap`），需要用自己的发布证书与 Profile 签名后再安装：\n\n```bash\njava -jar \"$DEVECO_SDK_HOME/default/openharmony/toolchains/lib/hap-sign-tool.jar\" sign-app \\\n  -mode localSign \\\n  -keyAlias \"<alias>\" -keyPwd \"<keyPwd>\" \\\n  -keystoreFile \"<release.p12>\" -keystorePwd \"<storePwd>\" \\\n  -appCertFile \"<release.cer>\" -profileFile \"<release.p7b>\" \\\n  -inFile pure_live_ohos-1.2.0-unsigned.hap -outFile pure_live_ohos-1.2.0.hap\n\nhdc install -r pure_live_ohos-1.2.0.hap\nhdc shell aa start -b com.purelive.pure_live -a EntryAbility\n```\n\n没有发布证书的话，用 DevEco Studio 打开 `ohos/` 工程、在 `Project Structure → Signing Configs` 里勾自动签名（debug 证书），再自行构建 `entry-default-signed.hap` 安装。\n\n### ⚠️ 已知限制\n\n- 起播那几秒的物理等待没有消除，只是被封面与转圈遮蔽；彻底解决需要码率自适应（弱网自动降一档清晰度或切 CDN 线路），尚未实现。\n- 不支持 RTMP（AVPlayer 限制）。\n- 仅适配手机，未适配 TV / 桌面端。\n\n完整逐条说明见 [RELEASE_NOTES_OHOS.md](https://github.com/YANGYBoom/pure_live_ohos/blob/master/RELEASE_NOTES_OHOS.md)。",
     "files": [
       {
         "name": "pure_live_ohos-1.2.0-unsigned.hap",
         "size": "81.11mb",
         "downloads": 147,
-        "url": "https://github.com/docomola/pure_live_ohos/releases/download/v1.2.0/pure_live_ohos-1.2.0-unsigned.hap"
+        "url": "https://github.com/YANGYBoom/pure_live_ohos/releases/download/v1.2.0/pure_live_ohos-1.2.0-unsigned.hap"
       }
     ]
   },
   {
     "version": "1.1.0",
-    "title": "Pure Live 鸿蒙版 v1.1.0",
+    "title": "流光 鸿蒙版 v1.1.0",
     "date": "2026-11-21",
-    "github": "https://github.com/docomola/pure_live_ohos/releases/tag/v1.1.0",
+    "github": "https://github.com/YANGYBoom/pure_live_ohos/releases/tag/v1.1.0",
     "author": {
-      "name": "docomola",
+      "name": "YANGYBoom",
       "avatar": "https://avatars.githubusercontent.com/u/133315191?v=4",
-      "profile": "https://github.com/docomola"
+      "profile": "https://github.com/YANGYBoom"
     },
-    "changelog": "纯粹直播鸿蒙移植版 **v1.1.0**。底部导航换成官方 HDS 沉浸光感悬浮胶囊，并把应用图标、名称与启动体验补齐。\n\n## 下载\n\n**`pure_live_ohos-1.1.0.hap`** — 单文件，68.7 MB，release（AOT 编译），debug 签名。\n\n- 包名：`com.purelive.pure_live`\n- 大小：`72029935` 字节\n- SHA256：`1d7617a60dd656987d2828dd8aab6ac70bcb828f82580c94e4b428bff33ae947`\n\n```bash\nsha256sum pure_live_ohos-1.1.0.hap\n```\n\n## 安装\n\n需开启开发者模式，通过 hdc 安装（覆盖安装保留数据）：\n\n```bash\nhdc install -r pure_live_ohos-1.1.0.hap\nhdc shell aa start -b com.purelive.pure_live -a EntryAbility\n```\n\n## 新增\n\n- **官方 HDS 沉浸光感悬浮底栏**：改用 `@kit.UIDesignKit` 的 `HdsTabs` + `barFloatingStyle.systemMaterialEffect`，档位 `MaterialType.IMMERSIVE` + `MaterialLevel.EXQUISITE`（设备不支持时降级 `SMOOTH`）。底栏是浮在内容之上的全圆角胶囊，背景实时模糊，选中项为实心图标加淡高光。之前手调 `uiMaterial.ImmersiveMaterial` + `systemMaterial()` 的写法拿不到材质流光与按压点光源，已整体替换。\n- **四个栏目全页常驻底栏**：热门 / 分区 / 关注 / 录制中心任何一页都有底栏，选中态跟随页面。\n- **底部沉浸**：内容可以滚到胶囊底下穿过，玻璃才有东西可折射；各列表末尾补足留白，「回到顶部」悬浮按钮抬到胶囊之上。\n- **应用图标与名称**：图标换成新的「纯净直播」图，应用名统一为 `Pure Live`（含 `zh_CN` / `en_US` 本地化）。\n- **启动阶段不再有白屏与 logo**：启动窗口图标改为全透明占位、背景改为应用底色 `#101418`，点开直接落在首页。\n\n## 修复\n\n- **点全屏不横屏**：Flutter-OH 的方向参数是位掩码，传左右两个只会得到「跟随系统自动旋转」；改为只传 `landscapeLeft` 拿强制 `LANDSCAPE`。`PlatformUtils.isMobile` 同时补上 ohos，全屏判定不再落到 unsupported 分支被吞掉。\n- **切页签后底栏被画面盖住**：SURFACE 型 `XComponent` 是独立原生图层，Flutter 重新布局后会压到 ArkUI 之上；`FlutterPage` 改用 `XComponentType.TEXTURE` 走 ArkUI 渲染树。\n- **桌面应用名显示为 `pure_live`**：中文环境取 `zh_CN/element/string.json`，此前只改了 `base`，三个语言目录已统一。\n\n## 变更\n\n- **底部导航默认顺序改为 热门 → 分区 → 关注 → 录制中心**，冷启动固定落在热门；旧安装只在仍是旧默认排列时迁移，用户自定义顺序不动。\n- **SDK 基线提到 API 26**（`compatibleSdkVersion` / `targetSdkVersion` 均为 `26.0.0`），HDS 沉浸材质要求 API 26。\n\n## 验证\n\n真机 nova 14 Pro（HarmonyOS 7.0.0.111 / API 26）：release 包覆盖安装后进程存活、首页正常；四个页签逐页确认底栏在位、选中态正确、切页与滚动正常，Flutter 触摸未被 `HdsTabs` 拦截（空 `TabContent` 加 `HitTestMode.None` 穿透）；胶囊把身后封面真实模糊成色块，带圆角高光边缘。\n\n> 本包为 debug 签名，仅供开发测试，不能上架应用市场。\n\n## 已知限制\n\n- 不支持 RTMP（AVPlayer 限制）\n- 仅适配手机，未适配 TV / 桌面端",
+    "changelog": "流光鸿蒙移植版 **v1.1.0**。底部导航换成官方 HDS 沉浸光感悬浮胶囊，并把应用图标、名称与启动体验补齐。\n\n## 下载\n\n**`pure_live_ohos-1.1.0.hap`** — 单文件，68.7 MB，release（AOT 编译），debug 签名。\n\n- 包名：`com.purelive.pure_live`\n- 大小：`72029935` 字节\n- SHA256：`1d7617a60dd656987d2828dd8aab6ac70bcb828f82580c94e4b428bff33ae947`\n\n```bash\nsha256sum pure_live_ohos-1.1.0.hap\n```\n\n## 安装\n\n需开启开发者模式，通过 hdc 安装（覆盖安装保留数据）：\n\n```bash\nhdc install -r pure_live_ohos-1.1.0.hap\nhdc shell aa start -b com.purelive.pure_live -a EntryAbility\n```\n\n## 新增\n\n- **官方 HDS 沉浸光感悬浮底栏**：改用 `@kit.UIDesignKit` 的 `HdsTabs` + `barFloatingStyle.systemMaterialEffect`，档位 `MaterialType.IMMERSIVE` + `MaterialLevel.EXQUISITE`（设备不支持时降级 `SMOOTH`）。底栏是浮在内容之上的全圆角胶囊，背景实时模糊，选中项为实心图标加淡高光。之前手调 `uiMaterial.ImmersiveMaterial` + `systemMaterial()` 的写法拿不到材质流光与按压点光源，已整体替换。\n- **四个栏目全页常驻底栏**：热门 / 分区 / 关注 / 录制中心任何一页都有底栏，选中态跟随页面。\n- **底部沉浸**：内容可以滚到胶囊底下穿过，玻璃才有东西可折射；各列表末尾补足留白，「回到顶部」悬浮按钮抬到胶囊之上。\n- **应用图标与名称**：图标换成新的「纯净直播」图，应用名统一为 `Pure Live`（含 `zh_CN` / `en_US` 本地化）。\n- **启动阶段不再有白屏与 logo**：启动窗口图标改为全透明占位、背景改为应用底色 `#101418`，点开直接落在首页。\n\n## 修复\n\n- **点全屏不横屏**：Flutter-OH 的方向参数是位掩码，传左右两个只会得到「跟随系统自动旋转」；改为只传 `landscapeLeft` 拿强制 `LANDSCAPE`。`PlatformUtils.isMobile` 同时补上 ohos，全屏判定不再落到 unsupported 分支被吞掉。\n- **切页签后底栏被画面盖住**：SURFACE 型 `XComponent` 是独立原生图层，Flutter 重新布局后会压到 ArkUI 之上；`FlutterPage` 改用 `XComponentType.TEXTURE` 走 ArkUI 渲染树。\n- **桌面应用名显示为 `pure_live`**：中文环境取 `zh_CN/element/string.json`，此前只改了 `base`，三个语言目录已统一。\n\n## 变更\n\n- **底部导航默认顺序改为 热门 → 分区 → 关注 → 录制中心**，冷启动固定落在热门；旧安装只在仍是旧默认排列时迁移，用户自定义顺序不动。\n- **SDK 基线提到 API 26**（`compatibleSdkVersion` / `targetSdkVersion` 均为 `26.0.0`），HDS 沉浸材质要求 API 26。\n\n## 验证\n\n真机 nova 14 Pro（HarmonyOS 7.0.0.111 / API 26）：release 包覆盖安装后进程存活、首页正常；四个页签逐页确认底栏在位、选中态正确、切页与滚动正常，Flutter 触摸未被 `HdsTabs` 拦截（空 `TabContent` 加 `HitTestMode.None` 穿透）；胶囊把身后封面真实模糊成色块，带圆角高光边缘。\n\n> 本包为 debug 签名，仅供开发测试，不能上架应用市场。\n\n## 已知限制\n\n- 不支持 RTMP（AVPlayer 限制）\n- 仅适配手机，未适配 TV / 桌面端",
     "files": [
       {
         "name": "pure_live_ohos-1.1.0.hap",
         "size": "68.69mb",
         "downloads": 117,
-        "url": "https://github.com/docomola/pure_live_ohos/releases/download/v1.1.0/pure_live_ohos-1.1.0.hap"
+        "url": "https://github.com/YANGYBoom/pure_live_ohos/releases/download/v1.1.0/pure_live_ohos-1.1.0.hap"
       }
     ]
   },
@@ -43,19 +43,19 @@
     "version": "ohos-debug-1.0.0",
     "title": "HarmonyOS NEXT release 版 v1.0.0",
     "date": "2026-11-21",
-    "github": "https://github.com/docomola/pure_live_ohos/releases/tag/ohos-debug-1.0.0",
+    "github": "https://github.com/YANGYBoom/pure_live_ohos/releases/tag/ohos-debug-1.0.0",
     "author": {
-      "name": "docomola",
+      "name": "YANGYBoom",
       "avatar": "https://avatars.githubusercontent.com/u/133315191?v=4",
-      "profile": "https://github.com/docomola"
+      "profile": "https://github.com/YANGYBoom"
     },
-    "changelog": "纯粹直播鸿蒙移植版的可安装包。\n\n## 下载\n\n**`pure_live_ohos-release.hap`** — 单文件，68.4 MB，直接下载即可，无需合并分卷。\n\n- 包名：`com.purelive.pure_live`\n- 基于 Flutter-OH 3.47.7+ohos-0.0.1-canary 构建\n- 构建模式：**release（AOT 编译）**\n\n## 校验\n\n- 大小：`71709907` 字节\n- SHA256：`5a2ef27f5f3a31aec2c59470c6385a338708dfd18906d322bf88bd24fc6d69f6`\n\n```bash\nsha256sum pure_live_ohos-release.hap\n```\n\n## 安装\n\n需开启开发者模式，通过 hdc 安装：\n\n```bash\nhdc install -r pure_live_ohos-release.hap\n```\n\n## 与旧 debug 包的区别\n\n旧版 debug 包 270 MB（含 195 MB 未 AOT 的 `kernel_blob.bin` 和未 strip 的引擎库），需切成 5 个分卷才能上传。本 release 包用 AOT 编译，`kernel_blob.bin` 被 22 MB 的 `libapp.so` 取代，体积降到 68.4 MB，恢复为单文件。\n\n## 已验证\n\n- 构建产物拆解正常：`libapp.so` AOT 产物齐全，`kernel_blob.bin` 与 `isolate_snapshot` 已移除\n- 下载链路验证：HTTP 206，ZIP 头 `504b0304`，字节数一致\n\n> 注：debug 签名仅供测试，不能上架应用市场；运行画面的真机回归以本机设备连接恢复后为准。\n\n## 限制\n\n- 不支持 RTMP（鸿蒙 AVPlayer 限制）\n- 仅适配手机，未适配 TV / 桌面端",
+    "changelog": "流光鸿蒙移植版的可安装包。\n\n## 下载\n\n**`pure_live_ohos-release.hap`** — 单文件，68.4 MB，直接下载即可，无需合并分卷。\n\n- 包名：`com.purelive.pure_live`\n- 基于 Flutter-OH 3.47.7+ohos-0.0.1-canary 构建\n- 构建模式：**release（AOT 编译）**\n\n## 校验\n\n- 大小：`71709907` 字节\n- SHA256：`5a2ef27f5f3a31aec2c59470c6385a338708dfd18906d322bf88bd24fc6d69f6`\n\n```bash\nsha256sum pure_live_ohos-release.hap\n```\n\n## 安装\n\n需开启开发者模式，通过 hdc 安装：\n\n```bash\nhdc install -r pure_live_ohos-release.hap\n```\n\n## 与旧 debug 包的区别\n\n旧版 debug 包 270 MB（含 195 MB 未 AOT 的 `kernel_blob.bin` 和未 strip 的引擎库），需切成 5 个分卷才能上传。本 release 包用 AOT 编译，`kernel_blob.bin` 被 22 MB 的 `libapp.so` 取代，体积降到 68.4 MB，恢复为单文件。\n\n## 已验证\n\n- 构建产物拆解正常：`libapp.so` AOT 产物齐全，`kernel_blob.bin` 与 `isolate_snapshot` 已移除\n- 下载链路验证：HTTP 206，ZIP 头 `504b0304`，字节数一致\n\n> 注：debug 签名仅供测试，不能上架应用市场；运行画面的真机回归以本机设备连接恢复后为准。\n\n## 限制\n\n- 不支持 RTMP（鸿蒙 AVPlayer 限制）\n- 仅适配手机，未适配 TV / 桌面端",
     "files": [
       {
         "name": "pure_live_ohos.hap",
         "size": "68.39mb",
         "downloads": 23,
-        "url": "https://github.com/docomola/pure_live_ohos/releases/download/ohos-debug-1.0.0/pure_live_ohos-release.hap"
+        "url": "https://github.com/YANGYBoom/pure_live_ohos/releases/download/ohos-debug-1.0.0/pure_live_ohos-release.hap"
       }
     ]
   },

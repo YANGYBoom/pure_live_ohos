@@ -22,29 +22,13 @@ import 'package:pure_live/domains/live/presentation/popular/popular_controller.d
 import 'package:pure_live/domains/live/presentation/areas/areas_controller.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({
-    super.key,
-    this.updateCheckDelay = const Duration(seconds: 2),
-    this.initializePackageInfo,
-    this.checkForUpdate,
-    this.hasNewVersion,
-    this.updatePromptBuilder,
-  });
+  const HomePage({super.key, this.updateCheckDelay = const Duration(seconds: 2), this.initializePackageInfo});
 
   @visibleForTesting
   final Duration updateCheckDelay;
 
   @visibleForTesting
   final Future<void> Function()? initializePackageInfo;
-
-  @visibleForTesting
-  final Future<bool> Function()? checkForUpdate;
-
-  @visibleForTesting
-  final bool Function()? hasNewVersion;
-
-  @visibleForTesting
-  final WidgetBuilder? updatePromptBuilder;
 
   @override
   State<HomePage> createState() => _HomePageState();

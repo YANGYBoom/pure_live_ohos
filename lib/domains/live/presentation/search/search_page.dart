@@ -13,6 +13,18 @@ ScrollPhysics resolveSearchResultScrollPhysics(TargetPlatform platform) {
   };
 }
 
+@visibleForTesting
+AppStatusType resolveSearchEmptyStatusType({
+  required bool loading,
+  required bool searched,
+  required bool hasError,
+  required bool filteredOffline,
+}) {
+  if (loading) return AppStatusType.loading;
+  if (searched && hasError && !filteredOffline) return AppStatusType.error;
+  return AppStatusType.empty;
+}
+
 class SearchPage extends GetView<pure_live.SearchController> {
   const SearchPage({super.key});
 
@@ -20,36 +32,41 @@ class SearchPage extends GetView<pure_live.SearchController> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: false,
+        centerTitle: false,
+        titleSpacing: 0,
+        leading: const BackButton(),
+        scrolledUnderElevation: 0,
         title: TextField(
           controller: controller.searchController,
           autofocus: true,
+          textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: i18n("search_input_hint"),
-            fillColor: Theme.of(context).colorScheme.surfaceContainer,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12.0),
-            prefixIcon: IconButton(
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              onPressed: () {
-                final navigator = Navigator.of(context);
-                if (navigator.canPop()) {
-                  navigator.pop();
-                }
-              },
-              icon: const Icon(Icons.arrow_back),
-            ),
-            suffixIcon: IconButton(
-              tooltip: i18n('search_live'),
-              onPressed: controller.doSearch,
-              icon: const Icon(Icons.search),
+            hintText: i18n('search_input_hint'),
+            filled: true,
+            fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            prefixIcon: Icon(Icons.search_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+          onSubmitted: (_) => controller.doSearch(),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Tooltip(
+              message: i18n('search_live'),
+              child: TextButton(
+                key: const ValueKey('search-submit-action'),
+                onPressed: controller.doSearch,
+                child: Text(
+                  i18n('search'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700),
+                ),
+              ),
             ),
           ),
-          onSubmitted: (e) {
-            controller.doSearch();
-          },
-        ),
+        ],
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(searchPlatformStripHeightFor(context)),
           child: Obx(
@@ -86,6 +103,8 @@ class SearchPage extends GetView<pure_live.SearchController> {
       // Let all explanatory text scroll instead of consuming a fixed header
       // above an Expanded result region (which can shrink to zero).
       SliverToBoxAdapter(child: _SearchOptions(controller: controller)),
+      if (!controller.searched.v && controller.recentKeywords.isNotEmpty)
+        SliverToBoxAdapter(child: _RecentSearches(controller: controller)),
       if (controller.pendingSiteCount.v > 0 && !controller.loading.v)
         const SliverToBoxAdapter(child: LinearProgressIndicator(minHeight: 2)),
       if (controller.loading.v || !controller.searched.v || controller.results.isEmpty)
@@ -202,10 +221,20 @@ class SearchPage extends GetView<pure_live.SearchController> {
     if (controller.results.isEmpty) {
       final filteredOffline = controller.hasFilteredOfflineResults;
       final canRetry = controller.errorMessage.v.isNotEmpty && controller.canSearchNatively;
+      final statusType = resolveSearchEmptyStatusType(
+        loading: controller.loading.v,
+        searched: controller.searched.v,
+        hasError: controller.errorMessage.v.isNotEmpty,
+        filteredOffline: filteredOffline,
+      );
       return AppStatusView(
-        type: AppStatusType.empty,
-        icon: Icons.search_off_rounded,
-        title: filteredOffline ? i18n('search_no_live_results') : i18n('search_no_results'),
+        type: statusType,
+        icon: statusType == AppStatusType.error ? Icons.cloud_off_rounded : Icons.search_off_rounded,
+        title: statusType == AppStatusType.error
+            ? i18n('search_failed_title')
+            : filteredOffline
+            ? i18n('search_no_live_results')
+            : i18n('search_no_results'),
         subtitle: controller.errorMessage.v,
         buttonText: filteredOffline
             ? i18n('search_show_offline')
@@ -227,6 +256,81 @@ class SearchPage extends GetView<pure_live.SearchController> {
   }
 }
 
+class _RecentSearches extends StatelessWidget {
+  const _RecentSearches({required this.controller});
+
+  final pure_live.SearchController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  i18n('search_recent_title'),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              TextButton(
+                key: const ValueKey('search-clear-history'),
+                onPressed: controller.clearRecentKeywords,
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.onSurfaceVariant,
+                  textStyle: AppTextStyles.t12,
+                  minimumSize: const Size(0, 36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(i18n('search_recent_clear')),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final keyword in controller.recentKeywords)
+                Material(
+                  key: ValueKey('search-history-${keyword.toLowerCase()}'),
+                  color: colors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () {
+                      controller.searchController.value = TextEditingValue(
+                        text: keyword,
+                        selection: TextSelection.collapsed(offset: keyword.length),
+                      );
+                      controller.doSearch();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.58),
+                        child: Text(
+                          keyword,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.t12.copyWith(color: colors.onSurfaceVariant),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SearchOptions extends StatelessWidget {
   const _SearchOptions({required this.controller});
 
@@ -243,10 +347,16 @@ class _SearchOptions extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Obx(
-      () => Material(
-        color: theme.colorScheme.surfaceContainerLow,
+      () => Container(
+        key: const ValueKey('search-options-card'),
+        margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55)),
+        ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 9),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

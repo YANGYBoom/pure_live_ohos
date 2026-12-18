@@ -15,6 +15,20 @@ const Duration liveSearchRequestTimeout = Duration(seconds: 12);
 const int maxConsecutiveStagnantSearchPages = 2;
 const int maxConcurrentNativeSearchSites = 12;
 
+@visibleForTesting
+List<String> updateRecentSearchHistory(Iterable<String> current, String keyword, {int limit = 12}) {
+  final normalized = keyword.trim();
+  if (limit <= 0) return const <String>[];
+  if (normalized.isEmpty) return current.take(limit).toList(growable: false);
+  final updated = <String>[normalized];
+  for (final item in current) {
+    if (item.trim().isEmpty || item.toLowerCase() == normalized.toLowerCase()) continue;
+    if (updated.length >= limit) break;
+    updated.add(item);
+  }
+  return updated;
+}
+
 class SearchController extends GetxController {
   SearchController({List<Site>? searchSites, this.requestTimeout = liveSearchRequestTimeout})
     : sites = List<Site>.unmodifiable(searchSites ?? Sites().availableSites()) {
@@ -54,6 +68,7 @@ class SearchController extends GetxController {
   final errorMessage = ''.obs;
   final includeOffline = true.obs;
   final sortMode = LiveSearchSortMode.smart.obs;
+  final RxList<String> recentKeywords = hiveStringList('liveSearchHistory', <String>[]);
   final ScrollController scrollController = createPureLiveScrollController();
   bool _isWebView2Available = true;
   bool _webView2DialogOpen = false;
@@ -205,6 +220,7 @@ class SearchController extends GetxController {
     final generation = _searchGeneration;
     _searchCancel = CancelToken();
     _activeKeyword = keyword;
+    _recordRecentKeyword(keyword);
     _currentPage = 0;
     loading.v = true;
     loadingMore.v = false;
@@ -219,6 +235,12 @@ class SearchController extends GetxController {
 
     await _searchPage(keyword: keyword, page: 1, generation: generation, append: false);
   }
+
+  void _recordRecentKeyword(String keyword) {
+    recentKeywords.assignAll(updateRecentSearchHistory(recentKeywords, keyword));
+  }
+
+  void clearRecentKeywords() => recentKeywords.clear();
 
   Future<void> loadMore() async {
     if (!_active || loading.v || loadingMore.v || !hasMore.v || _activeKeyword.isEmpty) return;

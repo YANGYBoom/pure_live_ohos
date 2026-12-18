@@ -269,7 +269,7 @@ class _UserManagerState extends State<UserManager> {
             Remix.shield_user_fill,
             theme.colorScheme.primary,
           ),
-          _buildStatItem(theme, i18n('role_manager'), manager.toString(), Remix.user_star_fill, Colors.amber.shade700),
+          _buildStatItem(theme, i18n('role_manager'), manager.toString(), Remix.user_star_fill, theme.colorScheme.secondary),
           _buildStatItem(theme, i18n('role_user'), user.toString(), Remix.user_3_fill, theme.colorScheme.outline),
         ],
       ),
@@ -336,11 +336,14 @@ class _UserManagerState extends State<UserManager> {
     IconData roleIcon = Remix.user_line;
 
     if (roleWeight == 0) {
-      roleColor = Colors.amber.shade700;
+      // Role is already spelled out by the shield icon and the label, so the
+      // colour only reinforces hierarchy - it does not have to stay the
+      // hardcoded amber/teal pair that fought with the warmer presets.
+      roleColor = theme.colorScheme.tertiary;
       roleText = i18n('role_admin');
       roleIcon = Remix.shield_user_line;
     } else if (roleWeight == 1) {
-      roleColor = Colors.teal;
+      roleColor = theme.colorScheme.secondary;
       roleText = i18n('role_manager');
       roleIcon = Remix.user_star_line;
     }
@@ -390,7 +393,7 @@ class _UserManagerState extends State<UserManager> {
                                 if (user.role != 'admin')
                                   _buildBadge(
                                     user.canUpload ? i18n('status_normal') : i18n('status_banned'),
-                                    user.canUpload ? Colors.green : theme.colorScheme.error,
+                                    user.canUpload ? Colors.green.shade600 : theme.colorScheme.error,
                                   ),
                               ],
                             ),
@@ -482,9 +485,9 @@ class _UserManagerState extends State<UserManager> {
     return [
       if (controller.isSuperAdmin) ...[
         if (user.role == 'user')
-          confirmedAction(Remix.user_star_line, 'action_promote', Colors.teal, promoteToManager)
+          confirmedAction(Remix.user_star_line, 'action_promote', theme.colorScheme.secondary, promoteToManager)
         else if (user.role == 'manager')
-          confirmedAction(Remix.user_received_line, 'action_demote', Colors.orange, demoteManager),
+          confirmedAction(Remix.user_received_line, 'action_demote', theme.colorScheme.tertiary, demoteManager),
         _buildActionBtn(
           theme,
           user: user,
@@ -515,7 +518,11 @@ class _UserManagerState extends State<UserManager> {
         if (user.canUpload)
           confirmedAction(Remix.close_circle_line, 'action_ban', theme.colorScheme.error, banUserUpload)
         else
-          confirmedAction(Remix.check_line, 'action_unban', Colors.green, unbanUserUpload),
+          // "Unban" is the positive counterpart to the error-red "Ban" button, so it
+      // deliberately keeps a semantic success colour that is independent of the
+      // chosen preset. Both scan_page and this screen rely on it meaning
+      // "succeeded/allowed", which a theme accent cannot express.
+          confirmedAction(Remix.check_line, 'action_unban', Colors.green.shade600, unbanUserUpload),
     ];
   }
 

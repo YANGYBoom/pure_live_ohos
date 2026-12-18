@@ -20,7 +20,7 @@ export default class EntryAbility extends FlutterAbility {
     UrlOpenBridge.getInstance().attach(flutterEngine, this.context)
     // 后台播放：长时任务 + AVSession（锁屏/播控中心）。
     PlaybackSessionBridge.getInstance().attach(flutterEngine, this.context)
-    // 启动层：Flutter 首帧后由 Dart 侧发 dismiss，撤掉 logo + Pure Live 覆盖层。
+    // 启动层：Flutter 首帧后由 Dart 侧发 dismiss，撤掉 logo + 流光 覆盖层。
     LaunchOverlayBridge.getInstance().attach(flutterEngine)
     // 返回键：Index 的 onBackPress 转发给 Dart，由播放页/路由决定语义。
     SystemBackBridge.getInstance().attach(flutterEngine)

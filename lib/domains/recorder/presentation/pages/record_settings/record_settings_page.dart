@@ -258,10 +258,12 @@ class RecordSettingsPage extends GetView<RecordSettingsController> {
       controller.cacheClearPending.value = true;
       await controller.clearCache();
       if (!context.mounted) return;
-      Get.snackbar(i18n("done"), i18n("cache_cleared"), snackPosition: SnackPosition.bottom);
+      // 与「缓存与数据管理」页保持一致：Get.snackbar 贴底会被鸿蒙原生胶囊
+      // 底栏压住，改用会自动让位的 ToastUtil。
+      ToastUtil.show(i18n("cache_cleared"));
     } catch (error) {
       debugPrint('Recorder cache clear failed: $error');
-      if (context.mounted) ToastUtil.show(i18n('cache_operation_failed'));
+      if (context.mounted) ToastUtil.show(i18n('cache_operation_failed'), tone: ToastTone.error);
     } finally {
       if (!controller.isClosed) {
         controller.cacheClearPromptOpen.value = false;

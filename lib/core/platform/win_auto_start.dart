@@ -6,7 +6,7 @@ import 'package:win32_registry/win32_registry.dart';
 class WindowsAutoStart {
   static const _subKey = r'Software\Microsoft\Windows\CurrentVersion\Run';
 
-  static String myAppName = 'PureLive';
+  static String myAppName = '流光';
 
   static bool commandTargetsExecutable(String? command, String executablePath) {
     final executable = _executableFromCommand(command);

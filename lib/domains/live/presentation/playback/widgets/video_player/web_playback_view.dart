@@ -5,6 +5,7 @@ import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:pure_live/core/index.dart';
+import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/web_split_controller.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// 把只能网页播的直播间内嵌在播放页里。
@@ -13,9 +14,14 @@ import 'package:url_launcher/url_launcher.dart';
 /// 播放页上下文（返回后还停在网页上）。这里直接在视频区域跑一个 WebView，
 /// 页面自带的播放遮罩、退出网页都跟着播放页一起生死。
 class WebPlaybackView extends StatefulWidget {
-  const WebPlaybackView({super.key, required this.url});
+  const WebPlaybackView({super.key, required this.url, this.split});
 
   final String url;
+
+  /// 分屏状态的共享源。传进来时，本视图只负责往里面写页面上报的状态，并把
+  /// 切换意图下发给页面。不传就没有分屏能力：控制行没有状态可读，页面推送的
+  /// 分屏消息也不会被接收。
+  final WebSplitController? split;
 
   @override
   State<WebPlaybackView> createState() => _WebPlaybackViewState();
@@ -26,6 +32,12 @@ class _WebPlaybackViewState extends State<WebPlaybackView> {
   Timer? _autoplayRetry;
   int _autoplayAttempts = 0;
 
+  WebSplitController? get _split => widget.split;
+
+  /// 「切到某一格」的执行出口。初始化时就建好，dispose 时按同一个实例撤销，
+  /// 免得换房间/重建后把新视图的出口顺手清掉。
+  late final SplitFocusDelegate _splitDelegate = _SplitFocusDelegateImpl(this);
+
   /// 网页当前处在哪一步，用来决定底部要不要给一条提示。
   /// 页面里的滑块验证浮层是「预加载 + 隐藏」的，只有真的显示出来才算被挡；
   /// 停在封面上则说明这一页要用户亲手点一下画面才会开始拉流。
@@ -34,6 +46,9 @@ class _WebPlaybackViewState extends State<WebPlaybackView> {
   @override
   void initState() {
     super.initState();
+    // 本视图是「切到某一格」的执行出口：控制行点下去，最终由这里转成
+    // window.__plSplit 的调用。
+    _split?.delegate = _splitDelegate;
     // 仅 Debug 包开放 ArkWeb 远程调试，方便排查网页播放问题；Release 不开。
     if (kDebugMode) {
       unawaited(InAppWebViewController.setWebContentsDebuggingEnabled(true));
@@ -43,6 +58,8 @@ class _WebPlaybackViewState extends State<WebPlaybackView> {
   @override
   void dispose() {
     _autoplayRetry?.cancel();
+    if (identical(_split?.delegate, _splitDelegate)) _split?.delegate = null;
+    _split?.reset();
     final InAppWebViewController? controller = _webView;
     if (controller != null) {
       unawaited(() async {
@@ -112,12 +129,28 @@ class _WebPlaybackViewState extends State<WebPlaybackView> {
                 return null;
               },
             );
+            controller.addJavaScriptHandler(
+              handlerName: 'plSplitState',
+              callback: (List<dynamic> args) {
+                if (!mounted || args.isEmpty) return null;
+                // 状态写到播放页级别的共享源上，控制行读到它才画得出入口。
+                _split?.applyRawState('${args.first}');
+                return null;
+              },
+            );
           },
           // 页面一加载就在网页内部自轮询「进房」，比等 Dart 侧 evaluateJavascript
           // 往返要早：组件挂载的那一刻就能点掉遮罩，少等 0.3~0.5 秒。
           initialUserScripts: UnmodifiableListView<UserScript>(<UserScript>[
             UserScript(
               source: _bootstrapScript,
+              injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+              forMainFrameOnly: true,
+            ),
+            // 分屏切换必须在页面建好播放器之前就挂上：等到 onLoadStop 再注入
+            // 会错过 Agora 首次 joinChannel 抛出的 track 事件，声音就分不了路。
+            UserScript(
+              source: _splitScript,
               injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
               forMainFrameOnly: true,
             ),
@@ -200,6 +233,538 @@ class _WebPlaybackViewState extends State<WebPlaybackView> {
     }
   }
 }
+
+
+/// 分屏（PK / 连麦）控制脚本。
+///
+/// 小心心的多人画面是**服务端混流**：整个播放器里只有一路
+/// `video.agora_video_player`，几路主播的画面已经在流里拼好了（实测 4 人 PK 是
+/// 816x1088 的 2x2 拼图，页面只挂 1 个 video）。`.anchorConn_line_box` 下的
+/// `.auther_cell` 只是名字/分数/边框这些浮层，里面没有画面。
+///
+/// 所以「隐藏另一格」做不到——画面是同一张图。但反过来可以：把这一路 video
+/// 整体放大，再用一个 `overflow:hidden` 的固定层把目标格子的矩形裁出来铺满屏幕。
+/// 单人视角因此是「放大 + 裁剪」，不是「隐藏另一个元素」。
+///
+/// 三个必须守住的点：
+/// 1. 浮层的位置来自 Vue 绑定的内联 style，分数/倒计时一变就整体重算，所以格子
+///    位置一律现读 `getBoundingClientRect()`，不缓存、不写死比例。
+/// 2. PK 结束（节点整个退场）时必须自动退出，否则用户会卡在一个不存在的视角。
+/// 3. 人数支持 1~9（布局表），一律按「格子索引」抽象，不写死左右。
+///
+/// 声音：这一路 video 是 `muted=true` 且只有 1 条 video track，页面里没有
+/// `<audio>` 元素，音频由 Agora 的 WebAudio 单独播放。也就是说前端拿到的音频
+/// 同样是**一路混音**，没法只留一个人——切到单人视角时只能整体静音或保持原样，
+/// 脚本会把这两种状态报给 Dart 侧，由 UI 明说。
+const String _splitScript = r'''
+(function () {
+  if (window.__plSplitInstalled) return;
+  window.__plSplitInstalled = true;
+
+  /* 画面是服务端混流：4 人房只有一路 <video>（原生 1440×1440 拼成 2×2）。
+     分屏不是 DOM 排列，所以「隐藏另一路画面」不存在——能做的是把画面放大，
+     只留目标那一格在视口里。 */
+
+  var BOX_SELECTOR = '.anchorConn_line_box';   /* 浮层：名字 / 分数 / 边框 / 语音状态 */
+  var CELL_SELECTOR = '.auther_cell';
+  var VIDEO_SELECTOR = '.agora_video_player';
+
+  /* 进全屏时一起收掉的覆盖层。都是实测出来的选择器：
+     top_live_info 顶部头像与在线人数、say_wrap 聊天、gif_wrap 礼物动效、
+     tag_box 底部输入框与标签。
+
+     anchorConn_line_box 也在列表里：它是格子浮层（名字 / 分数 / 边框）的容器。
+     单人格视角下这些浮层必须收掉，否则放大后其他格的分数会浮在这张人脸上。
+     用 visibility 而不是 display，所以它的 rect 仍然可读——归一化格子位置
+     正拿它当分母，收掉不能影响布局。 */
+  var HIDE_SELECTORS = [
+    '.anchorConn_line_box',
+    '.top_live_info',
+    '.say_wrap',
+    '.gif_wrap',
+    '.tag_box'
+  ];
+
+  /* 网页自己给每一格画的黑边框。实测 CSS 原文：
+     .anchorConn_line_box .auther_cell { box-sizing: border-box;
+       border: 1px solid rgb(0, 0, 0); position: absolute; }
+     四人 PK 是 2×2 的绝对定位格子，相邻两条 1px 黑边在拼缝处叠成 2px 黑条，
+     再随裁剪层放大到整屏，就是用户截图里那两道扎眼的十字线。这条不是我们加的，
+     我们原来也没清——但它显然不是设计意图（同一个页面里
+     .audienceConnectionBoxNoBorder .auther_cell 就把边框全归零了）。
+     所以自己在样式表里显式归零，并记下来以便退出时复位。
+     同样的规则还覆盖 .person_position（语音房麦位）。 */
+  var CELL_BORDER_SELECTORS = [
+    '.anchorConn_line_box .auther_cell',
+    '.anchorConn_line_box .person_position'
+  ];
+
+  var BOX = null;
+  var CELLS = [];
+  var NAMES = [];
+  var FOCUSED = -1;
+  var VIDEO = null;
+  var HIDDEN = [];          /* [{el, visibility}] 进全屏前的原值，退出时还原 */
+  var MASK = null;          /* 画面区域之外压黑的四块，盖住页面滚动区 */
+  var OVERFLOWS = [];       /* [{el, ov, ovx, ovy}] 进全屏时放开的裁剪层 */
+  var AUDIO_MODE = 'idle';
+  var LAST_REPORT = '';
+  var OBSERVER = null;
+  var SYNC_TIMER = null;
+  var SYNCING = false;
+  var REPORT_TIMER = null;
+
+  function readCells() {
+    var out = [];
+    if (!BOX || !BOX.children) return out;
+    for (var i = 0; i < BOX.children.length; i++) {
+      var node = BOX.children[i];
+      if (node && node.classList && node.classList.contains('auther_cell')) out.push(node);
+    }
+    return out;
+  }
+
+  function readName(cell) {
+    var node = cell.querySelector('.user_name_box');
+    if (!node) return '';
+    return (node.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function report() {
+    var payload = JSON.stringify({
+      count: CELLS.length,
+      names: NAMES,
+      focused: FOCUSED,
+      audio: AUDIO_MODE,
+      /* 画面原始宽高比。竖屏主播（9:16）和横屏的差别很大：Dart 侧要按它决定
+         视频区的高度，否则一律套 16:9，竖屏画面会被 cover 裁成一张放大的人脸。 */
+      aspect: videoAspect()
+    });
+    if (payload === LAST_REPORT) return;
+    /* 关键：先确认桥接可用，再决定「这条算不算发过了」。
+       之前这里先把 payload 记进 LAST_REPORT、再判断 window.flutter_inappwebview，
+       而注入时机是 AT_DOCUMENT_START——比插件自己的 JS 桥更早。第一次 sync 时
+       桥还没建好，消息被丢掉，可 LAST_REPORT 已经写上了；之后每次 sync 算出的
+       都还是同一份 payload，被当成「没变化」直接 return。分屏状态于是永远停在
+       空值，控制行画不出入口，用户就既切不了主播也回不到完整 PK 画面。 */
+    if (!window.flutter_inappwebview || !window.flutter_inappwebview.callHandler) {
+      if (!REPORT_TIMER) {
+        REPORT_TIMER = setTimeout(function () {
+          REPORT_TIMER = null;
+          report();
+        }, 300);
+      }
+      return;
+    }
+    LAST_REPORT = payload;
+    try {
+      window.flutter_inappwebview.callHandler('plSplitState', payload);
+    } catch (error) {
+      /* 调用失败也不要把这次算成已发送，否则同样会卡死在旧状态上。 */
+      LAST_REPORT = '';
+    }
+  }
+
+  /* 当前画面比例。优先信播放器解出来的帧尺寸；没出帧时用上一次真帧量到的值
+    顶着，最后才用 9:16 这个平台默认值。
+     不用浮层 BOX 的矩形兜底：多人 PK 时浮层是整块拼图（1:1 或 4:3），按它算
+     出来的不是「画面比例」，而是「拼图比例」。而且浮层在单人视角下还会被
+     transform 缩放，量出来的东西会随我们自己的操作变 —— 拿它当上报值，Dart
+     那边视频区高度就会来回跳。 */
+  var LAST_ASPECT = 0;
+
+  function videoAspect() {
+    var video = findVideo();
+    if (video && video.videoWidth > 0 && video.videoHeight > 0) {
+      var aspect = video.videoWidth / video.videoHeight;
+      if (isFinite(aspect) && aspect > 0) {
+        LAST_ASPECT = aspect;
+        return aspect;
+      }
+    }
+    if (LAST_ASPECT > 0) return LAST_ASPECT;
+    return 9 / 16;
+  }
+
+  function findVideo() {
+    var candidates = document.querySelectorAll(VIDEO_SELECTOR);
+    for (var i = 0; i < candidates.length; i++) {
+      if (candidates[i] && candidates[i].videoWidth > 0) return candidates[i];
+    }
+    return candidates.length ? candidates[candidates.length - 1] : null;
+  }
+
+  /* 沿 video 往上把裁剪层放开。
+     网页把自己的画面框裁在固定高度（两人房 953x635、四人房 953x1271），
+     放大后的 video 会被最近的 overflow:hidden 父级切掉，就只剩中间一条。
+     要让画面真正铺满，必须先把沿途 overflow 全部放开。
+     只改 overflow，不改尺寸，所以不会引起页面重新布局。 */
+  function unclip(video) {
+    if (OVERFLOWS.length) return;
+    var node = video;
+    while (node && node !== document.body) {
+      var style = getComputedStyle(node);
+      if (style.overflow !== 'visible' ||
+          style.overflowX !== 'visible' ||
+          style.overflowY !== 'visible') {
+        OVERFLOWS.push({
+          el: node,
+          ov: node.style.getPropertyValue('overflow'),
+          ovx: node.style.getPropertyValue('overflow-x'),
+          ovy: node.style.getPropertyValue('overflow-y'),
+          priority: node.style.getPropertyPriority('overflow')
+        });
+        node.style.setProperty('overflow', 'visible', 'important');
+      }
+      node = node.parentElement;
+    }
+  }
+
+  function reclip() {
+    for (var i = 0; i < OVERFLOWS.length; i++) {
+      var item = OVERFLOWS[i];
+      try {
+        item.el.style.removeProperty('overflow');
+        if (item.ov) item.el.style.setProperty('overflow', item.ov, item.priority || '');
+        if (item.ovx) item.el.style.setProperty('overflow-x', item.ovx, item.priority || '');
+        if (item.ovy) item.el.style.setProperty('overflow-y', item.ovy, item.priority || '');
+      } catch (error) {}
+    }
+    OVERFLOWS = [];
+  }
+
+  /* 放开裁剪之后，可见区域就是整屏——这就是「全屏」的定义。 */
+  function screenFrame() {
+    return { l: 0, t: 0, r: window.innerWidth, b: window.innerHeight };
+  }
+
+  /* 画面区域之外（页面滚动区、下方「为您推荐」、底部白边）压黑。
+     浮层能用 visibility 收掉，但那些是页面正常流里的内容，收掉会改变布局、
+     退出时还可能闪一下，所以用一块 fixed 遮罩按画面矩形挖洞挡掉。 */
+  function ensureMask() {
+    if (MASK) return;
+    var root = document.createElement('div');
+    root.id = 'pure-live-split-mask';
+    root.style.cssText =
+      'position:fixed;left:0;top:0;right:0;bottom:0;z-index:98;' +
+      'pointer-events:none;display:none;';
+    function piece() {
+      var d = document.createElement('div');
+      d.style.cssText = 'position:absolute;background:#000;pointer-events:none;';
+      root.appendChild(d);
+      return d;
+    }
+    MASK = { root: root, top: piece(), bottom: piece(), left: piece(), right: piece() };
+    document.body.appendChild(root);
+  }
+
+  function setBox(el, x, y, w, h) {
+    if (!el) return;
+    el.style.display = (w > 0 && h > 0) ? 'block' : 'none';
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.width = Math.max(0, w) + 'px';
+    el.style.height = Math.max(0, h) + 'px';
+  }
+
+  function drawMask(frame) {
+    ensureMask();
+    var vw = window.innerWidth;
+    var vh = window.innerHeight;
+    var holeL = Math.max(0, Math.min(frame.l, vw));
+    var holeT = Math.max(0, Math.min(frame.t, vh));
+    var holeR = Math.max(0, Math.min(frame.r, vw));
+    var holeB = Math.max(0, Math.min(frame.b, vh));
+    setBox(MASK.top, 0, 0, vw, holeT);
+    setBox(MASK.bottom, 0, holeB, vw, vh - holeB);
+    setBox(MASK.left, 0, holeT, holeL, holeB - holeT);
+    setBox(MASK.right, holeR, holeT, vw - holeR, holeB - holeT);
+    MASK.root.style.display = 'block';
+  }
+
+  function hideMask() {
+    if (MASK) MASK.root.style.display = 'none';
+  }
+
+  function hideLayer(el) {
+    if (!el) return;
+    for (var i = 0; i < HIDDEN.length; i++) {
+      if (HIDDEN[i].el === el) {
+        el.style.setProperty('visibility', 'hidden', 'important');
+        return;
+      }
+    }
+    HIDDEN.push({ el: el, value: el.style.getPropertyValue('visibility'),
+                  priority: el.style.getPropertyPriority('visibility') });
+    el.style.setProperty('visibility', 'hidden', 'important');
+  }
+
+  /* 全部用 visibility 而不是 display：display:none 会让选择器的
+     getBoundingClientRect 归零，而归一化格子位置正是拿它当分母的。 */
+  function hideAllOverlays() {
+    for (var i = 0; i < HIDE_SELECTORS.length; i++) {
+      var nodes = document.querySelectorAll(HIDE_SELECTORS[i]);
+      for (var j = 0; j < nodes.length; j++) hideLayer(nodes[j]);
+    }
+  }
+
+  function restoreOverlays() {
+    for (var i = 0; i < HIDDEN.length; i++) {
+      var item = HIDDEN[i];
+      try {
+        if (item.value) item.el.style.setProperty('visibility', item.value, item.priority || '');
+        else item.el.style.removeProperty('visibility');
+      } catch (error) {}
+    }
+    HIDDEN = [];
+  }
+
+  /* 格子之间那两条黑线来自网页自己的 `border: 1px solid rgb(0,0,0)`。
+     4 人 2×2 是绝对定位，相邻两格的黑边在拼缝处叠成 2px，再被裁剪层放大
+     铺满整屏，就是用户截图里那道十字。
+     这里用一张自己创建的样式表覆盖它，而不是改每个格子的内联样式：格子是
+     Vue 动态渲染的，PK 中途可能增删（2 人↔4 人、有人退场），内联样式会跟着
+     新节点丢失；样式表按选择器生效，新格子自动命中。
+     同样按选择器兜住 .person_position（语音房麦位）。
+     退出全屏时移除这张表，恢复页面原有观感。 */
+  var BORDER_STYLE_ID = 'pure-live-split-noborder';
+
+  function applyCellBorderReset() {
+    if (document.getElementById(BORDER_STYLE_ID)) return;
+    var style = document.createElement('style');
+    style.id = BORDER_STYLE_ID;
+    var rules = '';
+    for (var i = 0; i < CELL_BORDER_SELECTORS.length; i++) {
+      rules += CELL_BORDER_SELECTORS[i] +
+        '{border:0 none!important;outline:0 none!important;box-shadow:none!important;}';
+    }
+    style.textContent = rules;
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  function removeCellBorderReset() {
+    var style = document.getElementById(BORDER_STYLE_ID);
+    if (style && style.parentNode) style.parentNode.removeChild(style);
+  }
+
+  /* 边框归零是否该生效，只由「现在是不是多格画面」决定，不由调用点决定。
+     之前 apply 撒在 paint()、remove 撒在 clearCrop()，看似对称，实际上
+     unfocus() 走的是 dropFocus → clearCrop → 撤边框 → report()，中间不经过
+     sync()；而 restoreOverlays() 只改 visibility 内联样式，MutationObserver
+     看的是 childList，也不会被唤醒。于是「从单人视角切回完整 PK」那一瞬间
+     边框被撤掉，用户看到的完整画面里那两道黑十字又回来了 —— 正是他要修的东西。
+     统一成一个函数后，任何路径退出单人视角都落在同一个答复上。 */
+  function syncCellBorders() {
+    if (CELLS.length >= 2) applyCellBorderReset();
+    else removeCellBorderReset();
+  }
+
+  function paint() {
+    if (FOCUSED < 0 || FOCUSED >= CELLS.length) { clearCrop(); return; }
+    var video = findVideo();
+    if (!video) return;
+    var cell = CELLS[FOCUSED];
+    if (!cell) { clearCrop(); return; }
+
+    /* 每次都重读基准，不做缓存。transform 会改变 getBoundingClientRect，
+       所以量之前必须先清掉自己写的那一条。 */
+    if (VIDEO === video) {
+      video.style.removeProperty('transform');
+      video.style.removeProperty('transform-origin');
+    }
+    var base = video.getBoundingClientRect();
+    if (base.width < 2 || base.height < 2 || !(video.videoWidth > 0)) return;
+
+    unclip(video);
+    var frame = screenFrame();
+    var fw = frame.r - frame.l;
+    var fh = frame.b - frame.t;
+    if (fw < 2 || fh < 2) return;
+
+    /* 目标格在整幅混流画面里的归一化矩形。
+       分母是浮层容器的矩形，不是 video 的矩形——两者在多人房恰好等大，
+       但单主播房不同，用浮层才不会算错。 */
+    var rect = cell.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return;
+    var nx = (rect.left - base.left) / base.width;
+    var ny = (rect.top - base.top) / base.height;
+    var nw = rect.width / base.width;
+    var nh = rect.height / base.height;
+
+    /* 需要多大才能只留下这一格：cover 语义。
+       用 min 会算成 contain，两侧留黑边，邻格的画面会从边上漏出来。 */
+    var scale = Math.max(fw / (nw * base.width), fh / (nh * base.height));
+    if (!(scale > 0) || !isFinite(scale)) return;
+
+    /* 目标格中心 → 画面区域中心。注意 base 常常带负 top（页面滚动），
+       所以两边都要显式减掉自己坐标系的原点。 */
+    var cx = (nx + nw / 2) * base.width;
+    var cy = (ny + nh / 2) * base.height;
+    var tx = frame.l + fw / 2 - base.left - scale * cx;
+    var ty = frame.t + fh / 2 - base.top - scale * cy;
+
+    video.style.setProperty('transform-origin', '0 0', 'important');
+    video.style.setProperty('transform',
+      'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')', 'important');
+    VIDEO = video;
+
+    hideAllOverlays();
+    syncCellBorders();
+    drawMask(frame);
+    refreshAudioMode();
+  }
+
+  function clearCrop() {
+    if (VIDEO) {
+      try {
+        VIDEO.style.removeProperty('transform');
+        VIDEO.style.removeProperty('transform-origin');
+      } catch (error) {}
+    }
+    VIDEO = null;
+    restoreOverlays();
+    /* 不写 removeCellBorderReset()：退出单人视角不等于退出 PK。还在多格画面
+       里就得继续压黑边（见 syncCellBorders 的注释）。 */
+    syncCellBorders();
+    reclip();
+    hideMask();
+    AUDIO_MODE = 'idle';
+  }
+
+  function dropFocus() {
+    FOCUSED = -1;
+    clearCrop();
+  }
+
+  function sync() {
+    if (SYNCING) return;
+    SYNCING = true;
+    try {
+      BOX = document.querySelector(BOX_SELECTOR);
+      if (!BOX) {
+        CELLS = [];
+        NAMES = [];
+        if (FOCUSED >= 0) dropFocus();
+        /* 离开 PK（浮层容器整个退场）时把边框规则一起撤掉，别把样式留在没在
+           PK 的房间里。CELLS 已清空，syncCellBorders 会自动走 remove 分支。 */
+        syncCellBorders();
+        observe();
+        report();
+        return;
+      }
+      var cells = readCells();
+      var names = [];
+      for (var i = 0; i < cells.length; i++) names.push(readName(cells[i]));
+      CELLS = cells;
+      NAMES = names;
+
+      /* 只要在 PK / 连麦（两格以上）就清掉格子之间的黑边。
+         这一步放在这里而不是 paint() 里：用户看到那两条十字线是在**完整 PK
+         画面**上，还没进任何一个单人视角；只在 paint 里清，等于用户点了放大
+         才生效，诉求（PK 状态下不该有分隔线）依然不满足。 */
+      syncCellBorders();
+
+      /* 格子变少说明 PK 结束或有人退场，继续停在全屏会让用户看着不存在的画面。 */
+      if (FOCUSED >= 0 && CELLS.length < 2) dropFocus();
+      else if (FOCUSED >= CELLS.length) dropFocus();
+
+      if (FOCUSED >= 0) paint();
+      else hideMask();
+      if (OBSERVER === null && BOX) observe();
+      report();
+    } finally {
+      SYNCING = false;
+    }
+  }
+
+  function schedule() {
+    if (SYNC_TIMER) return;
+    SYNC_TIMER = setTimeout(function () {
+      SYNC_TIMER = null;
+      sync();
+    }, 120);
+  }
+
+  function observe() {
+    if (OBSERVER) { OBSERVER.disconnect(); OBSERVER = null; }
+    if (!BOX) return;
+    try {
+      OBSERVER = new MutationObserver(schedule);
+      OBSERVER.observe(BOX, { childList: true, subtree: true });
+    } catch (error) {
+      OBSERVER = null;
+    }
+  }
+
+  /* 低频巡检，兜住 MutationObserver 够不到的两种情况：
+     1. PK 结束，Vue 移除的是 BOX 节点**本身**。observer 挂在这个节点上，
+        观测不到自己被摘掉（规范如此），sync() 的 `if (!BOX)` 分支就永远等不到
+        调用 —— 结果 FOCUSED 停在旧值、画面还放大着、黑色遮罩还盖在屏幕上，
+        用户盯着一个不存在的人。
+     2. 桥接晚于脚本就绪（report 自带重试，但桥接整整晚一拍时也需要有人再敲一下）。
+     代价是一次 querySelector + 一次 toLowerCase 的可见性比较，1 秒 4 次，
+     对视频页可以忽略。 */
+  function tick() {
+    if (!BOX || !BOX.isConnected) { sync(); return; }
+    if (SYNC_TIMER) return;
+    /* 单人视角下 BOX 是被**我们自己**用 visibility:hidden 收掉的（hideAllOverlays），
+       那不是退场。不加这个判断，巡检每 250ms 就把 sync→paint 整条链重跑一遍，
+       画面每秒重算四次 transform，滚动和缩放都会抖。 */
+    if (FOCUSED >= 0) return;
+    /* 还在 DOM 里但被网页自己藏掉（切后台、切下一间房重建容器）也算退场。 */
+    var style = getComputedStyle(BOX);
+    if (style.display === 'none' || style.visibility === 'hidden') sync();
+  }
+
+  setInterval(tick, 250);
+
+  /* 声音：前端只有一路混音（video 是 muted 的，音轨数为 0，声音由 Agora 走
+     WebAudio 播），没有按人分轨的可能。这里只如实报告能力，不假装能分开。 */
+  function refreshAudioMode() {
+    if (FOCUSED < 0) { AUDIO_MODE = 'idle'; return; }
+    var video = findVideo();
+    if (!video) { AUDIO_MODE = 'pending'; return; }
+    var stream = video.srcObject;
+    var tracks = stream && stream.getAudioTracks ? stream.getAudioTracks().length : 0;
+    AUDIO_MODE = tracks >= 2 ? 'isolated' : 'merged';
+  }
+
+  /* 没有整体静音。
+     实测：这一路 <video> 是 muted 的、音轨数 0、页面里没有 <audio> 元素，
+     声音由 Agora 5.x 经 AudioWorklet 直接送到 AudioDestinationNode。
+     前端既没有可开关的音频轨，也拿不到那个上下文，任何「静音」开关都点不动
+     声音——留一个按了没反应的按钮，比不给按钮更糟。 */
+
+  window.__plSplit = {
+    focus: function (index) {
+      sync();
+      if (CELLS.length < 2) return false;
+      var target = Number(index);
+      if (isNaN(target) || target < 0 || target >= CELLS.length) return false;
+      FOCUSED = target;
+      paint();
+      report();
+      return true;
+    },
+    unfocus: function () {
+      dropFocus();
+      report();
+      return true;
+    },
+    refresh: function () {
+      sync();
+      return CELLS.length;
+    }
+  };
+
+  window.addEventListener('resize', function () {
+    if (FOCUSED >= 0) schedule();
+  });
+
+  setTimeout(sync, 600);
+  setTimeout(sync, 2500);
+})();
+''';
 
 /// 网页播放页当前需要提示用户做什么。
 enum _WebHint {
@@ -507,3 +1072,29 @@ window.__plWebPlay = function () {
   }
 };
 ''';
+
+/// 把「切到某一格 / 退出单人视角」翻译成页面脚本调用。
+///
+/// 分屏入口已经挪到播放器控制条上，本视图不再自己画按钮，只作为执行出口：
+/// 控制条拿到共享状态后点哪一格，最终都由这里下发。
+class _SplitFocusDelegateImpl implements SplitFocusDelegate {
+  _SplitFocusDelegateImpl(this._view);
+
+  final _WebPlaybackViewState _view;
+
+  @override
+  void toggleSplitFocus(int index) {
+    final InAppWebViewController? controller = _view._webView;
+    if (controller == null) return;
+    // 点同一格退出全屏，点另一格直接换人。当前选中态从共享源读，不从控件
+    // 自己的局部变量读 —— 页面随时可能推来新的人数与索引。
+    final bool exit = _view._split?.focused == index;
+    unawaited(
+      controller.evaluateJavascript(
+        source: exit
+            ? 'window.__plSplit && window.__plSplit.unfocus();'
+            : 'window.__plSplit && window.__plSplit.focus($index);',
+      ),
+    );
+  }
+}

@@ -87,7 +87,7 @@ class LocalDanmakuPreset {
 class LocalInteractionController extends GetxController implements DanmakuLocalInteraction {
   @override
   final RxBool enabled = hiveBool('localInteraction.enabled', true);
-  final RxString userName = hiveString('localInteraction.userName', 'Pure Live');
+  final RxString userName = hiveString('localInteraction.userName', '流光');
   final RxString selectedTitle = hiveString('localInteraction.title', 'listener');
   final RxBool showAsDanmaku = hiveBool('localInteraction.showAsDanmaku', true);
   final RxBool showPlatformBadge = hiveBool('localInteraction.showPlatformBadge', true);

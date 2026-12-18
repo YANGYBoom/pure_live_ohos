@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:pure_live/core/platform/platform_utils.dart';
 
-/// 鸿蒙原生启动层（ArkTS 全屏覆盖层：app 图标 + 「Pure Live」字标）的 Dart 端。
+/// 鸿蒙原生启动层（ArkTS 全屏覆盖层：app 图标 + 「流光」字标）的 Dart 端。
 ///
 /// 覆盖层由 `ohos/entry/src/main/ets/components/LaunchOverlay.ets` 绘制，挂在
 /// Index 页最上层。它存在的唯一原因：Flutter 的 XComponent 在引擎出首帧之前

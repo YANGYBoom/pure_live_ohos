@@ -5,7 +5,7 @@ import picker from '@ohos.file.picker';
 import hilog from '@ohos.hilog';
 
 const DOMAIN: number = 0x5004;
-const TAG: string = 'PureLiveVideoFilePicker';
+const TAG: string = 'GlimmerVideoFilePicker';
 const CHANNEL_NAME: string = 'pure_live/video_file_picker';
 
 interface PickFilesRequest {

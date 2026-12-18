@@ -1,19 +1,19 @@
 <div align="center">
 
-<img src="assets/icons/icon.png" width="120" alt="Pure Live 图标"/>
+<img src="assets/icons/icon.png" width="120" alt="流光 Glimmer 图标"/>
 
-# 纯粹直播 · HarmonyOS NEXT 版
+# 流光 · Glimmer
 
-**把上游 Flutter 直播聚合器真正跑通在鸿蒙上的移植分支**
+**HarmonyOS NEXT 上的开源直播聚合播放器**
 
 一个应用看遍全网直播 —— 这是 [liuchuancong/pure_live](https://github.com/liuchuancong/pure_live) 的鸿蒙原生移植版，遵循上游的 AGPL-3.0 协议开源。
 
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-HarmonyOS%20NEXT-0A59F7)](https://consumer.huawei.com/cn/phones/harmonyos/)
 [![Flutter](https://img.shields.io/badge/Flutter-OH%203.47-02569B)](https://gitee.com/openharmony-sig/flutter_flutter)
-[![Release](https://img.shields.io/github/v/release/docomola/pure_live_ohos?label=%E5%AE%89%E8%A3%85%E5%8C%85)](https://github.com/docomola/pure_live_ohos/releases)
+[![Release](https://img.shields.io/github/v/release/docomola/pure_live_ohos?label=%E5%AE%89%E8%A3%85%E5%8C%85)](https://github.com/YANGYBoom/pure_live_ohos/releases)
 
-<img src="assets/images/banner.png" width="720" alt="Pure Live 界面预览"/>
+<img src="assets/images/banner.png" width="720" alt="流光 界面预览"/>
 
 </div>
 
@@ -91,7 +91,7 @@ Dart 侧的桥在 `lib/core/platform/glass_nav_bar.dart`，各列表页在末尾
 
 ## 安装
 
-从 [Releases](https://github.com/docomola/pure_live_ohos/releases) 下载 `pure_live_ohos-1.2.0-unsigned.hap`。
+从 [Releases](https://github.com/YANGYBoom/pure_live_ohos/releases) 下载 `pure_live_ohos-1.2.0-unsigned.hap`。
 
 这个包**未签名**，`hdc install` 会直接拒绝。用你自己的发布证书与 Profile 签一遍再装：
 

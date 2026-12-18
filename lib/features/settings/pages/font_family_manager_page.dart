@@ -10,6 +10,70 @@ import 'package:pure_live/core/platform/app_path_manager.dart';
 import 'package:pure_live/core/config/cache_controller.dart';
 import 'package:pure_live/core/models/download_state.dart';
 
+@visibleForTesting
+Future<bool> confirmFontUninstall(BuildContext context, {required String fontName}) async {
+  return await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => FontUninstallConfirmationDialog(
+          title: i18n('font_uninstall_title'),
+          message: i18n('font_uninstall_confirm', args: {'name': fontName}),
+          cancelLabel: i18n('cancel'),
+          confirmLabel: i18n('delete'),
+          onCancel: () => Navigator.of(dialogContext).pop(false),
+          onConfirm: () => Navigator.of(dialogContext).pop(true),
+        ),
+      ) ??
+      false;
+}
+
+class FontUninstallConfirmationDialog extends StatelessWidget {
+  const FontUninstallConfirmationDialog({
+    super.key,
+    required this.title,
+    required this.message,
+    required this.cancelLabel,
+    required this.confirmLabel,
+    required this.onCancel,
+    required this.onConfirm,
+  });
+
+  final String title;
+  final String message;
+  final String cancelLabel;
+  final String confirmLabel;
+  final VoidCallback onCancel;
+  final VoidCallback onConfirm;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    key: const ValueKey('font-uninstall-confirmation'),
+    scrollable: true,
+    insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+    title: Text(title),
+    content: Text(message),
+    actionsOverflowDirection: VerticalDirection.down,
+    actionsOverflowButtonSpacing: 8,
+    actions: [
+      TextButton(
+        key: const ValueKey('font-uninstall-cancel'),
+        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+        onPressed: onCancel,
+        child: Text(cancelLabel),
+      ),
+      FilledButton(
+        key: const ValueKey('font-uninstall-confirm'),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          backgroundColor: Theme.of(context).colorScheme.error,
+          foregroundColor: Theme.of(context).colorScheme.onError,
+        ),
+        onPressed: onConfirm,
+        child: Text(confirmLabel),
+      ),
+    ],
+  );
+}
+
 class FontFamilyManagerPage extends GetView<SettingsService> {
   final bool isDanmakuSettings;
 
@@ -437,7 +501,13 @@ class FontFamilyManagerPage extends GetView<SettingsService> {
               padding: const EdgeInsets.all(10),
               backgroundColor: theme.colorScheme.error.withValues(alpha: 0.05),
             ),
-            onPressed: operationPending ? null : () => _uninstallFont(fontModel),
+            onPressed: operationPending
+                ? null
+                : () async {
+                    if (await confirmFontUninstall(context, fontName: fontModel.name) && context.mounted) {
+                      await _uninstallFont(fontModel);
+                    }
+                  },
           ),
           applyButton(),
         ] else if (useCompactActions)

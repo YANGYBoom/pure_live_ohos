@@ -28,7 +28,7 @@ import 'package:pure_live/domains/iptv/data/services/iptv_import_manager.dart';
 import 'package:pure_live/domains/wallpaper/domain/background_controller.dart';
 import 'package:pure_live/domains/live/presentation/favorite/favorite_controller.dart';
 import 'package:pure_live/core/source_check/source_check_feature.dart';
-import 'package:pure_live/features/source_check/source_check_auto_runner.dart';
+import 'package:pure_live/domains/live/presentation/source_check/source_check_auto_runner.dart';
 
 void main(List<String> args) async {
   // Flutter abbreviates every framework error after the first one. In release
@@ -60,7 +60,7 @@ void main(List<String> args) async {
   _dismissLaunchOverlay();
 }
 
-/// 撤掉鸿蒙原生启动层（app 图标 + 「Pure Live」）。
+/// 撤掉鸿蒙原生启动层（app 图标 + 「流光」）。
 ///
 /// 时机只有一个正确答案：**第一帧真的画完之后**。原生层盖住的是 Flutter 引擎
 /// 出首帧之前的白底，早一帧撤掉就把白屏露出来了。首帧之后再留一小段，让入场
@@ -191,12 +191,17 @@ class _MyAppState extends State<MyApp> with DesktopWindowMixin {
     await receiver.start();
   }
 
-  void _applyDynamicTheme(
-    material.ColorScheme? lightDynamic,
-    material.ColorScheme? darkDynamic,
-    ThemeData lightThemeData,
-    ThemeData darkThemeData,
-  ) {
+  /// Pushes the platform-derived colour scheme into GetX.
+  ///
+  /// Only meaningful when dynamic colour is on: that scheme comes from the
+  /// platform callback, so it cannot be produced by the settings controller.
+  /// Every other case is already pushed by the controller itself, and pushing
+  /// it again from here restarted `AnimatedTheme` on each frame - which is why
+  /// switching palettes snapped instead of fading.
+  void _applyDynamicTheme(material.ColorScheme? lightDynamic, material.ColorScheme? darkDynamic) {
+    if (!SettingsService.to.theme.enableDynamicTheme.v || lightDynamic == null || darkDynamic == null) {
+      return;
+    }
     if (_dynamicThemeChangeScheduled) {
       return;
     }
@@ -211,18 +216,10 @@ class _MyAppState extends State<MyApp> with DesktopWindowMixin {
       }
 
       final brightness = Theme.of(context).brightness;
+      final scheme = brightness == Brightness.dark ? toFlutterColorScheme(darkDynamic) : toFlutterColorScheme(lightDynamic);
+      final theme = MyTheme(colorScheme: scheme);
 
-      if (SettingsService.to.theme.enableDynamicTheme.v && lightDynamic != null && darkDynamic != null) {
-        final scheme = brightness == Brightness.dark
-            ? toFlutterColorScheme(darkDynamic)
-            : toFlutterColorScheme(lightDynamic);
-
-        final theme = MyTheme(colorScheme: scheme);
-
-        Get.changeTheme(brightness == Brightness.dark ? theme.darkThemeData : theme.lightThemeData);
-      } else {
-        Get.changeTheme(brightness == Brightness.dark ? darkThemeData : lightThemeData);
-      }
+      Get.changeTheme(brightness == Brightness.dark ? theme.darkThemeData : theme.lightThemeData);
     });
   }
 
@@ -230,31 +227,51 @@ class _MyAppState extends State<MyApp> with DesktopWindowMixin {
   Widget build(BuildContext context) {
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {
+        // Theme changes deliberately do NOT go through this Obx.
+        //
+        // GetX reads the theme from `GetRootState.config`, which it assigns once
+        // in `initState` (its `didUpdateWidget` is commented out in the vendored
+        // copy), and `ThemeSettingsController` pushes every change there with
+        // `Get.changeTheme`. Rebuilding GetMaterialApp here as well would rework
+        // the same subtree a second time and restart `AnimatedTheme`, so the
+        // palette change would land as a flash instead of a fade. The initial
+        // pair below only seeds the first frame; the dynamic-colour callback
+        // then takes over through `_applyDynamicTheme`.
+        final themeColor = SettingsService.to.theme.themeColor;
+        final AppThemePreset? themePreset = SettingsService.to.theme.themePreset;
+
+        ThemeData lightTheme;
+        ThemeData darkTheme;
+
+        if (SettingsService.to.theme.enableDynamicTheme.v && lightDynamic != null && darkDynamic != null) {
+          lightTheme = MyTheme(colorScheme: toFlutterColorScheme(lightDynamic)).lightThemeData;
+          darkTheme = MyTheme(colorScheme: toFlutterColorScheme(darkDynamic)).darkThemeData;
+        } else if (themePreset != null) {
+          // A designed palette owns surfaces, text and borders together, so
+          // switching theme actually changes the page rather than tinting a
+          // single accent over the same grey canvas.
+          lightTheme = MyTheme(preset: themePreset).lightThemeData;
+          darkTheme = MyTheme(preset: themePreset).darkThemeData;
+        } else {
+          lightTheme = MyTheme(primaryColor: themeColor).lightThemeData;
+          darkTheme = MyTheme(primaryColor: themeColor).darkThemeData;
+        }
+        _applyDynamicTheme(lightDynamic, darkDynamic);
+
         return Obx(() {
-          final themeColor = SettingsService.to.theme.themeColor;
           final currentFactor = SettingsService.to.font.textScaleFactor.v;
-
-          ThemeData lightTheme;
-          ThemeData darkTheme;
-
-          if (SettingsService.to.theme.enableDynamicTheme.v && lightDynamic != null && darkDynamic != null) {
-            lightTheme = MyTheme(colorScheme: toFlutterColorScheme(lightDynamic)).lightThemeData;
-            darkTheme = MyTheme(colorScheme: toFlutterColorScheme(darkDynamic)).darkThemeData;
-          } else {
-            lightTheme = MyTheme(primaryColor: themeColor).lightThemeData;
-            darkTheme = MyTheme(primaryColor: themeColor).darkThemeData;
-          }
-          _applyDynamicTheme(lightDynamic, darkDynamic, lightTheme, darkTheme);
 
           // A wallpaper is painted behind the navigator by [AppBackgroundLayer].
           // The pages are made transparent by [WallpaperCanvasTransparency] in
           // the builder below, not by the theme: GetX reads `theme:` only once,
           // at startup, so a runtime change here never reaches a page.
           final wallpaperOwnsCanvas = BackgroundController.to.occupiesCanvas.value;
-          if (wallpaperOwnsCanvas) {
-            lightTheme = lightTheme.copyWith(scaffoldBackgroundColor: Colors.transparent);
-            darkTheme = darkTheme.copyWith(scaffoldBackgroundColor: Colors.transparent);
-          }
+          final ThemeData seededLight = wallpaperOwnsCanvas
+              ? lightTheme.copyWith(scaffoldBackgroundColor: Colors.transparent)
+              : lightTheme;
+          final ThemeData seededDark = wallpaperOwnsCanvas
+              ? darkTheme.copyWith(scaffoldBackgroundColor: Colors.transparent)
+              : darkTheme;
 
           return GetMaterialApp(
             // The localized title is rendered by CustomTitleBar. A stable
@@ -265,12 +282,12 @@ class _MyAppState extends State<MyApp> with DesktopWindowMixin {
             scrollBehavior: MyCustomScrollBehavior(),
             debugShowCheckedModeBanner: false,
             themeMode: SettingsService.to.theme.themeMode,
-            theme: lightTheme.copyWith(
-              appBarTheme: lightTheme.appBarTheme.copyWith(surfaceTintColor: Colors.transparent),
+            theme: seededLight.copyWith(
+              appBarTheme: seededLight.appBarTheme.copyWith(surfaceTintColor: Colors.transparent),
               pageTransitionsTheme: appPageTransitionsTheme,
             ),
-            darkTheme: darkTheme.copyWith(
-              appBarTheme: darkTheme.appBarTheme.copyWith(surfaceTintColor: Colors.transparent),
+            darkTheme: seededDark.copyWith(
+              appBarTheme: seededDark.appBarTheme.copyWith(surfaceTintColor: Colors.transparent),
               pageTransitionsTheme: appPageTransitionsTheme,
             ),
             locale: context.locale,

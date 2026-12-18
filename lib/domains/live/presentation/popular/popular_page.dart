@@ -4,8 +4,8 @@ import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/widgets/common_appbar_actions.dart';
 import 'package:pure_live/domains/live/presentation/popular/popular_controller.dart';
 import 'package:pure_live/domains/live/presentation/widgets/platform_dropdown_selector.dart';
-import 'package:pure_live/features/source_check/source_check_auto_runner.dart';
-import 'package:pure_live/features/source_check/source_check_background_banner.dart';
+import 'package:pure_live/domains/live/presentation/source_check/source_check_auto_runner.dart';
+import 'package:pure_live/domains/live/presentation/source_check/source_check_background_banner.dart';
 
 class PopularPage extends GetView<PopularController> {
   const PopularPage({super.key});
@@ -15,7 +15,11 @@ class PopularPage extends GetView<PopularController> {
     return LayoutBuilder(
       builder: (context, constraint) {
         return Obx(() {
-          final bool showAction = Get.width <= 680;
+          final isCompact = Get.width <= 680;
+          // 品牌字标：与「关于」页同源（app_name），按字面长度对半分两色。
+          // 中文「流光」→ 流/光，英文「Glimmer」→ Glim/mer。
+          final String brandName = i18nOr('app_name', 'Glimmer');
+          final int brandSplit = brandName.length < 2 ? brandName.length : (brandName.length / 2).ceil();
           final sites = controller.sites;
           // 读一次后台检测状态：开始/结束时整个页面重建，状态条高度随之变化。
           final bool sourceCheckBackgroundRunning = SourceCheckAutoRunner.instance.running.value;
@@ -25,13 +29,10 @@ class PopularPage extends GetView<PopularController> {
           }
 
           final colors = Theme.of(context).colorScheme;
-          final searchStyle = Theme.of(context).textTheme.bodyMedium;
-          final searchHeight =
-              (MediaQuery.textScalerOf(context).scale(searchStyle?.fontSize ?? 14) * (searchStyle?.height ?? 1.4))
-                  .clamp(20.0, double.infinity) +
-              28;
           // 后台静默检测进行时，在平台标签下方留出状态条的高度。
           final double bannerHeight = sourceCheckBackgroundRunning ? SourceCheckBackgroundBanner.height : 0;
+          final platformHeight = PlatformDropdownSelector.heightFor(context);
+
           return Scaffold(
             appBar: AppBar(
               centerTitle: false,
@@ -41,50 +42,41 @@ class PopularPage extends GetView<PopularController> {
               title: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.play_circle_fill_rounded, color: colors.primary, size: 28),
+                  Icon(Icons.play_circle_fill_rounded, color: colors.primary, size: isCompact ? 25 : 28),
                   const SizedBox(width: 8),
-                  const Text('Pure Live', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.6)),
+                  RichText(
+                    maxLines: 1,
+                    text: TextSpan(
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: colors.onSurface,
+                        fontWeight: FontWeight.w800,
+                        fontSize: isCompact ? 21 : 23,
+                        letterSpacing: -0.6,
+                      ),
+                      children: [
+                        TextSpan(text: brandName.substring(0, brandSplit)),
+                        TextSpan(
+                          text: brandName.substring(brandSplit),
+                          style: TextStyle(color: colors.primary),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-              actions: showAction ? [const CommonAppBarActions()] : null,
+              actions: isCompact
+                  ? [
+                      IconButton(
+                        tooltip: i18n('search_live'),
+                        onPressed: () => Get.toNamed(RoutePath.kSearch),
+                        icon: const Icon(Icons.search_rounded),
+                      ),
+                    ]
+                  : [const CommonAppBarActions()],
               bottom: PreferredSize(
-                preferredSize: Size.fromHeight(
-                  searchHeight + 14 + PlatformDropdownSelector.heightFor(context) + bannerHeight,
-                ),
+                preferredSize: Size.fromHeight(platformHeight + bannerHeight),
                 child: Column(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                      child: Material(
-                        color: colors.surfaceContainer,
-                        borderRadius: BorderRadius.circular(14),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () => Get.toNamed(RoutePath.kSearch),
-                          child: SizedBox(
-                            height: searchHeight,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 14),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.search_rounded, color: colors.onSurfaceVariant, size: 20),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      i18n('home_search_hint'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context).textTheme.bodyMedium
-                                          ?.copyWith(color: colors.onSurfaceVariant),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
                     PlatformDropdownSelector(
                       key: const ValueKey('popular-platform-tabs'),
                       sites: sites,

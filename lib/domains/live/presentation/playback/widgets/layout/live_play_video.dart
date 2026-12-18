@@ -35,7 +35,9 @@ class LivePlayVideo extends StatelessWidget {
           final state = controller.state.value;
           // 只有网页播放器能播的房间：视频区域直接内嵌网页，不跳站点、不弹框。
           if (state.room.webPlaybackUrl.isNotEmpty) {
-            return WebPlaybackView(url: state.room.webPlaybackUrl);
+            // 分屏状态挂在播放页上，控制行（播放器控制条）读同一份源，用户才能
+            // 在 PK 房里找到切换入口。
+            return WebPlaybackView(url: state.room.webPlaybackUrl, split: controller.webSplit);
           }
           final videoController = state.player.videoController;
           if (videoController == null) {

@@ -27,8 +27,18 @@ double areaCardGridMainAxisExtent(BuildContext context, double itemWidth) {
 }
 
 class AreaCard extends StatefulWidget {
-  const AreaCard({super.key, required this.category});
+  const AreaCard({super.key, required this.category, this.degraded = false, this.degradedLabel});
   final LiveArea category;
+
+  /// Whether the area currently has no live rooms.
+  ///
+  /// The card stays fully actionable: an empty area is still a valid entry
+  /// point, it just has nothing to show right now. Defaults to false so the
+  /// directory page, which lists areas rather than favourites, is unchanged.
+  final bool degraded;
+
+  /// Overrides the subtitle while [degraded] is set.
+  final String? degradedLabel;
 
   @override
   State<AreaCard> createState() => _AreaCardState();
@@ -91,7 +101,10 @@ class _AreaCardState extends State<AreaCard> {
             placeholder: (context, url) => ColoredBox(
               color: Theme.of(context).colorScheme.surfaceContainerLow,
               child: Center(
-                child: Icon(Icons.live_tv_rounded, color: Theme.of(context).disabledColor.withValues(alpha: 0.3)),
+                child: Icon(
+                  Icons.live_tv_rounded,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                ),
               ),
             ),
             errorWidget: (context, url, error) {
@@ -143,16 +156,23 @@ class _AreaCardState extends State<AreaCard> {
     final displayName = rawName.isEmpty ? i18n('unnamed_area') : rawName;
     final rawTypeName = widget.category.typeName?.trim() ?? '';
     final displayTypeName = rawTypeName.isEmpty ? i18n('no_data') : rawTypeName;
+    final scheme = Theme.of(context).colorScheme;
+    // A degraded card keeps its title and cover: the area still exists, only
+    // its room list is empty. Dimming the whole card would wrongly imply the
+    // entry is gone.
+    final subtitle = widget.degraded
+        ? widget.degradedLabel ?? i18n('area_no_live_now')
+        : (officialEntry ? i18n('open_in_system_browser') : displayTypeName);
 
-    return Card(
+    final card = Card(
       margin: EdgeInsets.zero,
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      color: scheme.surfaceContainerLow,
       elevation: 0,
       shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15.0)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17.0)),
       child: InkWell(
-        borderRadius: BorderRadius.circular(15.0),
+        borderRadius: BorderRadius.circular(17.0),
         onTap: () {
           if (widget.category.platform == Sites.iptvSite) {
             var roomItem = LiveRoom(
@@ -178,9 +198,11 @@ class _AreaCardState extends State<AreaCard> {
             AspectRatio(
               aspectRatio: 1.0,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(15),
+                // Round only the top edge so the cover and the title area read
+                // as one card surface, as in the 07 design reference.
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
                 child: ColoredBox(
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
                   child: displayImageUrl.isNotEmpty
                       ? _buildNetworkImage(displayImageUrl)
                       : _buildInitialArtwork(context, displayName),
@@ -208,8 +230,12 @@ class _AreaCardState extends State<AreaCard> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    officialEntry ? i18n('open_in_system_browser') : displayTypeName,
-                    style: AppTextStyles.t11.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    subtitle,
+                    style: AppTextStyles.t11.copyWith(
+                      color: widget.degraded
+                          ? scheme.onSurfaceVariant.withValues(alpha: 0.7)
+                          : scheme.onSurfaceVariant,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -219,6 +245,25 @@ class _AreaCardState extends State<AreaCard> {
           ],
         ),
       ),
+    );
+
+    if (!widget.degraded) return card;
+
+    // The dashed outline needs to sit above the Card's own fill, so it is
+    // painted as a foreground decoration rather than a border.
+    return Stack(
+      children: [
+        card,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(
+              painter: DashedRoundedBorderPainter(
+                color: scheme.outline.withValues(alpha: 0.55),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

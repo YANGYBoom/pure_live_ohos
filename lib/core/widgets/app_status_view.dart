@@ -440,14 +440,14 @@ class _AppStatusViewState extends State<AppStatusView> {
             child: Container(
               padding: EdgeInsets.all(widget.isMini ? 8 : 22),
               decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer.withValues(alpha: 0.45),
+                color: theme.colorScheme.surfaceContainerLow,
                 shape: BoxShape.circle,
-                border: Border.all(color: effectiveIconColor.withValues(alpha: 0.05), width: 1),
+                border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4), width: 1),
               ),
               child: Icon(
                 widget.icon ?? (widget.type == AppStatusType.error ? Icons.wifi_off_rounded : Icons.live_tv_rounded),
                 size: widget.isMini ? 16 : 42,
-                color: widget.iconColor ?? theme.colorScheme.primary.withValues(alpha: 0.6),
+                color: effectiveIconColor,
               ),
             ),
           ),
@@ -455,10 +455,7 @@ class _AppStatusViewState extends State<AppStatusView> {
             const SizedBox(height: 20),
             Text(
               finalTitle,
-              style: AppTextStyles.t15.copyWith(
-                fontWeight: FontWeight.w600,
-                color: widget.titleColor ?? theme.textTheme.titleMedium?.color,
-              ),
+              style: AppTextStyles.t16Bold.copyWith(color: widget.titleColor ?? theme.colorScheme.onSurface),
             ),
           ],
           if (!widget.isMini || finalSubtitle.isNotEmpty) ...[
@@ -469,7 +466,10 @@ class _AppStatusViewState extends State<AppStatusView> {
                 child: Text(
                   finalSubtitle,
                   textAlign: TextAlign.center,
-                  style: AppTextStyles.t13.copyWith(color: widget.subtitleColor ?? theme.hintColor, height: 1.5),
+                  style: AppTextStyles.t13.copyWith(
+                    color: widget.subtitleColor ?? theme.colorScheme.onSurfaceVariant,
+                    height: 1.5,
+                  ),
                 ),
               ),
             ),

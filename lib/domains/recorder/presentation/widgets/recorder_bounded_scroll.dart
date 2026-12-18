@@ -17,7 +17,8 @@ class RecorderStatusSelector extends StatelessWidget {
     final controller = DefaultTabController.of(context);
     final theme = Theme.of(context);
     final labelStyle = theme.textTheme.labelMedium;
-    final labelHeight = MediaQuery.textScalerOf(context).scale(labelStyle?.fontSize ?? 12) * (labelStyle?.height ?? 1.4);
+    final labelHeight =
+        MediaQuery.textScalerOf(context).scale(labelStyle?.fontSize ?? 12) * (labelStyle?.height ?? 1.4);
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = constraints.maxWidth >= 900
@@ -37,14 +38,14 @@ class RecorderStatusSelector extends StatelessWidget {
             children.add(
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                   child: AnimatedBuilder(
                     animation: controller,
                     builder: (context, _) {
                       final selected = controller.index == index;
                       return Material(
                         color: selected ? theme.colorScheme.primaryContainer : theme.colorScheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(14),
                         clipBehavior: Clip.hardEdge,
                         child: InkWell(
                           key: ValueKey('recorder-status-$index'),

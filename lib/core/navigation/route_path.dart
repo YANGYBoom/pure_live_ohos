@@ -30,8 +30,6 @@ class RoutePath {
 
   static const kHistory = "/history";
 
-  static const kDonate = "/donate";
-
   static const kMine = "/mine";
 
   static const kSignIn = "/sign_in";
@@ -89,8 +87,6 @@ class RoutePath {
   static const kRecordPage = "/record_mannager";
 
   static const kRecordSettings = "/record_settings";
-
-  static const kRecordHistory = "/record_history";
 
   static const kLocalVideoPlayer = "/local_video_player";
 

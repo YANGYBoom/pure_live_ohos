@@ -1,5 +1,7 @@
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/player/core/portrait_stream_support.dart';
+import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/split_region.dart';
+import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/split_region_view.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/video_controller.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/picture_cover.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/video_controller_panel.dart';
@@ -25,6 +27,7 @@ class VideoPlayer extends StatefulWidget {
 
 class _VideoPlayerState extends State<VideoPlayer> {
   VideoController get controller => widget.controller;
+
   Widget _buildVideo() {
     return Obx(() {
       final player = GlobalPlayerService.instance.player;
@@ -46,7 +49,42 @@ class _VideoPlayerState extends State<VideoPlayer> {
           surfaceColor: widget.surfaceColor,
           videoViewportAspectRatio: widget.videoViewportAspectRatio,
           portraitFullscreenDisplayMode: widget.portraitFullscreenDisplayMode,
+          // 只包视频层：弹幕、封面、控制条都是它的兄弟节点，不参与裁剪。
+          videoWrapper: _wrapWithSplitRegion,
         ),
+      );
+    });
+  }
+
+  /// 把视频层包进裁剪层。没选区域 / 尺寸未到时原样返回。
+  Widget _wrapWithSplitRegion(Widget video) {
+    return Obx(() {
+      // 视频原始像素尺寸来自播放器句柄，尺寸事件到达前是 0，此时不裁。
+      final geometry = GlobalPlayerService.instance.player.videoGeometry;
+      // 必须在这个 Obx 里读一次适配档位的响应式值：`resolvedVideoFitIndex`
+      // 读的是普通 getter，Obx 追踪不到它，用户切档位时裁剪层不会重算，
+      // 画面会停在按旧档位算出来的偏移上。读 `.value` 才建立订阅，值本身
+      // 不用（下面直接用 resolved getter），所以显式丢弃结果。
+      // ignore: unnecessary_statements
+      SettingsService.to.player.videoFitIndex.value;
+      final double width = geometry.width.toDouble();
+      final double height = geometry.height.toDouble();
+      final SplitRegion? region = splitRegionFor(
+        requested: controller.splitRegion.value,
+        isPlaying: !controller.hasPlaybackError,
+        videoWidth: width,
+        videoHeight: height,
+      );
+      if (region == null) return video;
+      return SplitRegionView(
+        region: region,
+        videoWidget: video,
+        videoWidth: width,
+        videoHeight: height,
+        // 适配档位要传到裁剪层：`cover` 已经铺满视口，再按 `contain` 减黑边
+        // 会把位移算偏。索引和 fit 一一对应；用控制器现成的 resolved getter
+        // 而不是在这里调 static 归一化，越界处理只留一处。
+        fit: SettingsService.to.player.videoFitArray[SettingsService.to.player.resolvedVideoFitIndex],
       );
     });
   }

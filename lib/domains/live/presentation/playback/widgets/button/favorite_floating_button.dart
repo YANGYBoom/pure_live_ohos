@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:remixicon/remixicon.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/utils/event_bus.dart';
@@ -81,14 +79,16 @@ class _FavoriteFloatingButtonState extends State<FavoriteFloatingButton> {
       return FilledButton(
         key: const ValueKey('favorite-action-button-expanded'),
         style: ButtonStyle(
-          padding: WidgetStateProperty.all(Platform.isWindows ? const EdgeInsets.all(12) : const EdgeInsets.all(5)),
           backgroundColor: WidgetStateProperty.all(
             isFavorite ? Get.theme.colorScheme.primary.withAlpha(125) : Get.theme.colorScheme.primary,
           ),
-          shape: WidgetStateProperty.all(RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))),
+          // 设计图中的「+关注」胶囊按钮；视觉高度小于 48dp，但保留 48dp
+          // 的材质触控区域，小屏和大字体下仍容易点到。
+          shape: WidgetStateProperty.all(const StadiumBorder()),
+          padding: WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: 14, vertical: 6)),
           textStyle: WidgetStateProperty.all(AppTextStyles.t12),
-          minimumSize: WidgetStateProperty.all(const Size(kMinInteractiveDimension, kMinInteractiveDimension)),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          minimumSize: WidgetStateProperty.all(const Size(72, 36)),
+          tapTargetSize: MaterialTapTargetSize.padded,
         ),
         onPressed: _pending ? null : () => _toggleFavorite(context, isFavorite),
         child: Text(label),

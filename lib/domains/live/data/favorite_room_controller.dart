@@ -3,12 +3,20 @@ import 'dart:convert';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/config/migrations/backup_migration_util.dart';
 import 'package:pure_live/core/storage/hive_pref_util.dart';
+import 'package:pure_live/plugins/angel/site/xiaoxinxin_room_identity.dart';
 import 'package:synchronized/synchronized.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
 
 class FavoriteRoomController extends GetxController {
   static FavoriteRoomController get to => Get.find();
   static const int maxShieldKeywordLength = 40;
+
+  /// Hard cap on favourite areas per platform.
+  ///
+  /// The favourites page is a dense grid of square cards. Without a ceiling an
+  /// enthusiastic user turns it back into the directory it was meant to replace,
+  /// so the store refuses growth beyond this budget.
+  static const int maxFavoriteAreasPerPlatform = 8;
   static const String _favoriteRoomsStorageKey = 'favoriteRooms';
   static const String _favoriteAreasStorageKey = 'favoriteAreas';
 
@@ -17,6 +25,13 @@ class FavoriteRoomController extends GetxController {
   final RxList<String> shieldList = hiveStringList('shieldList', <String>[]);
 
   final RxList<String> blockedDanmakuUsers = hiveStringList('blockedDanmakuUsers', <String>[]);
+
+  /// 「重点关注」的房间，按 `platform:roomId` 存。
+  ///
+  /// 只挑一部分关注主播置为重点关注，关注页顶部的头像横排只画这一批，所以这里
+  /// 存的是整个关注集合的**子集**；取消关注时由 [removeRoom] 顺手清掉，避免留下
+  /// 指向已不存在的房间的孤儿键。顺序即用户点选顺序，横排按它排。
+  final RxList<String> importantRoomKeys = hiveStringList('importantRoomKeys', <String>[]);
 
   final RxList<String> hotAreasList = hiveStringList('hotAreasList', Sites.supportSites.map((e) => e.id).toList());
 
@@ -56,9 +71,49 @@ class FavoriteRoomController extends GetxController {
     super.onInit();
     _normalizeDanmakuBlocks();
     _normalizeSiteCatalogIds();
+    _migrateXiaoxinxinRoomIdentities();
     _normalizeFavoriteRoomIdentities();
     _migrateSiteCatalog();
     _normalizePreferredPlatform();
+  }
+
+  /// 把小心心旧格式的房间身份收敛成「主播级」身份，并同步重点关注键。
+  ///
+  /// 旧插件把每场直播的场次 id 编进 `roomId`，主播换一场后已存的关注记录就指向
+  /// 一个不存在的场次。这里改写存量数据；[importantRoomKeys] 存的是同样格式的
+  /// identityKey，必须一起改，否则「重点关注」会在下次取消关注时被清掉。
+  void _migrateXiaoxinxinRoomIdentities() {
+    final current = List<LiveRoom>.from(favoriteRooms.v);
+
+    if (current.isNotEmpty) {
+      final migrated = migrateXiaoxinxinRoomIdentities(current);
+      if (migrated.changed) {
+        favoriteRooms.v = List<LiveRoom>.from(migrated.rooms);
+      }
+    }
+
+    if (importantRoomKeys.isEmpty) return;
+    final next = <String>[];
+    final seen = <String>{};
+    var keysChanged = false;
+    for (final String rawKey in importantRoomKeys) {
+      final int separator = rawKey.indexOf(':');
+      if (separator <= 0) {
+        if (seen.add(rawKey)) next.add(rawKey);
+        continue;
+      }
+      final String platform = rawKey.substring(0, separator);
+      final String roomId = rawKey.substring(separator + 1);
+      final String? canonicalRoomId = platform == kAngelXiaoxinxinPlatformPrefix
+          ? canonicalXiaoxinxinRoomId(roomId)
+          : null;
+      final String key = canonicalRoomId == null ? rawKey : '$platform:$canonicalRoomId';
+      if (key != rawKey) keysChanged = true;
+      if (seen.add(key)) next.add(key);
+    }
+    if (keysChanged || next.length != importantRoomKeys.length) {
+      importantRoomKeys.v = next;
+    }
   }
 
   static const List<String> _catalogAdditions = [
@@ -311,6 +366,48 @@ class FavoriteRoomController extends GetxController {
     return favoriteRooms.v.any((candidate) => candidate.hasSameIdentity(liveroom));
   }
 
+  /// Whether the room is one of the user's hand-picked priority favourites.
+  ///
+  /// Membership is stored as an identity key, so it survives a refresh that
+  /// replaces the room object with a fresh snapshot.
+  bool isImportant(LiveRoom liveroom) {
+    return importantRoomKeys.contains(liveroom.identityKey);
+  }
+
+  /// Adds or removes the room from the priority set.
+  ///
+  /// Returns `null` when the room is not a favourite: priority is a subset of
+  /// the follow list, so the caller has to follow it first. The rail builds its
+  /// membership from the stored keys, so a stale key for an unfollowed room can
+  /// never surface a card.
+  bool? toggleImportant(LiveRoom liveroom) {
+    if (!isFavorite(liveroom)) return null;
+    final key = liveroom.identityKey;
+    final next = List<String>.from(importantRoomKeys.v);
+    final bool nowImportant = !next.remove(key);
+    if (nowImportant) next.add(key);
+    importantRoomKeys.v = next;
+    return nowImportant;
+  }
+
+  /// Favourites in priority order, resolved against the live favourite list.
+  ///
+  /// Unknown keys (a room the user unfollowed before this existed) are skipped
+  /// rather than resurrected from a stale snapshot.
+  List<LiveRoom> get importantRooms {
+    if (importantRoomKeys.isEmpty) return const [];
+    final byKey = <String, LiveRoom>{for (final room in favoriteRooms.v) room.identityKey: room};
+    return [
+      for (final key in importantRoomKeys) ?byKey[key],
+    ];
+  }
+
+  void _forgetImportant(String identityKey) {
+    if (!importantRoomKeys.contains(identityKey)) return;
+    final next = List<String>.from(importantRoomKeys.v)..remove(identityKey);
+    importantRoomKeys.v = next;
+  }
+
   bool isFavoriteArea(LiveArea area) {
     return favoriteAreas.v.any((candidate) => candidate.hasSameIdentity(area));
   }
@@ -350,6 +447,9 @@ class FavoriteRoomController extends GetxController {
     final updated = List<LiveRoom>.from(favoriteRooms.v);
     updated.removeAt(index);
     favoriteRooms.v = updated;
+    // Priority is a subset of the follow list; an unfollowed room must not keep
+    // a key that would silently come back if the user re-follows it later.
+    _forgetImportant(liveroom.identityKey);
 
     return true;
   }
@@ -415,6 +515,9 @@ class FavoriteRoomController extends GetxController {
 
   bool addArea(LiveArea area) {
     if (area.identityKey == null || isFavoriteArea(area)) return false;
+    // Enforced here rather than only in the UI: this is the single write path,
+    // so every caller inherits the budget without repeating the check.
+    if (!canAddAreaOnPlatform(area.platform ?? '')) return false;
 
     final updated = List<LiveArea>.from(favoriteAreas.v);
     updated.add(area);
@@ -430,6 +533,53 @@ class FavoriteRoomController extends GetxController {
       await _persistAreasOrRollback(before);
       return true;
     });
+  }
+
+  /// Applies [update] to the favourite-area list and persists the result.
+  ///
+  /// Duplicate identities and entries without a stable [LiveArea.identityKey]
+  /// are dropped, mirroring [mutateRoomsDurably]. Returns false when the
+  /// payload is unchanged, so a drag that lands on the original position does
+  /// not write the store.
+  Future<bool> mutateAreasDurably(
+    List<LiveArea> Function(List<LiveArea> current) update,
+  ) {
+    return _favoriteMutationLock.synchronized(() async {
+      final before = List<LiveArea>.from(favoriteAreas.v);
+      final updated = <LiveArea>[];
+      final identities = <String>{};
+      for (final area in update(List<LiveArea>.from(before))) {
+        final key = area.identityKey;
+        if (key != null && identities.add(key)) {
+          updated.add(area);
+        }
+      }
+      if (_encodeFavoriteAreas(before) == _encodeFavoriteAreas(updated)) {
+        return false;
+      }
+      favoriteAreas.v = updated;
+      await _persistAreasOrRollback(before);
+      return true;
+    });
+  }
+
+  /// Commits a new display order for one platform's favourite areas.
+  ///
+  /// The favourites page renders a single platform per tab, yet the stored list
+  /// interleaves every platform. [orderedSlice] carries only the platform being
+  /// reordered, so this rewrites just the slots that platform already occupies
+  /// and leaves the interleaving with other platforms untouched.
+  Future<bool> reorderAreasDurably(List<LiveArea> orderedSlice) {
+    if (orderedSlice.isEmpty) return Future<bool>.value(false);
+    return mutateAreasDurably(
+      (current) => applyAreaReorder(current, orderedSlice),
+    );
+  }
+
+  /// Whether one more area may be favourited on [platform].
+  bool canAddAreaOnPlatform(String platform) {
+    final used = areaCountForPlatform(favoriteAreas.v, platform);
+    return used < maxFavoriteAreasPerPlatform;
   }
 
   bool removeArea(LiveArea area) {
@@ -628,6 +778,8 @@ class FavoriteRoomController extends GetxController {
     favoriteAreas.v = parsed['favoriteAreas'];
     _normalizeSiteCatalogIds();
     _normalizePreferredPlatform();
+    // 备份里可能是旧格式的小心心房间号，导入时一并收敛。
+    _migrateXiaoxinxinRoomIdentities();
     _normalizeFavoriteRoomIdentities();
   }
 

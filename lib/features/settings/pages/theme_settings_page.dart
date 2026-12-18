@@ -9,6 +9,7 @@ import 'package:pure_live/features/settings/pages/font_settings_page.dart';
 import 'package:pure_live/features/settings/pages/font_family_manager_page.dart';
 import 'package:pure_live/features/settings/pages/loading_style_settings_page.dart';
 import 'package:pure_live/features/settings/pages/room_card_settings_page.dart';
+import 'package:pure_live/features/settings/pages/theme_gallery_page.dart';
 import 'package:pure_live/features/settings/widgets/app_color_picker_dialog.dart';
 
 class ThemeSettingsPage extends GetView<SettingsService> {
@@ -107,6 +108,68 @@ class ThemeSettingsPage extends GetView<SettingsService> {
                 );
               }),
             ),
+          ]),
+          const SizedBox(height: 20),
+          // The full palette picker lives on its own screen: six palettes need
+          // room to be shown as miniatures, and this page is already long.
+          context.buildGroupTitle(i18n('theme_gallery_title')),
+          context.buildModernCard([
+            Obx(() {
+              final String activeId = SettingsService.to.theme.resolvedThemePresetName;
+              final Brightness brightness = Theme.of(context).brightness;
+              final AppThemeColors colors = AppThemePresets.resolve(
+                activeId,
+                brightness,
+                fallback: Theme.of(context).colorScheme,
+              );
+              final String label = activeId.isEmpty
+                  ? i18n('theme_preset_accent_only')
+                  : i18n(AppThemePresets.byId(activeId).labelKey);
+
+              return KeyedSubtree(
+                key: const ValueKey('theme-gallery-entry'),
+                child: context.buildTile(
+                  icon: Remix.palette_fill,
+                  title: i18n('theme_gallery_title'),
+                  subtitle: i18n('theme_preset_desc'),
+                  onTap: () => Get.to(() => const ThemeGalleryPage()),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      // A peek at the actual palette, so the entry itself hints
+                      // at what changed without opening the screen.
+                      Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: colors.surface,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: colors.outlineVariant),
+                        ),
+                        child: Center(
+                          child: Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(color: colors.primary, shape: BoxShape.circle),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 96),
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.t13.copyWith(color: theme.colorScheme.outline),
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right_rounded),
+                    ],
+                  ),
+                ),
+              );
+            }),
           ]),
           const SizedBox(height: 20),
           context.buildGroupTitle(i18n("theme_customization")),

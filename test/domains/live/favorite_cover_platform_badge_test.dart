@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -97,25 +95,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('缺少封面时使用统一错误占位，标题和主播信息仍可见', (tester) async {
+    await _pump(tester, forceCoverPlatformBadge: true);
+
+    expect(find.byType(AppStatusView), findsOneWidget);
+    expect(find.byKey(const ValueKey('room-card-title')), findsOneWidget);
+    expect(find.byKey(const ValueKey('room-card-anchor-name')), findsOneWidget);
+    expect(find.byKey(const ValueKey('room-card-cover-platform-badge')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('首页空状态在父滚动容器中保留关注与真实刷新按钮', (tester) async {
     _ensureControllers();
     var refreshed = false;
     final room = LiveRoom(platform: 'huya', roomId: '1', nick: '主播');
-    await tester.pumpWidget(GetMaterialApp(home: Scaffold(body: SingleChildScrollView(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 500),
-        child: Center(child: FavoriteRailEmptyState(
-          rail: FavoriteRoomRail(rooms: [room], title: '关注', onRoomTap: (_) {}),
-          status: AppStatusView(
-            type: AppStatusType.empty,
-            title: '暂无直播',
-            subtitle: '请刷新',
-            buttonText: '刷新',
-            onButtonPressed: () => refreshed = true,
+    await tester.pumpWidget(
+      GetMaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 500),
+              child: Center(
+                child: FavoriteRailEmptyState(
+                  rail: FavoriteRoomRail(rooms: [room], title: '关注', onRoomTap: (_) {}),
+                  status: AppStatusView(
+                    type: AppStatusType.empty,
+                    title: '暂无直播',
+                    subtitle: '请刷新',
+                    buttonText: '刷新',
+                    onButtonPressed: () => refreshed = true,
+                  ),
+                ),
+              ),
+            ),
           ),
-        )),
+        ),
       ),
-    ))));
+    );
     await tester.pumpAndSettle();
     expect(find.text('主播'), findsOneWidget);
     await tester.ensureVisible(find.text('刷新'));
@@ -128,20 +144,30 @@ void main() {
     for (final brightness in Brightness.values) {
       for (final scale in [1.0, 1.5, 2.0, 3.0]) {
         _ensureControllers();
-        await tester.pumpWidget(GetMaterialApp(
-          theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.green, brightness: brightness)),
-          home: MediaQuery(
-            data: MediaQueryData(size: const Size(320, 640), textScaler: TextScaler.linear(scale)),
-            child: Scaffold(body: Builder(builder: (context) => Align(
-              alignment: Alignment.topLeft,
-              child: SizedBox(
-                width: 140,
-                height: areaCardGridMainAxisExtent(context, 140),
-                child: AreaCard(category: LiveArea(platform: '', areaName: 'zxq-fixture', typeName: '分类')),
+        await tester.pumpWidget(
+          GetMaterialApp(
+            theme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(seedColor: Colors.green, brightness: brightness),
+            ),
+            home: MediaQuery(
+              data: MediaQueryData(size: const Size(320, 640), textScaler: TextScaler.linear(scale)),
+              child: Scaffold(
+                body: Builder(
+                  builder: (context) => Align(
+                    alignment: Alignment.topLeft,
+                    child: SizedBox(
+                      width: 140,
+                      height: areaCardGridMainAxisExtent(context, 140),
+                      child: AreaCard(
+                        category: LiveArea(platform: '', areaName: 'zxq-fixture', typeName: '分类'),
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ))),
+            ),
           ),
-        ));
+        );
         await tester.pumpAndSettle();
         expect(find.text('zxq-fixture'), findsOneWidget);
         expect(tester.takeException(), isNull);

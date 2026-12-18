@@ -12,7 +12,7 @@ import hilog from '@ohos.hilog';
  */
 
 const DOMAIN: number = 0x5002;
-const TAG: string = 'PureLiveBack';
+const TAG: string = 'GlimmerBack';
 const CHANNEL_NAME: string = 'pure_live/system_back';
 
 export class SystemBackBridge {

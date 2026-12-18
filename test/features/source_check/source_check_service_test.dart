@@ -7,7 +7,7 @@ import 'package:pure_live/core/models/live_area.dart';
 import 'package:pure_live/core/models/live_category.dart';
 import 'package:pure_live/core/models/live_play_quality.dart';
 import 'package:pure_live/core/models/live_room.dart';
-import 'package:pure_live/features/source_check/source_check_service.dart';
+import 'package:pure_live/domains/live/presentation/source_check/source_check_service.dart';
 import 'package:pure_live/shared/platforms/live_site.dart';
 
 final class _FakeSite extends LiveSite implements LiveSiteRoomRefresher {

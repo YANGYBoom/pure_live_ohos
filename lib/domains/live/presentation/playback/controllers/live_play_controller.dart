@@ -10,6 +10,7 @@ import 'package:pure_live/shared/platforms/emoji_manager.dart';
 import 'package:pure_live/shared/platforms/live_site.dart' show LiveStreamFacts;
 import 'package:pure_live/core/models/live_play_quality.dart';
 import 'package:pure_live/core/platform/native_trace.dart';
+import 'package:pure_live/core/platform/system_back_bridge.dart';
 import 'package:pure_live/core/player/core/playback_source.dart';
 import 'package:pure_live/core/player/core/live_audio_service.dart';
 import 'package:pure_live/domains/live/domain/live_player_facade.dart';
@@ -27,6 +28,7 @@ import 'package:pure_live/domains/live/presentation/playback/controllers/danmaku
 import 'package:pure_live/domains/live/presentation/playback/controllers/danmaku_session_host.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/danmaku/danmaku_list_view.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/video_controller.dart';
+import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/web_split_controller.dart';
 import 'package:pure_live/domains/live/presentation/playback/controllers/danmaku_presentation_recovery.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/local_interaction/local_interaction_controller.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/local_interaction/local_message_delivery_queue.dart';
@@ -95,6 +97,19 @@ class LivePlayController extends GetxController
 
   final List<String> tabs = [i18n('danmaku_list'), i18n('super_chat'), i18n('danmaku_settings'), i18n('block_list')];
 
+  /// 网页播放的 PK 分屏状态。
+  ///
+  /// 之前这份状态只活在 [WebPlaybackView] 内部、入口也只是内嵌网页底部一条
+  /// 会被遮住的浮条，用户在 PK 房里找不到切换按钮。把它提到播放页级别，控制行
+  /// 就能读到同一份状态、画出一个不会被网页或系统底栏盖住的入口。
+  final WebSplitController webSplit = WebSplitController();
+
+  /// 本房间是否只能用内嵌网页播放（小心心等自建 RTC 播放器的平台）。
+  ///
+  /// 页面结构由它决定：网页播放也要「视频区 + 信息块 + 控制行 + 弹幕列表」，
+  /// 不能整屏铺网页。
+  bool get hasWebPlayback => state.value.room.webPlaybackUrl.isNotEmpty;
+
   bool _floatingResourcesReleased = false;
   bool _ownerClosed = false;
   bool _externalOpenInFlight = false;
@@ -135,6 +150,7 @@ class LivePlayController extends GetxController
   @override
   void onInit() {
     super.onInit();
+    SystemBackBridge.addPresentationHandler(_handleSystemBackPresentation);
     _controllerTag = '${identityHashCode(this)}';
     currentSite = Sites.of(site);
     _localMessageDeliveryQueue = LocalMessageDeliveryQueue(onDeliver: _deliverLocalMessage);
@@ -449,6 +465,26 @@ class LivePlayController extends GetxController
       player.isWindowFullscreen.value = false;
       _handlingSystemBackPresentation = false;
     }
+  }
+
+  /// 系统返回键的展示态优先处理：直播页处于全屏 / 小窗 / 竖屏全屏时先退出展示态，
+  /// 而不是离开直播间。由 [SystemBackBridge] 在返回键分发时调用。
+  Future<bool> _handleSystemBackPresentation() async {
+    final routeName = Get.currentRoute.split('?').first;
+    if (routeName != RoutePath.kLivePlay || isClosed || _ownerClosed) return false;
+    final player = GlobalPlayerService.instance.player;
+    final bool presentationActive =
+        player.isInPip.value ||
+        player.isSystemFullscreen.value ||
+        player.isWindowFullscreen.value ||
+        state.value.ui.screenMode != VideoMode.normal;
+    plTrace(
+      '[back] fullscreen=${player.isSystemFullscreen.value} window=${player.isWindowFullscreen.value} '
+      'mode=${state.value.ui.screenMode} pip=${player.isInPip.value}',
+    );
+    if (!presentationActive) return false;
+    await exitPresentationForSystemBack();
+    return true;
   }
 
   Future<void> enterPipPresentation() async {
@@ -1252,6 +1288,7 @@ class LivePlayController extends GetxController
 
   @override
   void onClose() {
+    SystemBackBridge.removePresentationHandler(_handleSystemBackPresentation);
     _ownerClosed = true;
     _roomLoadEpoch++;
     _iptvPlaybackEpoch++;
@@ -1266,6 +1303,7 @@ class LivePlayController extends GetxController
     _danmakuFlushTimer?.cancel();
     _pendingDanmakuMessages.clear();
     tabController.dispose();
+    webSplit.dispose();
     unawaited(_danmakuRemovals.close());
 
     final keepForAppFloating = GlobalPlayerService.instance.player.shouldKeepDanmakuForAppFloating;

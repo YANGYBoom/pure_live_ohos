@@ -2,9 +2,9 @@ import 'package:pure_live/core/index.dart';
 import 'package:pure_live/domains/live/data/history_controller.dart';
 import 'package:pure_live/core/config/refresh_config_controller.dart';
 import 'package:pure_live/core/widgets/refresh_indicators.dart';
-import 'package:waterfall_flow/waterfall_flow.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/live/presentation/widgets/room_card.dart';
+import 'package:pure_live/domains/live/presentation/widgets/room_card_layout.dart';
 
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key, this.loadRoom});
@@ -201,6 +201,12 @@ class _HistoryPageState extends State<HistoryPage> {
             int crossAxisCount = width > 1280 ? 4 : (width > 960 ? 3 : (width > 640 ? 2 : 1));
             if (dense) crossAxisCount = width > 1280 ? 5 : (width > 960 ? 4 : (width > 640 ? 3 : 2));
             final indicators = appRefreshIndicators(context, maxWidth: width);
+            // 间距与页面留白沿用主题里的 grid 设置，和热门 / 关注页保持一致。
+            final spacing = SettingsService.to.theme.liveGridCrossAxisSpacing;
+            final mainAxisSpacing = SettingsService.to.theme.liveGridMainAxisSpacing;
+            const horizontalPadding = 16.0;
+            final itemWidth =
+                (width - horizontalPadding * 2 - spacing * (crossAxisCount - 1)) / crossAxisCount;
             return EasyRefresh(
               header: indicators.header,
               footer: indicators.footer,
@@ -209,13 +215,22 @@ class _HistoryPageState extends State<HistoryPage> {
               onLoad: () => refreshController.finishLoad(IndicatorResult.noMore),
               child: rooms.isEmpty
                   ? EmptyView(icon: Icons.history_rounded, title: i18n("empty_history"), subtitle: '')
-                  : WaterfallFlow.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                      gridDelegate: SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
-                        lastChildLayoutTypeBuilder: (index) => LastChildLayoutType.none,
+                  : GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(horizontalPadding, 12, horizontalPadding, 24),
+                      // 历史记录是等高卡片列表。曾经用 WaterfallFlow 按列各堆各的：
+                      // 卡片高度取决于标题行数和有无主播名，「【单排第一人】」这种
+                      // 两行标题比「许多恩」高，两列一错位就一路歪下去，截图里到
+                      // 第四张时右列已经被推后了 58px。改成定高网格后每行严格对齐。
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: crossAxisCount,
-                        crossAxisSpacing: SettingsService.to.theme.crossAxisSpacing.v,
-                        mainAxisSpacing: SettingsService.to.theme.mainAxisSpacing.v,
+                        crossAxisSpacing: spacing,
+                        mainAxisSpacing: mainAxisSpacing,
+                        mainAxisExtent: RoomCardLayoutMetrics.gridMainAxisExtent(
+                          itemWidth: itemWidth,
+                          appearance: SettingsService.to.roomCard.resolve(),
+                          dense: dense,
+                          textScaler: MediaQuery.textScalerOf(context),
+                        ),
                       ),
                       itemCount: rooms.length,
                       itemBuilder: (context, index) => RoomCard(

@@ -1,5 +1,6 @@
 import 'dart:developer';
 
+import 'package:pure_live/core/player/core/live_playback_control.dart';
 import 'package:pure_live/core/player/kernel/floating_playback.dart';
 import 'package:pure_live/core/player/core/playback_lifecycle_coordinator.dart';
 import 'package:pure_live/core/player/core/live_audio_service.dart';
@@ -45,6 +46,9 @@ class GlobalPlayerService {
 
   Future<void> _initialize(PlayerEngine defaultEngine) async {
     playerManager = LivePlayerFacade(defaultEngine: defaultEngine, sourceInterceptor: sourceInterceptorFactory?.call());
+    LivePlaybackControl.pauseIfPlaying = () async {
+      if (playerManager.isPlayingNow) await playerManager.pause();
+    };
     floating = FloatingPlayback(facade: playerManager);
     playerManager.floating = floating;
     lifecycle = PlaybackLifecycleCoordinator(

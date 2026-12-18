@@ -12,6 +12,20 @@ class DanmakuTabView extends GetView<LivePlayController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.state.value;
+      // 网页播放（小心心这类）没有原生 VideoController，插件也不提供弹幕：
+      // 这里如果沿用「无 controller = loading」，用户会看到一个永远转圈的
+      // 弹幕区，而它永远不会开始。如实说明该平台不提供弹幕，把空间还给列表。
+      if (controller.hasWebPlayback) {
+        return ColoredBox(
+          color: Theme.of(context).colorScheme.surface,
+          child: AppStatusView(
+            key: const ValueKey('web-playback-danmaku-unavailable'),
+            type: AppStatusType.empty,
+            title: i18nOr('web_playback_no_danmaku', '这个平台在网页里播，不提供弹幕'),
+            subtitle: '',
+          ),
+        );
+      }
       if (state.room.detail == null || state.player.videoController == null) {
         return AppStatusView(type: AppStatusType.loading, title: "", subtitle: "");
       }
@@ -60,14 +74,20 @@ class DanmakuSectionTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    // 四个中文标签在 2 倍字号下无法塞满一行；此时改为可横向滚动的标签条，
+    // 避免文字被裁成「弹幕列」「醒目留」。常字号仍保持等宽填满，符合设计图。
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final width = MediaQuery.sizeOf(context).width;
+    final scrollable = textScale > 1.2 || width < 360;
     return Container(
-      color: Theme.of(context).colorScheme.surface,
+      color: colors.surface,
       child: ScrollableTabBar(
         key: const ValueKey('live-danmaku-section-tabs'),
-        isScrollable: false,
-        tabAlignment: TabAlignment.fill,
+        isScrollable: scrollable,
+        tabAlignment: scrollable ? TabAlignment.start : TabAlignment.fill,
         physics: const PureLiveBoundedScrollPhysics(),
-        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+        labelPadding: EdgeInsets.symmetric(horizontal: scrollable ? 12 : 4),
         controller: controller,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         indicatorPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -80,8 +100,10 @@ class DanmakuSectionTabBar extends StatelessWidget {
         // square selected overlay that briefly appears on tab switch.
         overlayColor: ScrollableTabBar.noSelectionOverlay,
         splashFactory: ScrollableTabBar.noSelectionSplash,
-        labelColor: Theme.of(context).colorScheme.primary,
+        labelColor: Theme.of(context).colorScheme.onSurface,
         unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+        labelStyle: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+        unselectedLabelStyle: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w400),
         tabs: tabs.map((name) => Tab(text: name)).toList(growable: false),
       ),
     );

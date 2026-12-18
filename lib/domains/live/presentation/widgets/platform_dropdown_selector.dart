@@ -5,11 +5,22 @@ import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/live/presentation/widgets/platform_tab.dart';
 
 /// Visible platform filters with a full picker for long platform lists.
+///
+/// The strip owns its 16 px content gutter. Most call sites drop it straight
+/// into a column or an AppBar bottom, with no wrapper of their own, so the
+/// gutter has to live here. A caller that also insets it horizontally will
+/// double the gutter and push the first chip to 32 px - see the alignment test
+/// in `areas_page_alignment_test.dart`.
 class PlatformDropdownSelector extends StatelessWidget {
   const PlatformDropdownSelector({super.key, required this.sites, required this.controller});
 
   final List<Site> sites;
   final TabController controller;
+
+  /// Horizontal inset applied by the tab strip itself.
+  ///
+  /// A page that already insets its content must not inset this widget again.
+  static const double contentInset = 16;
 
   static double heightFor(BuildContext context) =>
       (MediaQuery.textScalerOf(context).scale(14) * 1.4 + 24).clamp(52.0, double.infinity);
@@ -86,7 +97,7 @@ class PlatformDropdownSelector extends StatelessWidget {
                 controller: controller,
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: contentInset),
                 labelPadding: EdgeInsets.zero,
                 indicator: const BoxDecoration(),
                 indicatorPadding: EdgeInsets.zero,

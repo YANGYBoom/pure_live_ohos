@@ -18,6 +18,8 @@ class AppPathManager {
   AppPathManager._internal();
 
   static const String dirAppData = 'AppData';
+  /// 数据目录名，**不是**品牌名。沿用纯直播时代的 `PURE_LIVE`，
+  /// 改名后继续复用它，老用户升级才不会丢关注列表和设置。
   static const String softNameDir = 'PURE_LIVE';
   static const String dirIptvCache = 'IPTV_CACHE';
   static const String iptvTable = 'pure_live_tv';
@@ -133,7 +135,8 @@ class AppPathManager {
         await for (final entity in parent.list(followLinks: false)) {
           if (entity is! Directory) continue;
           final normalized = p.basename(entity.path).toLowerCase().replaceAll(RegExp(r'[_ -]'), '');
-          if (normalized == 'purelive') {
+          // 同时认旧名 purelive 与新名 glimmer，改名前后装过的版本都能被找到。
+          if (normalized == 'purelive' || normalized == 'glimmer') {
             roots.add(p.join(entity.path, dirAppData));
           }
         }
@@ -193,7 +196,7 @@ class AppPathManager {
             try {
               child = uninstallKey.open(childName);
               final displayName = child.getString('DisplayName') ?? '';
-              if (!RegExp(r'纯粹直播|pure[ _-]?live', caseSensitive: false).hasMatch(displayName)) {
+              if (!RegExp(r'纯粹直播|流光|glimmer|pure[ _-]?live', caseSensitive: false).hasMatch(displayName)) {
                 continue;
               }
               var location = (child.getString('InstallLocation') ?? '').trim();

@@ -820,13 +820,17 @@ final class LivePlayerFacade {
     Color? surfaceColor,
     double? videoViewportAspectRatio,
     Object? portraitFullscreenDisplayMode,
+    Widget Function(Widget video)? videoWrapper,
   }) {
     final resolved = fit is int
         ? (fitList == null || fitList.isEmpty ? BoxFit.contain : fitList[fit.clamp(0, fitList.length - 1)])
         : fit as BoxFit;
     final video = getVideoWidget(resolved);
-    final children = <Widget>[video, ?pictureCover, ?controls];
-    if (children.length == 1) return video;
+    // 裁剪只作用在视频这一层，弹幕/控制条是它的兄弟节点，必须留在外面。
+    // 整块裁剪会把 overlay 一起放大切掉，那是另一回事。
+    final Widget decoratedVideo = videoWrapper == null ? video : videoWrapper(video);
+    final children = <Widget>[decoratedVideo, ?pictureCover, ?controls];
+    if (children.length == 1) return decoratedVideo;
     // expand is load-bearing: a default (loose) Stack sizes itself to the
     // non-positioned child, and in an unbounded ancestor that hands the video
     // infinite constraints — MediaPlayerView's AspectRatio then throws

@@ -2,9 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/perf/trace_log.dart';
 import 'package:pure_live/core/platform/platform_utils.dart';
-import 'package:pure_live/domains/live/domain/global_player_service.dart';
-import 'package:pure_live/domains/live/presentation/playback/controllers/live_play_controller.dart';
-import 'package:pure_live/domains/live/presentation/playback/states/ui_state.dart';
 
 /// 鸿蒙系统返回键的 Dart 端。
 ///
@@ -38,6 +35,19 @@ class SystemBackBridge {
 
   static void removeHandler(Future<bool> Function() handler) => _handlers.remove(handler);
 
+  /// 展示态返回处理（如播放页的全屏/小窗/竖屏全屏）。
+  ///
+  /// 由所属业务模块在进入页面时注册、离开时移除，core 不再直接依赖具体域。
+  /// 返回 true 表示已消费这次返回键。
+  static final List<Future<bool> Function()> _presentationHandlers = [];
+
+  static void addPresentationHandler(Future<bool> Function() handler) {
+    if (!_presentationHandlers.contains(handler)) _presentationHandlers.add(handler);
+  }
+
+  static void removePresentationHandler(Future<bool> Function() handler) =>
+      _presentationHandlers.remove(handler);
+
   static void attach() {
     if (!PlatformUtils.isOhos || _attached) return;
     _attached = true;
@@ -53,22 +63,8 @@ class SystemBackBridge {
     plTrace('[back] handle route=${Get.currentRoute}');
 
     // 1. 播放页的展示态优先。全屏时返回 = 退出全屏，而不是离开直播间。
-    if (_isLivePlayRoute(Get.currentRoute) && Get.isRegistered<LivePlayController>()) {
-      final controller = Get.find<LivePlayController>();
-      final player = GlobalPlayerService.instance.player;
-      final bool presentationActive =
-          player.isInPip.value ||
-          player.isSystemFullscreen.value ||
-          player.isWindowFullscreen.value ||
-          controller.state.value.ui.screenMode != VideoMode.normal;
-      plTrace(
-        '[back] fullscreen=${player.isSystemFullscreen.value} window=${player.isWindowFullscreen.value} '
-        'mode=${controller.state.value.ui.screenMode} pip=${player.isInPip.value}',
-      );
-      if (presentationActive) {
-        await controller.exitPresentationForSystemBack();
-        return;
-      }
+    for (final handler in List<Future<bool> Function()>.of(_presentationHandlers).reversed) {
+      if (await handler()) return;
     }
 
     // 2. 弹出层（对话框 / 底部弹层 / 菜单）先关掉。
@@ -94,10 +90,5 @@ class SystemBackBridge {
     // 5. 首页：返回键退出应用。
     plTrace('[back] exit app');
     await SystemNavigator.pop();
-  }
-
-  static bool _isLivePlayRoute(String route) {
-    final name = route.split('?').first;
-    return name == RoutePath.kLivePlay;
   }
 }

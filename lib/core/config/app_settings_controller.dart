@@ -40,12 +40,16 @@ class AppSettingsController extends GetxController {
     return _legacyRefreshRateMode(HivePrefUtil.getBool('enableHighRefreshRate')).storageValue;
   }
 
-  final RxInt autoRefreshTime = hiveInt('autoRefreshTime', 3);
   final RxBool enableDenseFavorites = hiveBool('enableDenseFavorites', true);
+  /// 关注页内容显示方式：list（设计图列表行）/ grid（双列卡片）。
+  final RxString favoriteRoomViewMode = hiveString('favoriteRoomViewMode', 'list');
+
+  void toggleFavoriteRoomViewMode() {
+    favoriteRoomViewMode.value = favoriteRoomViewMode.value == 'list' ? 'grid' : 'list';
+  }
   final RxBool enableBackgroundPlay = hiveBool('enableBackgroundPlay', false);
   final RxBool enableAsmrSleepMode = hiveBool('enableAsmrSleepMode', false);
   final RxInt asmrSleepMinutes = hiveInt('asmrSleepMinutes', 60);
-  final RxBool enableRotateScreen = hiveBool('enableRotateScreen', false);
   final RxBool enableScreenKeepOn = hiveBool('enableScreenKeepOn', true);
   final RxBool enableAutoCheckUpdate = hiveBool('enableAutoCheckUpdate', true);
   final RxBool useGitHubOriginForUpdates = hiveBool('useGitHubOriginForUpdates', false);
@@ -214,12 +218,11 @@ class AppSettingsController extends GetxController {
   // ======================
   Map<String, dynamic> toJson() {
     return {
-      'autoRefreshTime': autoRefreshTime.v,
       'enableDenseFavorites': enableDenseFavorites.v,
+      'favoriteRoomViewMode': favoriteRoomViewMode.v,
       'enableBackgroundPlay': enableBackgroundPlay.v,
       'enableAsmrSleepMode': enableAsmrSleepMode.v,
       'asmrSleepMinutes': asmrSleepMinutes.v,
-      'enableRotateScreen': enableRotateScreen.v,
       'enableScreenKeepOn': enableScreenKeepOn.v,
       'enableAutoCheckUpdate': enableAutoCheckUpdate.v,
       'useGitHubOriginForUpdates': useGitHubOriginForUpdates.v,
@@ -240,14 +243,15 @@ class AppSettingsController extends GetxController {
     T typed<T>(dynamic value) => value as T;
     return {
       'refreshRateMode': refreshRateModeFromConfig(json),
-      'autoRefreshTime': typed<int>(json['autoRefreshTime'] ?? 3),
       'enableDenseFavorites': typed<bool>(json['enableDenseFavorites'] ?? true),
+      'favoriteRoomViewMode': <String>['list', 'grid'].contains(json['favoriteRoomViewMode'])
+          ? typed<String>(json['favoriteRoomViewMode'])
+          : 'list',
       'enableBackgroundPlay': typed<bool>(json['enableBackgroundPlay'] ?? false),
       'enableAsmrSleepMode': typed<bool>(json['enableAsmrSleepMode'] ?? false),
       'asmrSleepMinutes': typed<int>(
         (((json['asmrSleepMinutes'] as num?)?.toInt() ?? 60).clamp(1, maxSleepMinutes)).toInt(),
       ),
-      'enableRotateScreen': typed<bool>(json['enableRotateScreen'] ?? false),
       'enableScreenKeepOn': typed<bool>(json['enableScreenKeepOn'] ?? true),
       'enableAutoCheckUpdate': typed<bool>(json['enableAutoCheckUpdate'] ?? true),
       'useGitHubOriginForUpdates': typed<bool>(json['useGitHubOriginForUpdates'] ?? false),
@@ -267,12 +271,11 @@ class AppSettingsController extends GetxController {
 
   void fromJson(Map<String, dynamic> json) {
     final parsed = parseConfig(json);
-    autoRefreshTime.v = parsed['autoRefreshTime'];
     enableDenseFavorites.v = parsed['enableDenseFavorites'];
+    favoriteRoomViewMode.v = parsed['favoriteRoomViewMode'];
     enableBackgroundPlay.v = parsed['enableBackgroundPlay'];
     enableAsmrSleepMode.v = parsed['enableAsmrSleepMode'];
     asmrSleepMinutes.v = parsed['asmrSleepMinutes'];
-    enableRotateScreen.v = parsed['enableRotateScreen'];
     enableScreenKeepOn.v = parsed['enableScreenKeepOn'];
     enableAutoCheckUpdate.v = parsed['enableAutoCheckUpdate'];
     useGitHubOriginForUpdates.v = parsed['useGitHubOriginForUpdates'];
@@ -290,12 +293,13 @@ class AppSettingsController extends GetxController {
   static Map<String, dynamic> extractConfig(Map<String, dynamic>? rootConfig) {
     final app = rootConfig?['app'] as Map<String, dynamic>? ?? {};
     return {
-      'autoRefreshTime': app['autoRefreshTime'] ?? 3,
       'enableDenseFavorites': app['enableDenseFavorites'] ?? true,
+      'favoriteRoomViewMode': <String>['list', 'grid'].contains(app['favoriteRoomViewMode'])
+          ? app['favoriteRoomViewMode']
+          : 'list',
       'enableBackgroundPlay': app['enableBackgroundPlay'] ?? false,
       'enableAsmrSleepMode': app['enableAsmrSleepMode'] ?? false,
       'asmrSleepMinutes': (((app['asmrSleepMinutes'] as num?)?.toInt() ?? 60).clamp(1, maxSleepMinutes)).toInt(),
-      'enableRotateScreen': app['enableRotateScreen'] ?? false,
       'enableScreenKeepOn': app['enableScreenKeepOn'] ?? true,
       'enableAutoCheckUpdate': app['enableAutoCheckUpdate'] ?? true,
       'useGitHubOriginForUpdates': app['useGitHubOriginForUpdates'] ?? false,

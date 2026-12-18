@@ -19,7 +19,8 @@ class LiveRouteObserver extends RouteObserver<PageRoute<dynamic>> {
   ///
   /// 鸿蒙原生底栏是画在 Flutter 画面之上的一层 ArkTS，它看不到 Flutter 的路由，
   /// 必须由这里告诉它。底栏只属于首页的一级栏目；压入二级页面时收起，回到首页时恢复。
-  static final ValueNotifier<bool> homeCovered = ValueNotifier<bool>(false);
+  /// 存储放在 core 的 [HomeRouteCoverage]，features 层读取时无需依赖 app 层。
+  static ValueNotifier<bool> get homeCovered => HomeRouteCoverage.covered;
 
   /// Navigator 的 PageRoute 栈。首页是第一项；其上存在页面时原生底栏需要隐藏。
   static final List<PageRoute<dynamic>> _pageRouteStack = <PageRoute<dynamic>>[];

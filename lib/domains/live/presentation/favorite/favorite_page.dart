@@ -7,9 +7,44 @@ import 'package:pure_live/domains/live/presentation/tags/tag_management_controll
 import 'package:pure_live/domains/live/presentation/favorite/favorite_controller.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/live/presentation/widgets/platform_dropdown_selector.dart';
+import 'package:pure_live/core/consts/app_consts.dart';
 
-class FavoritePage extends GetView<FavoriteController> {
+@visibleForTesting
+void selectFavoriteEmptyStateDestination(RxInt selectedHomeIndex) {
+  selectedHomeIndex.value = HomeMenu.popular.index;
+}
+
+class FavoritePage extends StatefulWidget {
   const FavoritePage({super.key});
+
+  @override
+  State<FavoritePage> createState() => _FavoritePageState();
+}
+
+class _FavoritePageState extends State<FavoritePage> {
+  final _searchController = TextEditingController();
+  final _searchFocus = FocusNode();
+  bool _showSearch = false;
+
+  FavoriteController get controller => Get.find<FavoriteController>();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  void _openSearch() {
+    setState(() => _showSearch = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocus.requestFocus());
+  }
+
+  void _closeSearch() {
+    _searchController.clear();
+    controller.searchKeyword.value = '';
+    setState(() => _showSearch = false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,8 +59,68 @@ class FavoritePage extends GetView<FavoriteController> {
             appBar: AppBar(
               centerTitle: false,
               automaticallyImplyLeading: Navigator.of(context).canPop(),
-              actions: showAction ? [CommonAppBarActions()] : null,
+              actions: [
+                Obx(() {
+                  final isList = SettingsService.to.app.favoriteRoomViewMode.v == 'list';
+                  return IconButton(
+                    key: const ValueKey('favorite-view-mode-toggle'),
+                    tooltip: isList ? i18n('favorite_view_grid') : i18n('favorite_view_list'),
+                    onPressed: () => SettingsService.to.app.toggleFavoriteRoomViewMode(),
+                    icon: Icon(
+                      isList ? Icons.grid_view_rounded : Icons.view_list_rounded,
+                      size: 22,
+                    ),
+                  );
+                }),
+                IconButton(
+                  key: const ValueKey('favorite-local-search-toggle'),
+                  tooltip: i18n('favorite_search_hint'),
+                  onPressed: () => _showSearch ? _closeSearch() : _openSearch(),
+                  icon: Icon(_showSearch ? Icons.close_rounded : Remix.search_line, size: 22),
+                ),
+                if (showAction && !_showSearch) const CommonAppBarActions(showSearch: false),
+              ],
               title: Text(i18n('favorites_title')),
+              bottom: _showSearch
+                  ? PreferredSize(
+                      preferredSize: const Size.fromHeight(60),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                        child: TextField(
+                          key: const ValueKey('favorite-local-search-field'),
+                          controller: _searchController,
+                          focusNode: _searchFocus,
+                          onChanged: (value) {
+                            controller.searchKeyword.value = value;
+                            setState(() {}); // 刷新清除按钮的显示
+                          },
+                          decoration: InputDecoration(
+                            hintText: i18n('favorite_search_hint'),
+                            prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                            suffixIcon: _searchController.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    key: const ValueKey('favorite-local-search-clear'),
+                                    tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      controller.searchKeyword.value = '';
+                                      _searchFocus.requestFocus();
+                                    },
+                                    icon: const Icon(Icons.close_rounded, size: 18),
+                                  ),
+                            filled: true,
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : null,
             ),
             body: _FavoriteSiteTabs(key: siteKey, controller: controller, availableSitesList: availableSitesList),
           );
@@ -265,13 +360,24 @@ class _FavoriteEmptyState extends StatelessWidget {
       final globalTotal = controller.favoriteCountForSite(Sites.allSite);
 
       if (globalTotal == 0) {
-        return AppStatusView(
-          type: AppStatusType.empty,
-          icon: Remix.heart_3_fill,
-          title: i18n('empty_favorite_online_title'),
-          subtitle: i18n('empty_favorite_online_subtitle'),
-          buttonText: i18n('retry'),
-          onButtonPressed: controller.refreshData,
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppStatusView(
+              type: AppStatusType.empty,
+              icon: Remix.heart_3_fill,
+              title: i18n('empty_favorite_online_title'),
+              subtitle: i18n('empty_favorite_online_subtitle'),
+              buttonText: i18n('retry'),
+              onButtonPressed: controller.refreshData,
+            ),
+            TextButton.icon(
+              key: const ValueKey('favorite-empty-discover'),
+              onPressed: () => selectFavoriteEmptyStateDestination(controller.tabBottomIndex),
+              icon: const Icon(Icons.explore_outlined),
+              label: Text(i18n('favorite_discover_action')),
+            ),
+          ],
         );
       }
 

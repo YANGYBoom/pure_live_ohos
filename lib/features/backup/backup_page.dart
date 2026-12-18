@@ -121,18 +121,12 @@ class _BackupPageState extends State<BackupPage> {
                 onTap: () {
                   if (!auth.isInitSuccess) {
                     if (auth.isConnecting) {
-                      Get.snackbar(
-                        i18n('firebase_init_failed'),
-                        i18n('firebase_connecting_desc'),
-                        snackPosition: SnackPosition.bottom,
-                      );
+                      ToastUtil.show(i18n('firebase_connecting_desc'));
                       return;
                     }
-                    Get.snackbar(
-                      i18n('firebase_init_failed'),
-                      i18n('firebase_init_failed_desc'),
-                      snackPosition: SnackPosition.bottom,
-                    );
+                    // Get.snackbar 贴底会被鸿蒙原生胶囊底栏压住，改用会自动
+                    // 让位的 ToastUtil；失败语气走错误色。
+                    ToastUtil.show(i18n('firebase_init_failed_desc'), tone: ToastTone.error);
                     auth.startAsyncInit();
                     return;
                   }

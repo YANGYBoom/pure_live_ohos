@@ -14,7 +14,7 @@ import hilog from '@ohos.hilog';
  */
 
 const DOMAIN: number = 0x5002;
-const TAG: string = 'PureLiveUrlOpen';
+const TAG: string = 'GlimmerUrlOpen';
 const CHANNEL_NAME: string = 'pure_live/url_open';
 /** 系统浏览器包名：社区链接要的是网页，所以点名浏览器而不是交给 App Linking。 */
 const BROWSER_BUNDLE: string = 'com.huawei.hmos.browser';

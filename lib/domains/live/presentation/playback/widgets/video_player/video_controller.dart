@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:developer';
 
 import 'iptv_programme_policy.dart';
+import 'split_region.dart';
 
 import 'package:flutter/scheduler.dart';
 import 'package:pure_live/core/perf/trace_log.dart';
@@ -19,6 +20,8 @@ import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/domains/iptv/data/local/db_service.dart';
 import 'package:pure_live/domains/live/domain/live_player_facade.dart';
 import 'package:pure_live/core/player/core/portrait_stream_support.dart';
+import 'package:pure_live/core/player/presentation/split_layout_detector.dart';
+import 'package:pure_live/core/player/presentation/split_layout_probe.dart';
 import 'package:pure_live/domains/live/domain/global_player_service.dart';
 import 'package:pure_live/core/player/presentation/fullscreen_window.dart';
 import 'package:pure_live/domains/iptv/data/iptv_settings_controller.dart';
@@ -368,6 +371,78 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
   final int currentQuality;
   final RxBool audioOnlyState;
   bool get isAudioOnly => audioOnlyState.value;
+
+  /// 「只看一个主播」当前保留的画面区域。null 表示整幅画面。
+  ///
+  /// 这不是平台数据，是用户的一眼之选：虎牙多人 PK 是「队长在中间大画面、
+  /// 队员在两侧小画面」，斗鱼是「2/4/8 人六种连麦场景」，布局没有统一规律，
+  /// 也没法从一路混流里反解出分区。所以做成可点选的分区，而不是自动猜。
+  final Rx<SplitRegion?> splitRegion = Rx<SplitRegion?>(null);
+
+  /// 切换保留区域。传 null 恢复整幅画面。
+  void setSplitRegion(SplitRegion? region) {
+    splitRegion.value = (region == null || !region.isValid) ? null : region;
+  }
+
+  /// 进房时从画面上数出来的「有几个主播、各占哪块」。
+  ///
+  /// 平台接口里没有这个信息（虎牙、斗鱼的详情响应连 PK 字段都没有，解码器
+  /// 拿到的也只是服务端拼好的一路混合流），只能看画面本身。识别结果有两个
+  /// 用途：决定「只看一位」按钮是否出现，以及让面板直接列出真实格子，而不是
+  /// 让用户对着九个通用预设去猜自己看到的是哪一块。
+  ///
+  /// 失败或低置信度时保持 null，面板退回通用预设 —— 识别是加速器，不是前提。
+  final Rx<SplitProbeResult> splitProbe = Rx<SplitProbeResult>(const SplitProbeResult.idle());
+
+  /// 画面里识别出的格子。null 表示还没认出来（或确认是单人画面）。
+  ///
+  /// 只取 [SplitLayout.isTrustworthy] 的结果：低置信度的矩形拿去裁剪会切歪，
+  /// 而切歪比不给结果更糟 —— 用户会以为自己点错了。
+  List<SplitCell>? get splitCells {
+    final result = splitProbe.value;
+    if (!result.isSplit) return null;
+    final layout = result.layout;
+    if (layout == null || !layout.isTrustworthy) return null;
+    return layout.cells;
+  }
+
+  /// 是否确认是多主播画面。这是「按 PK 房处理」的唯一依据。
+  bool get hasDetectedSplit => splitProbe.value.isSplit;
+
+  Future<void> _runSplitProbe() async {
+    if (_status == PlayerStatus.disposed || splitProbe.value.status != SplitProbeStatus.idle) return;
+    if (_splitProbeRunning) return;
+    _splitProbeRunning = true;
+    SplitProbeResult result;
+    try {
+      result = await SplitLayoutProbe(
+        capture: () async {
+          final PlayerHandle? handle = _playerManager.handle;
+          if (handle == null || handle.disposed) return null;
+          return handle.captureScreenshot(options: kSplitProbeCaptureOptions);
+        },
+      ).run();
+    } on Object catch (error) {
+      // 取帧链路跨平台差异很大（引擎帧、表面帧、纹理渲染三条路），任何一条
+      // 抛出来都不能让进房流程带上未捕获异常。失败就是「没认出来」。
+      result = SplitProbeResult.failed('probe: ${error.runtimeType}');
+    } finally {
+      _splitProbeRunning = false;
+    }
+    if (_status == PlayerStatus.disposed) return;
+    splitProbe.value = result;
+    // 识别出多人画面时顺手记下主格（面积最大的那格）。虎牙队长居中、斗鱼
+    // 多人连麦都一样：最大格就是主位。这里只影响面板的默认高亮，不主动裁剪。
+    final layout = result.layout;
+    if (result.isSplit && layout != null && layout.isTrustworthy) {
+      _detectedPrimaryCell.value = layout.largest;
+    }
+  }
+
+  /// 识别出的主格（画面里最大的那一格），给面板做默认高亮用。
+  final Rx<SplitCell?> _detectedPrimaryCell = Rx<SplitCell?>(null);
+  SplitCell? get detectedPrimaryCell => _detectedPrimaryCell.value;
+  bool _splitProbeRunning = false;
   bool get hasPlaybackError => _playerManager.hasError.value;
   final AudioOnlyCallback? onAudioOnlyChanged;
   final bool reuseCurrentSession;
@@ -747,6 +822,9 @@ class VideoController with ChangeNotifier implements DanmakuSettingsSource, Play
         if (_isDisposed) return;
         if (playing) {
           _setStatus(PlayerStatus.playing);
+          // 首帧到了才有画面可分析。这里不阻塞播放路径：探测自己跑，
+          // 结果回来前按钮不出现、面板退回预设，用户完全感知不到等待。
+          unawaited(_runSplitProbe());
         } else if (_playerManager.hasError.value) {
           _setStatus(PlayerStatus.error);
         }

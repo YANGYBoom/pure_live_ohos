@@ -13,7 +13,7 @@ import hilog from '@ohos.hilog';
  */
 
 const DOMAIN: number = 0x5005;
-const TAG: string = 'PureLiveFileImport';
+const TAG: string = 'GlimmerFileImport';
 const CHANNEL_NAME: string = 'pure_live/file_import';
 
 interface PickTextRequest {

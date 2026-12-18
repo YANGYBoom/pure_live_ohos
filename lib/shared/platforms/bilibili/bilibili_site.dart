@@ -868,7 +868,33 @@ class BiliBiliSite
       danmakuData: danmakuData,
       restriction: _paidRestriction(roomInfo['room_info']?['special_type'], live: live),
       startedAt: live ? _unixTime(roomInfo['room_info']?['live_start_time']) : null,
+      isPk: _pkState(roomInfo['room_info']),
     );
+  }
+
+  /// B 站 `room_info` 里的 PK 状态。
+  ///
+  /// `pk_status` / `pk_id` 是这一版接口里唯一明确表达「正在 PK」的字段
+  /// （虎牙、斗鱼根本不下发，见 [LiveRoom.isPk] 的说明）。官方 API 文档只写了
+  /// 「pk状态」，没有给取值表，所以判断规则用「非 0 即表示有 PK 在进行」：
+  /// 正常的单播房间这两个值恒为 0，实测了 12 个在线房间全部为 0，一旦开打
+  /// 平台会把 id 写进来。
+  ///
+  /// 返回 null（而不是 false）表示这个响应根本没提这件事，让上层保留旧值，
+  /// 避免一次字段缺失就把标签摘掉。
+  @visibleForTesting
+  static bool? pkStateForTest(Object? roomInfo) => _pkState(roomInfo);
+
+  static bool? _pkState(Object? roomInfo) {
+    if (roomInfo is! Map) return null;
+    final raw = roomInfo['pk_status'];
+    final id = roomInfo['pk_id'];
+    if (raw == null && id == null) return null;
+    final status = raw is num ? raw.toInt() : int.tryParse(raw?.toString().trim() ?? '');
+    final pkId = id is num ? id.toInt() : int.tryParse(id?.toString().trim() ?? '');
+    // 两个都拿不到数字时不猜，交给上层沿用旧值。
+    if (status == null && pkId == null) return null;
+    return (status ?? 0) != 0 || (pkId ?? 0) != 0;
   }
 
   static DateTime? _unixTime(Object? value) {

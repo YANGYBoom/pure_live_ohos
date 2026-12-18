@@ -21,6 +21,7 @@ const Key _danmakuKey = Key('probe-danmaku');
 
 const double _resolutionHeight = 48;
 
+
 Widget _probe(Key key) => SizedBox.expand(
   key: key,
   child: const ColoredBox(color: Color(0xFF102030)),
@@ -41,7 +42,6 @@ Widget _layout({
   required bool isPortraitSource,
   required double sourceAspectRatio,
   PortraitLayoutMode mode = PortraitLayoutMode.balanced,
-  bool adaptivePortraitHeight = true,
   bool splitBySourceOrientation = false,
   double landscapeDanmakuHeight = LivePlayNormalLayout.defaultLandscapeDanmakuHeight,
   // 生产代码里 expandToParent 由 `!narrowWindow` 决定，宽窗口的两种拓扑都自己
@@ -55,11 +55,10 @@ Widget _layout({
           final wide = MediaQuery.sizeOf(context).width > livePlayPortraitStackMaxWidth;
           return LivePlayNormalLayout(
             video: _videoProbe(expand: expandVideo ?? wide),
-            resolution: const SizedBox(height: _resolutionHeight),
+            resolution: const SizedBox(height: _resolutionHeight, key: ValueKey('probe-controls')),
             danmaku: _probe(_danmakuKey),
             isPortraitSource: isPortraitSource,
             sourceAspectRatio: sourceAspectRatio,
-            adaptivePortraitHeight: adaptivePortraitHeight,
             portraitLayoutMode: mode,
             splitBySourceOrientation: splitBySourceOrientation,
             landscapeDanmakuHeight: landscapeDanmakuHeight,
@@ -79,19 +78,24 @@ void _useViewport(WidgetTester tester, Size size) {
 
 void main() {
   group('PlaybackControlsLayout', () {
-    test('phones and large text stack audience above selectors', () {
-      expect(shouldStackPlaybackControls(width: 393, textScale: 1), isTrue);
+    test('meta row keeps one line until the width or the text forces a stack', () {
+      // 393dp 手机、常字号：一行放得下热度 + 两个 chip，不再拆成两行。
+      expect(shouldStackPlaybackControls(width: 393, textScale: 1), isFalse);
       expect(shouldStackPlaybackControls(width: 600, textScale: 2), isTrue);
       expect(shouldStackPlaybackControls(width: 600, textScale: 1), isFalse);
       expect(shouldStackPlaybackControls(width: 800, textScale: 1), isFalse);
-      expect(playbackControlsRowHeight(contentHeight: 20, stacked: true, showAudience: true), 88);
-      expect(playbackControlsRowHeight(contentHeight: 40, stacked: true, showAudience: true), 96);
-      expect(playbackControlsRowHeight(contentHeight: 80, stacked: true, showAudience: true), 168);
-      expect(playbackControlsRowHeight(contentHeight: 80, stacked: false, showAudience: true), 56);
-      expect(playbackControlsRowHeight(contentHeight: 80, stacked: true, showAudience: false), 56);
+      // 320dp 窄窗口放不下一行，退回「热度在上、chip 在下」。
+      expect(shouldStackPlaybackControls(width: 320, textScale: 1), isTrue);
+      expect(playbackControlsRowHeight(contentHeight: 20, stacked: true, showAudience: true), 70);
+      expect(playbackControlsRowHeight(contentHeight: 40, stacked: true, showAudience: true), 98);
+      expect(playbackControlsRowHeight(contentHeight: 80, stacked: true, showAudience: true), 178);
+      expect(playbackControlsRowHeight(contentHeight: 80, stacked: false, showAudience: true), 96);
+      expect(playbackControlsRowHeight(contentHeight: 80, stacked: true, showAudience: false), 96);
+      // 2 倍字体下 chip 自身更高，行高随之增长，避免底部被标签栏遮住。
+      expect(playbackControlsRowHeight(contentHeight: 40, stacked: true, showAudience: true, textScale: 2), 98);
     });
 
-    testWidgets('phone-width control row gives quality and line equal usable width', (tester) async {
+    testWidgets('phone-width meta row fits quality and line on one line', (tester) async {
       _useViewport(tester, const Size(393, 800));
       await tester.pumpWidget(
         MaterialApp(
@@ -99,15 +103,15 @@ void main() {
             body: Center(
               child: SizedBox(
                 width: 393,
-                height: 116,
+                height: 48,
                 child: PlaybackControlsLayout(
                   audience: const Text('热度 183.1万'),
                   quality: const Text('超清 ↓'),
                   line: const Text('线路1 ↓'),
                   showAudience: true,
-                  stacked: true,
-                  audienceHeight: 32,
-                  selectorHeight: 56,
+                  stacked: false,
+                  audienceHeight: 20,
+                  selectorHeight: 48,
                 ),
               ),
             ),
@@ -119,9 +123,197 @@ void main() {
       final quality = tester.getRect(find.text('超清 ↓'));
       final line = tester.getRect(find.text('线路1 ↓'));
       final audience = tester.getRect(find.text('热度 183.1万'));
-      expect(audience.top, lessThan(quality.top));
+      // 同一行：三者中心线一致，热度和它右侧的分隔线排在 chip 之前。
+      expect(audience.center.dy, closeTo(quality.center.dy, 1));
+      expect(quality.center.dy, closeTo(line.center.dy, 1));
       expect(quality.left, lessThan(line.left));
-      expect(line.left - quality.left, lessThan(220));
+      // chip 之间只留 8dp，不再各自撑满半行。
+      expect(line.left - quality.right, closeTo(8, 1.5));
+    });
+
+    testWidgets('热度保持完整，不被中段的弹性空白挤成省略号', (tester) async {
+      // 实测出来的真实缺陷：`Flexible` 和 `Spacer` 都是 flex 1 时平分剩余宽度，
+      // 热度只拿到一半 —— 真机上显示成「热度 599....」，数字被吃掉，而中间
+      // 还空着几十 dp。这条用例盯住它。
+      _useViewport(tester, const Size(393, 800));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 393,
+                height: 48,
+                child: PlaybackControlsLayout(
+                  audience: const Text('热度 599.3万'),
+                  quality: const Text('蓝光4M'),
+                  line: const Text('线路1'),
+                  showAudience: true,
+                  stacked: false,
+                  audienceHeight: 20,
+                  selectorHeight: 48,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      // 文字被画家完整排出来时，Text 的 rect 就是它的自然宽度；被省略号截断时
+      // 宽度会缩到 flex 给的那一份。两者差得很大，可以直接量。
+      final audience = tester.getRect(find.text('热度 599.3万'));
+      final quality = tester.getRect(find.text('蓝光4M'));
+      expect(
+        audience.width,
+        greaterThan(80),
+        reason: '热度文字被压窄就是被省略号截断的信号（实测截断时约 70dp 以内）',
+      );
+      expect(
+        quality.left - audience.right,
+        greaterThan(20),
+        reason: '热度完整之后，中间仍应留出可观的弹性空白',
+      );
+      expect(quality.left, greaterThan(150), reason: 'chips 依然靠右');
+    });
+
+    testWidgets('网页播放：清晰度/线路缺省，分屏 chip 顶到最右', (tester) async {
+      _useViewport(tester, const Size(393, 800));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 393,
+                height: 48,
+                child: PlaybackControlsLayout(
+                  audience: const Text('热度 183.1万'),
+                  // 网页播放没有原生流，这两个位置整个不参与布局。
+                  split: const Text('PK 分屏'),
+                  showAudience: true,
+                  stacked: false,
+                  audienceHeight: 20,
+                  selectorHeight: 48,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      final audience = tester.getRect(find.text('热度 183.1万'));
+      final split = tester.getRect(find.text('PK 分屏'));
+      // 新版式：热度贴左，chips 贴右，中间是一段弹性空白，没有分隔线。
+      // 注意量的是**文字**的 rect，不是 chip 容器的边缘 —— 容器自带内边距，
+      // 拿它去和父级边界比会差出十几 dp，断言就变成在测 padding 而不是对齐。
+      expect(audience.left, closeTo(0, 1.5), reason: '热度必须左对齐');
+      expect(split.right, greaterThan(330), reason: '分屏 chip 的文字必须落在行的右半侧');
+      expect(split.left - audience.right, greaterThan(40), reason: '中间应留出弹性空白，而不是把三者挤在左边');
+      expect(audience.center.dy, closeTo(split.center.dy, 1));
+    });
+
+    testWidgets('热度与清晰度之间不再有竖线分隔', (tester) async {
+      _useViewport(tester, const Size(393, 800));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 393,
+                height: 48,
+                child: PlaybackControlsLayout(
+                  audience: const Text('热度 183.1万'),
+                  quality: const Text('蓝光4M'),
+                  line: const Text('线路1'),
+                  showAudience: true,
+                  stacked: false,
+                  audienceHeight: 20,
+                  selectorHeight: 48,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      // 用户明确要求「热度与清晰度之间的分割线去掉」。用「两段之间是否存在
+      // 一条又窄又高的容器」来断言，比找类名更稳 —— 以后哪怕换成 Container
+      // 手写，只要尺寸像分隔线就会被抓住。
+      final Iterable<Rect> tallNarrow = tester
+          .widgetList<Widget>(find.byType(Container))
+          .map((w) => find.byWidget(w))
+          .map((finder) => tester.getRect(finder))
+          .where((r) => r.width <= 2 && r.height >= 8 && r.height <= 24);
+      expect(tallNarrow, isEmpty, reason: '热度和清晰度之间不该再有竖线');
+    });
+
+    testWidgets('热度缺失时不占位：清晰度/线路直接靠右', (tester) async {
+      _useViewport(tester, const Size(393, 800));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 393,
+                height: 48,
+                child: PlaybackControlsLayout(
+                  // 热度没有值 → AudienceInfo 返回零尺寸，这里用同尺寸占位模拟。
+                  audience: const SizedBox.shrink(),
+                  quality: const Text('蓝光4M'),
+                  line: const Text('线路1'),
+                  showAudience: false,
+                  stacked: false,
+                  audienceHeight: 20,
+                  selectorHeight: 48,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      final quality = tester.getRect(find.text('蓝光4M'));
+      final line = tester.getRect(find.text('线路1'));
+      expect(quality.left, greaterThan(150), reason: '没有热度时，chips 仍应整体靠右而不是贴左');
+      expect(line.left, greaterThan(quality.left), reason: '线路排在清晰度右边');
+      expect(line.right, greaterThan(300), reason: '最后一个 chip 落在行的右半侧');
+    });
+
+    testWidgets('网页播放：没有任何 chip 时不画分隔线', (tester) async {
+      _useViewport(tester, const Size(393, 800));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 393,
+                height: 48,
+                child: PlaybackControlsLayout(
+                  audience: const Text('热度 183.1万'),
+                  showAudience: true,
+                  stacked: false,
+                  audienceHeight: 20,
+                  selectorHeight: 48,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      // 没有任何 chip 时，行里只剩热度，右边界不该有任何东西吊在行尾 ——
+      // 早先版本的「分隔线」在没有下文时会变成一根孤立的竖线。
+      final audience = tester.getRect(find.text('热度 183.1万'));
+      final Iterable<Rect> tallNarrow = tester
+          .widgetList<Widget>(find.byType(Container))
+          .map((w) => find.byWidget(w))
+          .map((finder) => tester.getRect(finder))
+          .where((r) => r.width <= 2 && r.height >= 8 && r.height <= 24);
+      expect(tallNarrow, isEmpty, reason: '没有 chip 时行里不该有任何竖线');
+      expect(audience.left, closeTo(0, 1.5), reason: '热度仍然贴左');
     });
   });
 
@@ -284,74 +476,63 @@ void main() {
     });
   });
 
-  group('LivePlayNormalLayout · 均衡模式（需求 B）', () {
-    testWidgets('T2/T3 弹幕区高度变化时视频区用剩余空间重算', (tester) async {
+  group('LivePlayNormalLayout · 竖屏堆叠（需求 B）', () {
+    testWidgets('T2 竖屏源不再出现可拖拽的弹幕面板，页面只有一条竖向堆叠', (tester) async {
       const size = Size(360, 700);
       _useViewport(tester, size);
-      await tester.pumpWidget(_layout(isPortraitSource: true, sourceAspectRatio: 9 / 16, expandVideo: true));
+      await tester.pumpWidget(_layout(isPortraitSource: true, sourceAspectRatio: 9 / 16));
       expect(tester.takeException(), isNull);
 
-      final range = portraitPanelRange(size.height, PortraitLayoutMode.balanced);
+      // 花椒这类竖屏原生源以前会在视频下方长出一条三档可拖拽的 sheet。
+      // 现在它必须完全不存在：没有面板、没有拖拽手柄、也没有「拖到底进全屏」。
+      expect(find.byKey(const ValueKey('live-play-portrait-sheet')), findsNothing);
+      expect(find.byKey(const ValueKey('live-play-portrait-sheet-handle')), findsNothing);
+      expect(find.byKey(const ValueKey('portrait-fullscreen-enter-hint')), findsNothing);
 
-      double sheetHeight() => tester.getSize(find.byKey(const ValueKey('live-play-portrait-sheet'))).height;
-      double videoHeight() => tester.getSize(find.byKey(_videoKey)).height;
-
-      // 初始：视频区 + 弹幕面板正好占满页面，二者不重叠。
-      expect(sheetHeight(), closeTo(range.initial, 0.01));
-      expect(videoHeight(), closeTo(size.height - range.initial, 0.01));
-
-      // T2 弹幕区调大：视频区相应收缩。
-      await tester.drag(find.byKey(const ValueKey('live-play-portrait-sheet-handle')), const Offset(0, -120));
-      await tester.pumpAndSettle();
-      final grownSheet = sheetHeight();
-      final shrunkVideo = videoHeight();
-      expect(grownSheet, greaterThan(range.initial));
-      expect(shrunkVideo, lessThan(size.height - range.initial));
-      expect(shrunkVideo + grownSheet, closeTo(size.height, 0.01));
-
-      // T3 弹幕区调小：视频区相应扩大，且连续调整不回弹到旧尺寸。
-      await tester.drag(find.byKey(const ValueKey('live-play-portrait-sheet-handle')), const Offset(0, 120));
-      await tester.pumpAndSettle();
-      final shrunkSheet = sheetHeight();
-      final grownVideo = videoHeight();
-      expect(shrunkSheet, lessThan(grownSheet));
-      expect(grownVideo, greaterThan(shrunkVideo));
-      expect(grownVideo + shrunkSheet, closeTo(size.height, 0.01));
-      expect(tester.takeException(), isNull);
+      // 页面结构是视频区 → 控制行 → 弹幕列表，三段互不重叠。
+      final videoRect = tester.getRect(find.byKey(_videoKey));
+      final controlsRect = tester.getRect(find.byKey(const ValueKey('probe-controls')));
+      final danmakuRect = tester.getRect(find.byKey(_danmakuKey));
+      expect(controlsRect.top, greaterThanOrEqualTo(videoRect.bottom - 0.01));
+      expect(danmakuRect.top, greaterThanOrEqualTo(controlsRect.bottom - 0.01));
+      expect(danmakuRect.height, greaterThan(0));
     });
 
-    testWidgets('T2 弹幕面板不会覆盖视频区', (tester) async {
+    testWidgets('T3 竖屏源视频区不覆盖弹幕列表，且列表拿到保底高度', (tester) async {
       const size = Size(360, 700);
       _useViewport(tester, size);
-      await tester.pumpWidget(_layout(isPortraitSource: true, sourceAspectRatio: 9 / 16, expandVideo: true));
-      await tester.drag(find.byKey(const ValueKey('live-play-portrait-sheet-handle')), const Offset(0, -160));
-      await tester.pumpAndSettle();
+      await tester.pumpWidget(_layout(isPortraitSource: true, sourceAspectRatio: 9 / 16));
 
       final videoRect = tester.getRect(find.byKey(_videoKey));
-      final sheetRect = tester.getRect(find.byKey(const ValueKey('live-play-portrait-sheet')));
-      expect(videoRect.bottom, lessThanOrEqualTo(sheetRect.top + 0.01));
+      final danmakuRect = tester.getRect(find.byKey(_danmakuKey));
+      expect(videoRect.bottom, lessThanOrEqualTo(danmakuRect.top + 0.01));
       expect(videoRect.height, greaterThan(0));
+      // 弹幕列表不会被一个过高的竖屏画面挤没。
+      expect(danmakuRect.height, greaterThanOrEqualTo(100));
     });
 
-    testWidgets('T9 沉浸模式仍使用自适应面板的初始收起高度', (tester) async {
+    testWidgets('T9 沉浸模式给画面更多空间，但列表仍在页面内', (tester) async {
       const size = Size(360, 700);
       _useViewport(tester, size);
+      double videoHeightFor(PortraitLayoutMode mode) =>
+          resolvePortraitStackVideoHeight(
+            availableWidth: size.width,
+            availableHeight: size.height,
+            sourceAspectRatio: 9 / 16,
+            mode: mode,
+          );
+      expect(videoHeightFor(PortraitLayoutMode.immersive), greaterThan(videoHeightFor(PortraitLayoutMode.balanced)));
+
       await tester.pumpWidget(
-        _layout(
-          isPortraitSource: true,
-          sourceAspectRatio: 9 / 16,
-          mode: PortraitLayoutMode.immersive,
-          expandVideo: true,
-        ),
+        _layout(isPortraitSource: true, sourceAspectRatio: 9 / 16, mode: PortraitLayoutMode.immersive),
       );
-      final range = portraitPanelRange(size.height, PortraitLayoutMode.immersive);
-      expect(
-        tester.getSize(find.byKey(const ValueKey('live-play-portrait-sheet'))).height,
-        closeTo(range.minimum, 0.01),
-      );
-      expect(tester.getSize(find.byKey(_videoKey)).height, closeTo(size.height - range.minimum, 0.01));
+      expect(tester.takeException(), isNull);
+      final danmakuRect = tester.getRect(find.byKey(_danmakuKey));
+      expect(danmakuRect.height, greaterThan(0));
+      expect(danmakuRect.bottom, lessThanOrEqualTo(size.height + 0.01));
     });
   });
+
 
   group('LivePlayNormalLayout · 分屏拓扑（需求 C）', () {
     testWidgets('T4 展开 + 竖屏源：保持左右分屏，画面按竖屏比例撑满高度', (tester) async {

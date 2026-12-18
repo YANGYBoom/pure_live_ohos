@@ -1,6 +1,5 @@
 import 'package:remixicon/remixicon.dart';
 import 'package:pure_live/core/index.dart';
-import 'package:pure_live/app/router/navigation_observer.dart';
 import 'package:pure_live/core/consts/app_consts.dart';
 import 'package:pure_live/core/platform/glass_nav_bar.dart';
 import 'package:pure_live/core/player/presentation/popup_route_tracker.dart';
@@ -44,7 +43,7 @@ class _HomeMobileViewState extends State<HomeMobileView> {
       GlassNavBar.onSelected = _onNativeSelected;
       // 原生侧的栏目清单是上一条 payload 的去重缓存，壳重建后必须重推。
       GlassNavBar.resetCache();
-      LiveRouteObserver.homeCovered.addListener(_syncVisibility);
+      HomeRouteCoverage.covered.addListener(_syncVisibility);
       _popupWorker = ever(PopupRouteTracker.openPopups, (_) => _syncVisibility());
       _browserWorker = ever(BrowserController.isShowingWebsite, (_) => _syncVisibility());
       WidgetsBinding.instance.addPostFrameCallback((_) => _syncVisibility());
@@ -54,7 +53,7 @@ class _HomeMobileViewState extends State<HomeMobileView> {
   @override
   void dispose() {
     if (GlassNavBar.isSupported) {
-      LiveRouteObserver.homeCovered.removeListener(_syncVisibility);
+      HomeRouteCoverage.covered.removeListener(_syncVisibility);
       _popupWorker?.dispose();
       _browserWorker?.dispose();
       GlassNavBar.onSelected = null;
@@ -69,7 +68,7 @@ class _HomeMobileViewState extends State<HomeMobileView> {
     // Dialog/BottomSheet overlays. Hide it for every popup route, then restore
     // it when the final nested popup closes.
     final bool visible = shouldShowHomeGlassNavBar(
-      homeCovered: LiveRouteObserver.homeCovered.value,
+      homeCovered: HomeRouteCoverage.covered.value,
       openPopupCount: PopupRouteTracker.openPopups.value,
       browserShowingWebsite: BrowserController.isShowingWebsite.value,
     );

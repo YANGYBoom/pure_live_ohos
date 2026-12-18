@@ -1,7 +1,7 @@
 import 'package:pure_live/app/router/page_bindings.dart';
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/features/home/home_page.dart';
-import 'package:pure_live/domains/account/presentation/auth/mine_page.dart';
+import 'package:pure_live/domains/account/presentation/auth/cloud_profile_page.dart';
 import 'package:pure_live/domains/iptv/presentation/iptv_page.dart';
 import 'package:pure_live/features/about/about_page.dart';
 import 'package:pure_live/domains/live/presentation/areas/areas_page.dart';
@@ -11,7 +11,7 @@ import 'package:pure_live/features/backup/backup_page.dart';
 import 'package:pure_live/features/version/version_page.dart';
 import 'package:pure_live/features/web_dav/web_dav_page.dart';
 import 'package:pure_live/features/toolbox/toolbox_page.dart';
-import 'package:pure_live/features/source_check/source_check_page.dart';
+import 'package:pure_live/domains/live/presentation/source_check/source_check_page.dart';
 import 'package:pure_live/domains/account/presentation/account/account_page.dart';
 import 'package:pure_live/domains/live/presentation/popular/popular_page.dart';
 import 'package:pure_live/domains/live/presentation/history/history_page.dart';
@@ -57,7 +57,7 @@ class AppPages {
   static final routes = [
     GetPage(name: RoutePath.kInitial, page: HomePage.new, participatesInRootNavigator: true, preventDuplicates: true),
     GetPage(name: RoutePath.kSignIn, page: _smoothPage(SignInPage.new)),
-    GetPage(name: RoutePath.kMine, page: _smoothPage(MinePage.new)),
+    GetPage(name: RoutePath.kMine, page: _smoothPage(CloudProfilePage.new)),
     GetPage(name: RoutePath.kUserManage, page: _smoothPage(UserManager.new)),
     GetPage(name: RoutePath.kFavorite, page: _smoothPage(FavoritePage.new)),
     GetPage(name: RoutePath.kPopular, page: _smoothPage(PopularPage.new)),
@@ -177,7 +177,7 @@ class AppPages {
 
     GetPage(name: RoutePath.kWebDavPage, page: _smoothPage(WebDavPage.new), bindings: [WebDavBinding()]),
 
-    // 启动页已移除：原生启动层（ArkTS LaunchOverlay：app 图标 + 「Pure Live」）
+    // 启动页已移除：原生启动层（ArkTS LaunchOverlay：app 图标 + 「流光」）
     // 在 Index 页盖住 Flutter 出首帧前的白底，首帧回调后再淡出。
     // 因此冷启动直接进 Home，不再有 Flutter 画的「欢迎使用」动画。
     // VersionPage

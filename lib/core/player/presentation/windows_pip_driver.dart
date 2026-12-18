@@ -29,7 +29,7 @@ PipConfig pipConfigFromSettings() {
     minHeight: settings.windowsPipMinHeight.value,
     skipTaskbar: false,
     lockAspectRatio: !settings.windowsPipFreeAspect.value,
-    title: 'Pure Live',
+    title: '流光',
   );
 }
 

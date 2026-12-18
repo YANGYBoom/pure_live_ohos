@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/core/config/migrations/backup_migration_util.dart';
 import 'package:pure_live/core/storage/hive_pref_util.dart';
+import 'package:pure_live/plugins/angel/site/xiaoxinxin_room_identity.dart';
 import 'package:synchronized/synchronized.dart';
 
 const int defaultHistoryLimit = 50;
@@ -70,6 +72,13 @@ class HistoryController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    // 小心心旧房间号里编着场次 id，换一场就在历史里多出一条同名主播记录。
+    // 收敛成主播级身份，顺带把同一主播的重复条目并成一条。
+    final migrated = migrateXiaoxinxinRoomIdentities(historyRooms.v);
+    if (migrated.changed) {
+      historyRooms.v = List<LiveRoom>.from(migrated.rooms);
+      unawaited(_writeRooms(historyRooms.v));
+    }
     setHistoryLimit(historyLimit.v);
   }
 

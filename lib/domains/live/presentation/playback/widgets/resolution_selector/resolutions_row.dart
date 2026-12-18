@@ -1,23 +1,28 @@
 import 'audience_info.dart';
 import 'line_selector.dart';
 import 'resolution_selector.dart';
+import 'split_selector.dart';
+import 'playback_choice_button.dart';
 
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/domains/live/presentation/playback/controllers/live_play_controller.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
 
+/// Whether the meta row has to give up its single line.
+///
+/// At the default text size the metric and both chips measure roughly 285dp
+/// including their gaps, so the row keeps one line from about 340dp of width
+/// and up. Narrower rows, and anything past 1.5x text, move the metric above
+/// the chips instead of clipping every label.
 @visibleForTesting
-bool shouldStackPlaybackControls({
-  required double width,
-  required double textScale,
-}) {
-  return width < 480 || textScale >= 1.5;
+bool shouldStackPlaybackControls({required double width, required double textScale}) {
+  return width < 340 || textScale >= 1.5;
 }
 
 @visibleForTesting
 double playbackControlTextHeight(BuildContext context) {
   final bodyText = TextPainter(
-    text: TextSpan(text: 'Ag', style: Theme.of(context).textTheme.bodySmall),
+    text: TextSpan(text: 'Ag', style: Theme.of(context).textTheme.labelMedium),
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
     maxLines: 1,
@@ -32,102 +37,175 @@ double playbackControlsRowHeight({
   required double contentHeight,
   required bool stacked,
   required bool showAudience,
+  double textScale = 1,
 }) {
-  if (!stacked || !showAudience) return 56;
-  final audienceHeight = contentHeight < 32 ? 32.0 : contentHeight;
-  final selectorHeight = contentHeight < kMinInteractiveDimension
-      ? kMinInteractiveDimension
-      : contentHeight;
-  // Add four logical pixels between the two rows and four pixels of vertical
-  // container padding.
-  return audienceHeight + selectorHeight + 8;
+  // The painted chip is shorter than the slot it sits in. The slot keeps the
+  // platform's minimum target and still grows past it once grown text needs
+  // more room than that; 16dp is the chip's vertical breathing space.
+  final chipSlot = contentHeight + 16;
+  final selectorHeight = chipSlot < PlaybackChoiceButton.touchHeight ? PlaybackChoiceButton.touchHeight : chipSlot;
+  if (!stacked || !showAudience) return selectorHeight;
+  final audienceHeight = contentHeight < 20 ? 20.0 : contentHeight;
+  return audienceHeight + 2 + selectorHeight;
 }
 
-double playbackControlsReserveForWidth(
-  BuildContext context,
-  double width, {
-  required bool showAudience,
-}) {
+double playbackControlsReserveForWidth(BuildContext context, double width, {required bool showAudience}) {
   final textScaler = MediaQuery.textScalerOf(context);
   final contentHeight = playbackControlTextHeight(context);
   final textScale = textScaler.scale(14) / 14;
-  final stacked =
-      showAudience &&
-      shouldStackPlaybackControls(width: width, textScale: textScale);
+  final stacked = showAudience && shouldStackPlaybackControls(width: width, textScale: textScale);
   return playbackControlsRowHeight(
     contentHeight: contentHeight,
     stacked: stacked,
     showAudience: showAudience,
+    textScale: textScale,
   );
 }
 
-/// Lays out the audience count separately on phone-width player controls so
-/// quality and line labels keep enough width for their text and dropdown icon.
+/// One meta line: audience metric on the left, quality and line chips after it.
+///
+/// This used to be a rounded grey card holding a metric row above a row of two
+/// card-white buttons. Three surfaces with radii within 2dp of each other is
+/// what made the block read as detached from the page, so the card is gone: the
+/// metric and both chips now sit directly on the page surface as one line,
+/// aligned to the same 16dp inset as the room info above and the tabs below.
 class PlaybackControlsLayout extends StatelessWidget {
   const PlaybackControlsLayout({
     super.key,
     required this.audience,
-    required this.quality,
-    required this.line,
     required this.showAudience,
     required this.stacked,
     required this.audienceHeight,
     required this.selectorHeight,
+    this.quality,
+    this.line,
+    this.split,
   });
 
   final Widget audience;
-  final Widget quality;
-  final Widget line;
+
+  /// 清晰度。为空表示这个平台没有原生流（网页内嵌播放），这一格整个不参与
+  /// 布局 —— 用零宽的占位符代替会把两侧的 8dp 间隔一起留在行里。
+  final Widget? quality;
+
+  /// 线路。同上。
+  final Widget? line;
+
+  /// PK 分屏入口。和清晰度/线路并排，但只在页面确认有分屏时才占位；没有分屏
+  /// 时它自己收成零宽，这一行不会留下一个空洞。
+  final Widget? split;
   final bool showAudience;
   final bool stacked;
   final double audienceHeight;
   final double selectorHeight;
 
+  /// 只有实际存在的 chip 才进列表，间隔由 [_withGaps] 补在相邻两个之间。
+  ///
+  /// 这解决了三种排布：普通房间里分屏为空 → 行里只剩清晰度/线路，没有遗留
+  /// 空洞；网页播放里清晰度/线路为空 → 分屏排第一个，左侧不带间隔，能和上面
+  /// 的信息块对齐在同一根 16dp 内缩线上；PK 进行中两者都在 → 之间正好 8dp。
+  List<Widget> _chips({
+    required double budget,
+    required double qualityShare,
+    required double lineShare,
+    required double splitShare,
+  }) {
+    return <Widget>[
+      if (quality != null)
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: budget * qualityShare),
+          child: quality!,
+        ),
+      if (line != null)
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: budget * lineShare),
+          child: line!,
+        ),
+      if (split != null)
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: budget * splitShare),
+          child: split!,
+        ),
+    ];
+  }
+
+  static List<Widget> _withGaps(List<Widget> chips) {
+    final List<Widget> spaced = <Widget>[];
+    for (var i = 0; i < chips.length; i++) {
+      if (i > 0) spaced.add(const SizedBox(width: 8));
+      spaced.add(chips[i]);
+    }
+    return spaced;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (stacked) {
-      return Column(
-        children: [
-          if (showAudience)
-            SizedBox(
-              height: audienceHeight,
-              width: double.infinity,
-              child: Align(alignment: Alignment.centerLeft, child: audience),
-            ),
-          if (showAudience) const SizedBox(height: 4),
-          SizedBox(
-            height: selectorHeight,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Align(alignment: Alignment.center, child: quality),
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          // Same natural-width rule as the single line: each chip caps itself
+          // instead of all of them splitting the row evenly.
+          final chips = _chips(
+            budget: constraints.maxWidth.isFinite ? constraints.maxWidth : 0.0,
+            qualityShare: 0.55,
+            lineShare: 0.40,
+            splitShare: 0.40,
+          );
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (showAudience)
+                SizedBox(
+                  height: audienceHeight,
+                  child: Align(alignment: Alignment.centerLeft, child: audience),
                 ),
-                Expanded(
-                  child: Align(alignment: Alignment.center, child: line),
-                ),
-              ],
-            ),
-          ),
-        ],
+              if (showAudience) const SizedBox(height: 2),
+              SizedBox(
+                height: selectorHeight,
+                child: Row(children: _withGaps(chips)),
+              ),
+            ],
+          );
+        },
       );
     }
 
-    return Row(
-      children: [
-        if (showAudience)
-          Expanded(
-            flex: 3,
-            child: Align(alignment: Alignment.centerLeft, child: audience),
-          ),
-        Expanded(
-          flex: 2,
-          child: Align(alignment: Alignment.centerRight, child: quality),
-        ),
-        Expanded(
-          flex: 2,
-          child: Align(alignment: Alignment.centerRight, child: line),
-        ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The chips cap themselves instead of sharing flex evenly. Sharing it
+        // was what squeezed both labels into equal halves; capping keeps each
+        // at its natural width and lets only an unusually long label ellipsize.
+        final chips = _chips(
+          budget: constraints.maxWidth.isFinite ? constraints.maxWidth : 0.0,
+          qualityShare: 0.40,
+          lineShare: 0.28,
+          splitShare: 0.32,
+        );
+        return Row(
+          // 排版意图一句话：热度贴左、chips 整组贴右、中间吃掉剩余。
+          //
+          // 不用 Spacer，也不用 flex 比例。三个理由，都是实测踩出来的：
+          // - `Flexible` + `Spacer`（都是 flex 1）会**平分**剩余宽度，热度只
+          //   拿到一半，真机上显示成「热度 599....」，数字被省略号吃掉；
+          // - 把热度 flex 调到 10000 反向错得更狠：热度吃掉几乎全部空间，把
+          //   chips 顶到行中间（实测 `quality.left - audience.right ≈ 0.03`）；
+          // - 单靠 `spaceBetween` 也不行：它会把**每一个**孩子都散开，两个
+          //   chip 之间的间隔从 8dp 变成 93dp，chip 组自己散了架。
+          //
+          // 所以把 chips 收进一个不可散开的 Row（内部只留 8dp），整体作为
+          // 「一个孩子」参与 spaceBetween。这样热度 = 自然宽度，chips = 自然
+          // 宽度 + 内部 8dp，两者之间的剩余空间全部由 spaceBetween 变空白。
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            // 热度缺失时整个不建，此时行里只剩 chip 组一个孩子，spaceBetween
+            // 对单个孩子无效，它会被推到最左 —— 所以补一个 Spacer 占位，
+            // 保证「清晰度/线路固定右对齐」这条要求在热度缺失时同样成立。
+            if (showAudience) Flexible(fit: FlexFit.loose, child: audience) else const Spacer(),
+            Row(mainAxisSize: MainAxisSize.min, children: _withGaps(chips)),
+          ],
+        );
+      },
     );
   }
 }
@@ -140,52 +218,60 @@ class ResolutionsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
-      builder: (context, constraints) => Obx(() {
-        final state = controller.state.value;
-        if (!state.room.success) return const SizedBox(height: 56);
+      // 分屏入口是否占位取决于网页上报的状态，那是一份 ChangeNotifier，Obx
+      // 追踪不到它；必须用 AnimatedBuilder 挂上去，PK 开始/结束时这一行才会
+      // 重新排布。
+      builder: (context, constraints) => AnimatedBuilder(
+        animation: controller.webSplit,
+        builder: (context, _) => Obx(() {
+          final state = controller.state.value;
+          if (!state.room.success) return const SizedBox(height: PlaybackChoiceButton.touchHeight);
 
-        final textScaler = MediaQuery.textScalerOf(context);
-        final contentHeight = playbackControlTextHeight(context);
+          final textScaler = MediaQuery.textScalerOf(context);
+          final contentHeight = playbackControlTextHeight(context);
 
-        final showAudience = controller.site != Sites.iptvSite;
-        final textScale = textScaler.scale(14) / 14;
-        final stacked =
-            showAudience &&
-            shouldStackPlaybackControls(
-              width: constraints.maxWidth,
-              textScale: textScale,
-            );
-        final audienceHeight = contentHeight < 32 ? 32.0 : contentHeight;
-        final selectorHeight = contentHeight < kMinInteractiveDimension
-            ? kMinInteractiveDimension
-            : contentHeight;
-        final rowHeight = playbackControlsRowHeight(
-          contentHeight: contentHeight,
-          stacked: stacked,
-          showAudience: showAudience,
-        );
-
-        return Container(
-          color: Theme.of(context).colorScheme.surface,
-          height: rowHeight,
-          padding: EdgeInsets.symmetric(
-            horizontal: 4,
-            vertical: stacked ? 2 : 4,
-          ),
-          child: PlaybackControlsLayout(
-            showAudience: showAudience,
+          // 网页播放没有原生流：清晰度和线路都无从切换，留着两个点开是空列表的
+          // chip 只会骗人。分屏入口相反 —— 它正是网页播放（小心心 PK）才需要，
+          // 但必须**真的有声分屏**才给：单主播房间或 PK 已结束时传 null，
+          // 让布局层整格跳过。传一个收成零宽的 widget 会让 chips 非空，
+          // 「观看 211 |」后面就挂出一根没有下文的竖线（用户截图里那根）。
+          final webPlayback = controller.hasWebPlayback;
+          final showAudience = controller.site != Sites.iptvSite;
+          final textScale = textScaler.scale(14) / 14;
+          final stacked = showAudience && shouldStackPlaybackControls(width: constraints.maxWidth, textScale: textScale);
+          final audienceHeight = contentHeight < 20 ? 20.0 : contentHeight;
+          final chipSlot = contentHeight + 16;
+          final selectorHeight = chipSlot < PlaybackChoiceButton.touchHeight
+              ? PlaybackChoiceButton.touchHeight
+              : chipSlot;
+          final rowHeight = playbackControlsRowHeight(
+            contentHeight: contentHeight,
             stacked: stacked,
-            audienceHeight: audienceHeight,
-            selectorHeight: selectorHeight,
-            audience: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: AudienceInfo(controller: controller),
+            showAudience: showAudience,
+            textScale: textScale,
+          );
+
+          return SizedBox(
+            height: rowHeight,
+            child: Padding(
+              // Same 16dp inset as the room info; the chips keep a little room on
+              // the right so a focused chip never touches the window edge.
+              padding: const EdgeInsets.fromLTRB(16, 0, 12, 0),
+              child: PlaybackControlsLayout(
+                showAudience: showAudience,
+                stacked: stacked,
+                audienceHeight: audienceHeight,
+                selectorHeight: selectorHeight,
+                audience: AudienceInfo(controller: controller),
+                // 空值而不是 SizedBox.shrink()：布局层会整格跳过，不留间隔。
+                quality: webPlayback ? null : ResolutionSelector(controller: controller),
+                line: webPlayback ? null : LineSelector(controller: controller),
+                split: webPlayback && controller.webSplit.hasSplit ? SplitSelector(controller: controller) : null,
+              ),
             ),
-            quality: ResolutionSelector(controller: controller),
-            line: LineSelector(controller: controller),
-          ),
-        );
-      }),
+          );
+        }),
+      ),
     );
   }
 }

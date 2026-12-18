@@ -217,7 +217,9 @@ class _IptvPageState extends State<IptvPage> with SingleTickerProviderStateMixin
                 subtitle: IptvSettingsController.to.selectedSourceId.v.isEmpty
                     ? i18n("please_select_epg_source")
                     : IptvSettingsController.to.selectedSourceName.v,
-                subtitleColor: IptvSettingsController.to.selectedSourceId.v.isEmpty ? Colors.orange : null,
+                subtitleColor: IptvSettingsController.to.selectedSourceId.v.isEmpty
+                    ? Theme.of(context).colorScheme.tertiary
+                    : null,
                 onTap: () => _showSourceSelectionDialog(),
               ),
             ),

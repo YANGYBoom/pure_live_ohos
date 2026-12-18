@@ -1,6 +1,7 @@
 import 'package:pure_live/core/index.dart';
 import 'package:pure_live/domains/live/presentation/playback/states/player_state.dart';
 import 'package:pure_live/domains/live/presentation/playback/controllers/live_play_controller.dart';
+import 'package:pure_live/domains/live/presentation/playback/widgets/resolution_selector/playback_choice_button.dart';
 
 class LineSelector extends StatelessWidget {
   const LineSelector({super.key, required this.controller});
@@ -92,16 +93,12 @@ class LineSelector extends StatelessWidget {
     }
     final currentIndex = state.player.currentLineIndex.clamp(0, state.player.lineCount - 1);
     final switching = controller.playerController.isStreamSwitching.value;
-    return TextButton(
+    return PlaybackChoiceButton(
       key: const ValueKey('room-line-selector'),
+      icon: Icons.route_rounded,
+      label: _name(currentIndex),
+      tooltip: i18n('select_play_line'),
       onPressed: switching ? null : () => _choose(context),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(child: Text(_name(currentIndex), maxLines: 1, overflow: TextOverflow.ellipsis)),
-          const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
-        ],
-      ),
     );
   });
 }

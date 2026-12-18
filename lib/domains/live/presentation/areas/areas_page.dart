@@ -36,13 +36,26 @@ class AreasPage extends GetView<AreasController> {
             ),
             body: Column(
               children: <Widget>[
-                PlatformDropdownSelector(sites: availableSitesList, controller: controller.tabController),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: SearchEntryButton(
+                    height: searchEntryHeightFor(context),
+                    label: i18n('areas_search_hint'),
+                    onPressed: () => Get.toNamed(RoutePath.kSearch),
+                  ),
+                ),
+                Padding(
+                  // No horizontal inset here: PlatformDropdownSelector already
+                  // applies its own 16 px gutter. Wrapping it in another one
+                  // pushed the first platform chip to 32 px while the search
+                  // box above stayed at 16 px, so the chip looked shifted right
+                  // against every other element on the page.
+                  padding: const EdgeInsets.fromLTRB(0, 6, 0, 0),
+                  child: PlatformDropdownSelector(sites: availableSitesList, controller: controller.tabController),
+                ),
                 Expanded(
                   child: TabBarView(
                     controller: controller.tabController,
-                    // Platform changes are handled by the dropdown. Keep the
-                    // outer page stationary so category grids keep their own
-                    // horizontal gesture handling.
                     physics: const NeverScrollableScrollPhysics(),
                     children: availableSitesList.map((e) => AreaGridView(e.id)).toList(),
                   ),

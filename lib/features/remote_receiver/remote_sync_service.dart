@@ -61,17 +61,17 @@ class RemoteSyncService extends GetxController {
   String get deviceName {
     switch (Platform.operatingSystem) {
       case 'android':
-        return 'PureLive Android';
+        return '流光 Android';
       case 'ios':
-        return 'PureLive iPhone';
+        return '流光 iPhone';
       case 'windows':
-        return 'PureLive Windows';
+        return '流光 Windows';
       case 'macos':
-        return 'PureLive macOS';
+        return '流光 macOS';
       case 'linux':
-        return 'PureLive Linux';
+        return '流光 Linux';
       default:
-        return 'PureLive';
+        return '流光';
     }
   }
 

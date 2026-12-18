@@ -32,6 +32,22 @@ List<LiveRoom> roomsOnShownPlatforms(Iterable<LiveRoom> rooms, Iterable<String> 
   return rooms.where((LiveRoom room) => isFavoriteRoomPlatformShown(room, shown)).toList(growable: false);
 }
 
+/// 关注页本地搜索：只在给定（已关注）房间集合内按标题/主播/平台/分区过滤。
+List<LiveRoom> filterFavoriteRoomsByKeyword(Iterable<LiveRoom> rooms, String keyword) {
+  final String query = keyword.trim().toLowerCase();
+  if (query.isEmpty) return rooms.toList(growable: false);
+  return rooms.where((LiveRoom room) {
+    final List<String> candidates = <String>[
+      room.title ?? '',
+      room.nick ?? '',
+      room.platform ?? '',
+      platformDisplayName(room.normalizedPlatformId),
+      room.area ?? '',
+    ];
+    return candidates.any((String field) => field.toLowerCase().contains(query));
+  }).toList(growable: false);
+}
+
 /// 关注平台栏：已关显示的平台不占位；平台字段缺失的旧数据不误伤。
 Set<String> favoriteSiteIdsForRooms(Iterable<LiveRoom> rooms, Iterable<String> shownPlatformIds) {
   final Set<String> shown = favoriteShownPlatformIds(shownPlatformIds);
@@ -102,6 +118,8 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
   final replayRooms = <LiveRoom>[].obs;
   final selectedTagId = TagManagementController.allTagKey.obs;
   final visibleTags = <LiveTag>[].obs;
+  /// 关注页本地搜索关键词：只在已关注直播间内过滤，不发起全平台搜索。
+  final searchKeyword = ''.obs;
   final DateTime Function() _now;
 
   FavoriteController({DateTime Function()? now}) : _now = now ?? DateTime.now, super();
@@ -153,6 +171,12 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
       ever(selectedTagId, (_) {
         if (!_selectionTransaction) applyLocalFilter();
       }),
+    );
+    // 搜索关键词只触发本地过滤，不刷新网络、不改动关注数据。
+    _workers.add(
+      debounce(searchKeyword, (_) {
+        if (!isClosed) applyLocalFilter(resyncSource: false);
+      }, time: const Duration(milliseconds: 120)),
     );
     _workers.add(
       ever(tabSiteIndex, (_) {
@@ -291,6 +315,7 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
     _debounceTimer?.cancel();
     _cancelPendingResumeRefresh();
     _favoriteSnapshotTimer?.cancel();
+    _progressPublishTimer?.cancel();
     for (final worker in _workers) {
       worker.dispose();
     }
@@ -475,14 +500,14 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
       source = source.where((room) => room.normalizedPlatformId == normalizedSiteId).toList();
     }
 
-    if (selectedTagId.value == TagManagementController.allTagKey) {
-      return source;
+    if (selectedTagId.value != TagManagementController.allTagKey) {
+      source = source.where((room) {
+        final List<String> ids = tagController.getTagsForRoom(room);
+        return ids.contains(selectedTagId.value);
+      }).toList();
     }
 
-    return source.where((room) {
-      final List<String> ids = tagController.getTagsForRoom(room);
-      return ids.contains(selectedTagId.value);
-    }).toList();
+    return filterFavoriteRoomsByKeyword(source, searchKeyword.value);
   }
 
   int favoriteCountForSite(String siteId, {int? statusIndex}) {
@@ -509,16 +534,20 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
     _lastSyncedFavoriteSnapshot = _favoriteSnapshotSignature(roomsBase);
     // 被关掉显示的平台不参与关注列表展示（仍保留在关注数据里）。
     final List<String> shownPlatformIds = FavoriteRoomController.to.hotAreasList;
+    // 校验期间已确认开播的房间要覆盖预览里的 unknown 状态，否则首页横排
+    // （只收 isLiveNow）必须等整批刷新结束才会有人。
+    List<LiveRoom> mergeProgress(List<LiveRoom> rooms) =>
+        preview == null ? rooms : applyFavoriteRefreshProgress(rooms, _progressPreviewUpdates);
     final List<LiveRoom> visibleBase = roomsOnShownPlatforms(roomsBase, shownPlatformIds);
     final List<LiveRoom> previewOnline = preview == null
         ? const <LiveRoom>[]
-        : roomsOnShownPlatforms(preview.onlineRooms, shownPlatformIds);
+        : mergeProgress(roomsOnShownPlatforms(preview.onlineRooms, shownPlatformIds));
     final List<LiveRoom> previewOffline = preview == null
         ? const <LiveRoom>[]
-        : roomsOnShownPlatforms(preview.offlineRooms, shownPlatformIds);
+        : mergeProgress(roomsOnShownPlatforms(preview.offlineRooms, shownPlatformIds));
     final List<LiveRoom> previewReplay = preview == null
         ? const <LiveRoom>[]
-        : roomsOnShownPlatforms(preview.replayRooms, shownPlatformIds);
+        : mergeProgress(roomsOnShownPlatforms(preview.replayRooms, shownPlatformIds));
     final nextOnline = preview != null
         ? previewOnline
         : visibleBase.where((r) => r.isLiveNow && r.isRecord == false).toList();
@@ -786,6 +815,12 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
       }
     } finally {
       _verificationPreview = null;
+      // 增量结果只对本次校验有效：下一轮刷新要重新开始攒，否则一次启动确认的
+      // 状态会一直覆盖之后真实的下播/复播。取消待发布的节流回调在前、清空在后，
+      // 否则回调会拿空表重算一次，把刚校验出的结果又擦掉一帧。
+      _progressPublishTimer?.cancel();
+      _progressPublishTimer = null;
+      _progressPreviewUpdates.clear();
       // Also restores a useful offline/unknown view if a controller-level
       // exception interrupted a current refresh. The disposed view must not
       // be rebuilt, nor may it read settings already released during exit.
@@ -826,6 +861,11 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
           rooms,
           refreshEpoch: refreshEpoch,
           bypassFailureCooldown: bypassFailureCooldown,
+          // 每完成一个房间就合并进当前快照并发布一次。启动时要校验的所有房间
+          // 一起回来才算完的话，首页「正在直播」横排得等最慢的那个请求（单房
+          // 超时 10s），用户看到的就是「一直刷不出来」。增量发布把第一个返回
+          // 的房间立刻交到界面上，后面的陆续补上。
+          onProgress: (progress) => _publishRefreshProgress(progress),
         );
         if (refreshEpoch != _refreshEpoch || isClosed) return;
 
@@ -850,6 +890,18 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
           // completed full snapshot is newer than that event, so its delayed
           // timer must not enqueue the same network work again.
           _cancelPendingResumeRefresh();
+        }
+        // 增量缓存只服务「预览快照还挂着」这段窗口：那时列表是 unknown 底子，
+        // 靠增量把已确认的开播叠回来。启动校验的清理留给
+        // _refreshPersistedRoomsOnStartupInternal 的 finally —— 那里预览先失效、
+        // 增量再清空、最后才重算，横排不会经历「预览仍 unknown + 增量已空」的
+        // 中间态。在这里清就会把刚落盘的确认结果从画面上抹掉一帧。
+        //
+        // 普通刷新没有预览快照，mergeProgress 本就不看增量表，直接丢掉不影响画面。
+        if (_verificationPreview == null) {
+          _progressPublishTimer?.cancel();
+          _progressPublishTimer = null;
+          _progressPreviewUpdates.clear();
         }
         applyLocalFilter();
         if (emitFinish) EventBus.instance.emit('refresh_favorite_finish', true);
@@ -878,6 +930,7 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
     List<LiveRoom> rooms, {
     required int refreshEpoch,
     required bool bypassFailureCooldown,
+    void Function(Map<String, LiveRoom> updates)? onProgress,
   }) async {
     final valid = rooms
         .where((r) => (r.platform?.isNotEmpty ?? false) && (r.roomId?.isNotEmpty ?? false))
@@ -913,6 +966,12 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
         return (key: _roomKey(room), room: bindFavoriteRefreshResultToRequest(room, updated));
       },
       shouldCancel: () => refreshEpoch != _refreshEpoch || isClosed,
+      onResult: (result) {
+        // 单个房间返回就先发布一次。这样首页横排、关注页的状态标签不用等到
+        // 整批结束，慢的房间不会拖住已经拿到的结果。
+        if (result == null || refreshEpoch != _refreshEpoch) return;
+        onProgress?.call(<String, LiveRoom>{result.key: result.room});
+      },
     );
     if (refreshEpoch != _refreshEpoch || isClosed) return const <String, LiveRoom>{};
     if (failedRooms.isNotEmpty) {
@@ -926,6 +985,36 @@ class FavoriteController extends LocalReactivePageController<LiveRoom>
     }
     return pendingUpdates;
   }
+
+  /// 把单个房间的刷新结果立刻合进当前快照并发布一次。
+  ///
+  /// 只合并「这一次请求过的房间」，不碰其它平台 / 标签下没被刷新的房间；合并
+  /// 规则与整批结束时完全一致（[mergeAuthoritativeFavoriteRefresh] 或
+  /// [mergeFavoriteRoomUpdates]），所以增量发布不会和最终结果打架。
+  ///
+  /// 写盘仍然只在整批结束时做一次：每拿到一个房间都落盘，会让启动时几十个房间
+  /// 变成几十次编码写入，得不偿失 —— 界面的即时性是目的，持久化不必跟着拆细。
+  void _publishRefreshProgress(Map<String, LiveRoom> progress) {
+    if (isClosed || progress.isEmpty) return;
+    _verifiedRoomKeys.addAll(progress.keys);
+    _progressPreviewUpdates.addAll(progress);
+    // 校验期间的预览快照把所有房间标成 unknown，首页横排（只收 isLiveNow）
+    // 因此在启动瞬间是空的。把已确认的结果写进预览，横排就能立刻出人。
+    //
+    // 并发 4 时常常几个房间几乎同时返回，逐个重算整张列表是白烧 CPU。合并到
+    // 一帧里只重算一次；界面首次出人的延迟仍在那一帧之内（约 16ms）。
+    _progressPublishTimer?.cancel();
+    _progressPublishTimer = Timer(Duration.zero, () {
+      _progressPublishTimer = null;
+      if (isClosed) return;
+      applyLocalFilter(resyncSource: false);
+    });
+  }
+
+  Timer? _progressPublishTimer;
+
+  /// 本批已确认的结果，供 [getFilteredRooms] 在预览快照上叠加。
+  final Map<String, LiveRoom> _progressPreviewUpdates = <String, LiveRoom>{};
 
   Future<LiveRoom?> _refreshOneRoom(
     LiveRoom liveroom,

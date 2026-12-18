@@ -3,13 +3,11 @@ import 'dart:async';
 
 import 'package:remixicon/remixicon.dart';
 import 'package:pure_live/core/index.dart';
-import 'package:pure_live/core/utils/event_bus.dart';
 import 'package:pure_live/core/platform/platform_utils.dart';
 import 'package:pure_live/core/utils/live_quality_label.dart';
 import 'package:pure_live/domains/live/data/platforms/sites.dart';
 import 'package:pure_live/core/player/core/portrait_stream_support.dart';
 import 'package:pure_live/domains/live/domain/global_player_service.dart';
-import 'package:pure_live/domains/live/data/favorite_room_controller.dart';
 import 'package:pure_live/core/player/presentation/player_ui_controller.dart';
 import 'package:pure_live/domains/live/presentation/playback/states/ui_state.dart';
 import 'package:pure_live/domains/live/presentation/playback/dialogs/play_other.dart';
@@ -30,6 +28,7 @@ import 'package:pure_live/domains/live/presentation/playback/widgets/layout/bott
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/iptv_schedule_dialog.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/layout/portrait_fullscreen_interaction.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/portrait_playback_picker_dialog.dart';
+import 'package:pure_live/domains/live/presentation/playback/widgets/video_player/split_region_picker.dart';
 import 'package:pure_live/domains/live/presentation/playback/widgets/local_interaction/local_danmaku_style_editor.dart';
 
 @visibleForTesting
@@ -147,6 +146,18 @@ String playerWindowActionLabelKey(bool expanded) => expanded ? 'collapse_player_
 double resolveBottomActionBarHeight(VideoMode screenMode, {double regularHeight = 56}) {
   return screenMode == VideoMode.portraitFullscreen ? portraitFullscreenBottomBarHeight : regularHeight;
 }
+
+/// 控制条顶栏要不要印房间标题。
+///
+/// 判据只有一条：**这个模式下视频下面还有没有信息块**。普通播放页
+/// （[VideoMode.normal]）的视频下面挂着 `LivePlayRoomInfo`，它已经把标题以
+/// 大字印了一遍；顶栏再印一次，同一句话就在同一屏出现两遍，用户只会以为
+/// 界面坏了。
+///
+/// 其余模式都是「视频独占屏幕」—— 窗口全屏、系统全屏、竖屏全屏都没有信息块，
+/// 这时顶栏是标题的唯一落点，必须留着，否则全屏进去就不知道在看谁的房间。
+@visibleForTesting
+bool shouldShowRoomTitleInTopBar(VideoMode screenMode) => screenMode != VideoMode.normal;
 
 class VideoControllerPanel extends StatefulWidget {
   final VideoController controller;
@@ -346,6 +357,11 @@ class _VideoControllerPanelState extends State<VideoControllerPanel> {
                   // A portrait fullscreen owns the whole screen, so its top bar is
                   // the one that has to clear the notch on its own.
                   portraitFullscreen: screenMode == VideoMode.portraitFullscreen,
+                  // 普通播放页的视频下面已经有信息块在印标题（大字 + 简介）。
+                  // 控制条顶栏再印一遍，同一句话就在同一屏上出现两次 —— 用户
+                  // 只会以为界面坏了。全屏/窗口全屏/竖屏全屏时信息块不存在
+                  // （视频独占屏幕），那时顶栏是唯一的标题来源，必须留着。
+                  showRoomTitle: shouldShowRoomTitleInTopBar(screenMode),
                 ),
                 BottomActionBar(
                   controller: controller,
@@ -389,7 +405,13 @@ class ErrorWidget extends StatelessWidget {
 
 // Top action bar widgets
 class TopActionBar extends StatelessWidget {
-  const TopActionBar({super.key, required this.controller, required this.barHeight, this.portraitFullscreen = false});
+  const TopActionBar({
+    super.key,
+    required this.controller,
+    required this.barHeight,
+    this.portraitFullscreen = false,
+    this.showRoomTitle = true,
+  });
 
   final VideoController controller;
   final double barHeight;
@@ -397,6 +419,16 @@ class TopActionBar extends StatelessWidget {
   /// Whether this bar is the whole screen's top chrome, which is what makes the
   /// immersive-notch fallback apply.
   final bool portraitFullscreen;
+
+  /// Whether to print the room title in this bar.
+  ///
+  /// The normal (windowed) room page already renders the title in the info
+  /// block right under the video, so printing it here as well puts the same
+  /// sentence on screen twice. Every other mode — window fullscreen, system
+  /// fullscreen, portrait fullscreen — has no info block, and there this bar is
+  /// the only place the title exists. Defaults to `true` so any caller that
+  /// does not opt in keeps the old behaviour.
+  final bool showRoomTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -443,37 +475,43 @@ class TopActionBar extends StatelessWidget {
                         ),
                       },
 
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _liveRoomTitle(controller.room),
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.t16.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                decoration: TextDecoration.none,
-                              ),
-                            ),
-                            if (_liveProgramme(controller.room) case final programme?) ...[
-                              const SizedBox(height: 2),
+                    // 标题不显示时不要留一个空 Expanded：那会把右侧的按钮
+                    // 全部推到最右边，顶栏看起来像坏了。改成 Spacer，语义是
+                    // 「中间的弹性空白」，宽度上和原来的 Expanded 一致。
+                    if (showRoomTitle)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               Text(
-                                "${i18n('now_playing')}: $programme",
+                                _liveRoomTitle(controller.room),
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.85),
+                                style: AppTextStyles.t16.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
                                   decoration: TextDecoration.none,
                                 ),
                               ),
+                              if (_liveProgramme(controller.room) case final programme?) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  "${i18n('now_playing')}: $programme",
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                    decoration: TextDecoration.none,
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
+                      )
+                    else
+                      const Spacer(),
 
                     if (controller.room.platform == Sites.iptvSite)
                       IconButton(
@@ -715,6 +753,10 @@ class PortraitOrientationButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Obx(() {
       final settings = SettingsService.to.player;
+      // 必须读一个 Rx：`portraitOverrideForRoom` 是普通方法，内部碰的都不是
+      // Rx，闭包会因此空读并抛 "improper use of a GetX"，整页变红。
+      // 读覆盖表的长度而不是随便挑个无关 Rx —— 订阅要和显示内容对齐。
+      settings.portraitRoomOverrides.length;
       final selected = settings.portraitOverrideForRoom(controller.room);
       final icon = switch (selected) {
         PortraitOrientationOverride.automatic => Icons.screen_rotation_alt_rounded,
@@ -1301,8 +1343,18 @@ class BottomActionBar extends StatelessWidget {
                     return _buildPortraitFullscreenLayout();
                   }
                   final compact = constraints.maxWidth < 760;
+                  // 画幅按钮只对横屏有意义。这里的宽高是控制条自己的盒子，
+                  // 和内联页面的方向一致；竖屏时它收起来，右侧其余按钮往左靠。
+                  final showVideoFit = shouldShowVideoFitAction(
+                    constraints.maxWidth,
+                    MediaQuery.sizeOf(context).height,
+                  );
                   final left = _buildLeftActions(compact: fullscreen && compact);
-                  final right = _buildRightActions(compact: compact);
+                  final right = _buildRightActions(
+                    compact: compact,
+                    showVideoFit: showVideoFit,
+                    denseFit: shouldUseCompactVideoFitLabel(constraints.maxWidth),
+                  );
 
                   if (fullscreen) {
                     return Padding(
@@ -1331,7 +1383,15 @@ class BottomActionBar extends StatelessWidget {
                   // every action. Fullscreen stays pinned outside the scroll
                   // view: as the last item it used to be clipped off-screen.
                   final pinExpand = !GlobalPlayerService.instance.player.isWindowFullscreen.value;
-                  final inlineRight = _buildRightActions(compact: false, includeExpand: !pinExpand);
+                  // compact 同时决定「要不要藏掉刷新/多看几路」，所以 inline
+                  // 路径一直传 false。但画幅按钮的标签要不要缩成图标是另一件
+                  // 事：它只看这一行的实际宽度够不够放四个汉字。
+                  final inlineRight = _buildRightActions(
+                    compact: false,
+                    includeExpand: !pinExpand,
+                    showVideoFit: showVideoFit,
+                    denseFit: shouldUseCompactVideoFitLabel(constraints.maxWidth),
+                  );
                   return Row(
                     children: [
                       Expanded(
@@ -1398,6 +1458,9 @@ class BottomActionBar extends StatelessWidget {
                 const Spacer(),
                 if (PlatformUtils.isMobile) PortraitFullscreenDisplayModeButton(controller: controller),
                 if (PlatformUtils.isMobile) PortraitOrientationButton(controller: controller),
+                // 竖屏全屏同样要能切单人：PK 房竖屏比横屏常见。这一行本来就挤，
+                // 按钮用紧凑密度，宽度不够时宁可缩图标也不整个掉出屏幕。
+                SplitRegionButton(controller: controller, density: VisualDensity.compact),
                 if (!GlobalPlayerService.instance.player.isWindowFullscreen.value) ExpandButton(controller: controller),
               ],
             ),
@@ -1413,7 +1476,6 @@ class BottomActionBar extends StatelessWidget {
       children: [
         PlayPauseButton(controller: controller),
         if (!compact) RefreshButton(controller: controller),
-        if (!compact) FavoriteButton(controller: controller),
         if (!SettingsService.to.danmaku.hideDanmaku.value) ...[
           PlayerDanmakuButton(controller: controller),
           PlayerDanmakuSettingsButton(
@@ -1431,7 +1493,12 @@ class BottomActionBar extends StatelessWidget {
     );
   }
 
-  Widget _buildRightActions({required bool compact, bool includeExpand = true}) {
+  Widget _buildRightActions({
+    required bool compact,
+    bool includeExpand = true,
+    bool? denseFit,
+    bool? showVideoFit,
+  }) {
     final portraitPinned =
         GlobalPlayerService.instance.player.isSystemFullscreen.value &&
         GlobalPlayerService.instance.player.isVerticalVideo.value;
@@ -1448,7 +1515,17 @@ class BottomActionBar extends StatelessWidget {
         // off-screen after the video-fit option landed (v3.15 report).
         if (PlatformUtils.isMobile && portraitPinned) PortraitFullscreenDisplayModeButton(controller: controller),
         if (PlatformUtils.isMobile && portraitPinned) PortraitOrientationButton(controller: controller),
-        const PlayerVideoFitButton(),
+        // PK / 连麦房的分屏里只留一个主播。放在适配按钮左边，因为它和「画面怎么放」
+        // 是同一类动作，用户找画面相关操作时会扫这一片。
+        // 它自己判断要不要出现：依据是进房时从画面里认出的格数，不看平台字段。
+        SplitRegionButton(controller: controller),
+        // 画幅比例只在横屏出现：竖屏画面本身就是一条竖长条，六档切过去肉眼看不出
+        // 差别，却一直占着控制条最宝贵的一格。隐藏后右侧其余按钮自然往左收，
+        // 不留空位。
+        if (showVideoFit ?? true)
+          // 窄窗口只画图标：文字标签 72dp 会把这一行撑爆，右端被 hardEdge 裁掉
+          // 就是「默认比亻」那种半截字。宽窗口空间足够，仍显示文字更好认。
+          PlayerVideoFitButton(compact: denseFit ?? compact),
         if (Platform.isWindows) OverlayVolumeControl(controller: controller),
         if (Platform.isWindows &&
             controller.supportWindowFull &&
@@ -1462,7 +1539,7 @@ class BottomActionBar extends StatelessWidget {
 }
 
 /// Room-local composer placed between the two fullscreen control groups.
-/// Pure Live does not impersonate a platform account here: the submitted line
+/// Glimmer does not impersonate a platform account here: the submitted line
 /// enters the local list and video barrage through the same ordered delivery
 /// queue used by portrait mode.
 class FullscreenLocalDanmakuComposer extends StatefulWidget {
@@ -1793,86 +1870,6 @@ class CastButton extends StatelessWidget {
       },
       icon: const Icon(Remix.tv_2_line),
     );
-  }
-}
-
-class FavoriteButton extends StatefulWidget {
-  const FavoriteButton({super.key, required this.controller});
-
-  final VideoController controller;
-
-  @override
-  State<FavoriteButton> createState() => _FavoriteButtonState();
-}
-
-class _FavoriteButtonState extends State<FavoriteButton> {
-  bool _pending = false;
-
-  Future<void> _toggleFavorite(bool isFavorite) async {
-    if (_pending) return;
-    setState(() => _pending = true);
-    final controller = widget.controller;
-    controller.enableController();
-    try {
-      final changed = isFavorite
-          ? await FavoriteRoomController.to.removeRoomDurably(controller.room)
-          : await FavoriteRoomController.to.addRoomDurably(controller.room);
-      if (changed) EventBus.instance.emit('changeFavorite', true);
-    } catch (error) {
-      debugPrint('Favorite room change failed: $error');
-      ToastUtil.show(i18n('favorite_changes_save_failed'));
-    } finally {
-      if (mounted) setState(() => _pending = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      final room = widget.controller.room;
-      final favoriteRooms = FavoriteRoomController.to.favoriteRooms.value;
-      final isFavorite = favoriteRooms.any((candidate) => candidate.hasSameIdentity(room));
-      final actionLabel = i18n(isFavorite ? 'unfollow' : 'follow');
-      return Semantics(
-        button: true,
-        label: actionLabel,
-        child: Tooltip(
-          message: actionLabel,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              key: const ValueKey('fullscreen-favorite-action'),
-              borderRadius: BorderRadius.circular(8),
-              onTap: _pending ? null : () => _toggleFavorite(isFavorite),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: kMinInteractiveDimension,
-                  minHeight: kMinInteractiveDimension,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      if (_pending)
-                        const SizedBox.square(
-                          dimension: 15,
-                          child: CircularProgressIndicator(strokeWidth: 1.8, color: Colors.white),
-                        )
-                      else
-                        Icon(isFavorite ? Icons.check_rounded : Icons.close, color: Colors.white, size: 15),
-                      const SizedBox(width: 2),
-                      Text(isFavorite ? i18n('followed') : i18n('follow'), style: const TextStyle(color: Colors.white)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    });
   }
 }
 

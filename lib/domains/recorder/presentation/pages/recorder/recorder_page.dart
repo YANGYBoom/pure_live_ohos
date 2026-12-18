@@ -36,8 +36,9 @@ class RecorderPage extends GetView<RecorderController> {
       length: tabs.length,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(i18n("recorder_title")),
-          centerTitle: true,
+          title: Text(i18n('recorder_title')),
+          centerTitle: false,
+          scrolledUnderElevation: 0,
           leading: canGoBack ? const BackButton() : (showAction && MenuButton.hasItems ? const MenuButton() : null),
 
           actions: [
@@ -60,16 +61,27 @@ class RecorderPage extends GetView<RecorderController> {
               Container(
                 width: double.infinity,
                 margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.secondaryContainer,
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Text(
-                  i18n('recorder_harmony_ffmpeg_unavailable'),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSecondaryContainer,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      i18n('recorder_capability_title'),
+                      style: AppTextStyles.t14.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      i18n('recorder_harmony_ffmpeg_unavailable'),
+                      style: AppTextStyles.t12.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                  ],
                 ),
               ),
             RecorderStatusSelector(labels: tabs.map(i18n).toList(growable: false)),
@@ -506,12 +518,11 @@ class _TaskCard extends GetView<RecorderController> {
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 18, offset: const Offset(0, 6))],
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5)),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         onTap: () {
           AppNavigator.toLiveRoomDetail(
             liveRoom: LiveRoom(
@@ -859,8 +870,8 @@ class _EmptyView extends StatelessWidget {
           Container(
             width: 92,
             height: 92,
-            decoration: BoxDecoration(color: theme.colorScheme.primary.withValues(alpha: 0.08), shape: BoxShape.circle),
-            child: Icon(Icons.video_collection_outlined, size: 42, color: theme.colorScheme.primary),
+            decoration: BoxDecoration(color: theme.colorScheme.surfaceContainerLow, shape: BoxShape.circle),
+            child: Icon(Icons.play_circle_outline_rounded, size: 42, color: theme.colorScheme.primary),
           ),
           const SizedBox(height: 24),
           Text(

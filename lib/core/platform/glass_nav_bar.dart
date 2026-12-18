@@ -52,6 +52,14 @@ class GlassNavBar {
   /// 胶囊背后，看不出来。
   static double get contentInset => (_baseBarHeight * 1.18).roundToDouble() + bottomMargin + 16;
 
+  /// 一次性提示（toast）需要抬升的高度：胶囊上沿 + 呼吸余量。
+  ///
+  /// 比 [contentInset] 更贴身：列表末尾要留滚动余量，提示只要不被胶囊挡住。
+  /// 底栏是 ArkTS 画的、浮在 Flutter 画面之上，所以 Flutter 自己的
+  /// overlay 里画在底边的东西（例如 SmartDialog 的 toast）一定会被它压住，
+  /// 在 Dart 层只能把这部分内容抬上去。
+  static double get noticeInset => bottomMargin + barHeight + 8;
+
   /// 原生底栏被点击时回调（参数是下推时 items 的下标）。
   static void Function(int index)? onSelected;
 
@@ -87,7 +95,7 @@ class GlassNavBar {
     required int selectedIndex,
     bool visible = true,
     bool isDarkTheme = false,
-    Color primaryColor = const Color(0xFF3478A8),
+    Color primaryColor = const Color(0xFF59C6F6),
     double viewportWidth = 0,
   }) async {
     if (!isSupported) return;
